@@ -1,0 +1,532 @@
+/* global D4Schedule */
+(() => {
+  'use strict';
+  const S = D4Schedule;
+  const api = window.d4;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  let settings = null;
+  const filters = { worldboss: true, helltide: true, legion: false };
+
+  const COLORS = new Proxy({ worldboss: '#b678ff', helltide: '#ff4d3d', helltide2: '#ff9f43', legion: '#3ec6ff' }, { get: (t, k) => t[k] || '#ff4d3d' });
+  const ICONS = {
+    worldboss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7.600 3 4.500 6 4.500 10c0 2.300 1 3.700 2.500 4.800V18a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.200c1.500-1.100 2.500-2.500 2.500-4.800C19.500 6 16.400 3 12 3Z"/><circle cx="9" cy="11" r="1.300" fill="currentColor"/><circle cx="15" cy="11" r="1.300" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>',
+    helltide: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.500-1 5-2.500 7C8 11 7 12.500 7 15a5 5 0 0 0 10 0c0-1.700-.700-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/></svg>',
+    helltide2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 3.500-1 5-2.500 7C8 11 7 12.500 7 15a5 5 0 0 0 10 0c0-1.700-.700-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/><path d="M3 21h18" opacity=".6"/></svg>',
+    legion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 4 20 4 20 9.500 10 19.500 4.500 19.500 4.500 14Z" transform="translate(0 0)"/><path d="m8 16 1.500 1.500M4 20l2-2"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.300 20a2 2 0 0 0 3.400 0"/></svg>',
+  };
+
+  // -------------------------------------------------------------------------------------
+  // helpers
+  // -------------------------------------------------------------------------------------
+  const timeFmt = () => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
+  const timeSecFmt = (utc) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !!settings.hour12, timeZone: utc ? 'UTC' : undefined });
+  const fmtTime = (ts) => timeFmt().format(ts);
+  const rel = (ms) => {
+    const m = Math.max(0, Math.round(ms / S.MIN));
+    return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
+  };
+  const ago = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) return `${s}s ago`;
+    const m = Math.floor(s / 60);
+    return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`;
+  };
+  const cfgOf = (id) => settings.events[id];
+
+  async function save(patch) {
+    const res = await api.setSettings(patch);
+    settings = res.settings;
+    showHotkeyErrors(res.hotkeyErrors || {});
+    syncControls();
+    return res;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // tabs
+  // -------------------------------------------------------------------------------------
+  $$('.tab').forEach((btn) => btn.addEventListener('click', () => {
+    $$('.tab').forEach((b) => b.classList.toggle('active', b === btn));
+    $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+  }));
+
+  // -------------------------------------------------------------------------------------
+  // event cards
+  // -------------------------------------------------------------------------------------
+  const cardRefs = {};
+
+  function buildCards() {
+    const wrap = $('#cards');
+    wrap.innerHTML = '';
+    // Row 1: World Boss + Legion. Row 2: every Helltide, sharing the row equally (2 or 3 boxes, same space).
+    const rows = [
+      S.ORDER.filter((id) => !id.startsWith('helltide')),
+      S.ORDER.filter((id) => id.startsWith('helltide')),
+    ];
+    const rowEls = rows.map((ids) => {
+      const row = document.createElement('div');
+      row.className = 'erow';
+      row.style.setProperty('--n', String(Math.max(1, ids.length)));
+      row.dataset.n = String(ids.length);
+      wrap.appendChild(row);
+      return row;
+    });
+    const rowOf = (id) => rowEls[id.startsWith('helltide') ? 1 : 0];
+    for (const id of [...rows[0], ...rows[1]]) {
+      const ev = S.EVENTS[id];
+      const el = document.createElement('article');
+      el.className = 'ecard';
+      el.dataset.id = id;
+      el.innerHTML = `
+        <div class="ehead">
+          <div class="eico">${ICONS[id] || ICONS.helltide}</div>
+          <div><div class="etitle">${ev.name}</div><div class="esub">${ev.sub}</div></div>
+          <span class="pill">Upcoming</span>
+        </div>
+        <div class="ecount"><span class="big">--:--</span><span class="cap"></span></div>
+        <div class="bar"><i></i></div>
+        <div class="etimes">
+          <div><span class="l1"></span><b class="v1">--</b></div>
+          <div><span class="l2"></span><b class="v2">--</b></div>
+        </div>
+        <div class="enext"><span>Then</span><span class="nexts"></span></div>
+        <div class="efoot">
+          <button class="bell" aria-pressed="false" title="Warn me before it starts">${ICONS.bell}</button>
+          <div class="lead"><span class="lw">Warn</span>
+            <div class="seg">
+              <button data-m="1">1</button><button data-m="5">5</button><button data-m="10">10</button><button data-m="15">15</button>
+              <input type="number" min="1" max="60" aria-label="Custom minutes" />
+            </div><span class="lw">min before</span>
+          </div>
+          <label class="chk"><input type="checkbox" class="atstart" /> alert at start</label>
+        </div>`;
+      rowOf(id).appendChild(el);
+      cardRefs[id] = {
+        el, pill: $('.pill', el), big: $('.big', el), cap: $('.cap', el), bar: $('.bar i', el),
+        l1: $('.l1', el), v1: $('.v1', el), l2: $('.l2', el), v2: $('.v2', el), nexts: $('.nexts', el),
+        bell: $('.bell', el), lead: $('.lead', el), segBtns: $$('.seg button', el), custom: $('.seg input', el), atStart: $('.atstart', el),
+      };
+      const r = cardRefs[id];
+      r.bell.addEventListener('click', () => save({ events: { [id]: { alert: !cfgOf(id).alert } } }));
+      r.segBtns.forEach((b) => b.addEventListener('click', () => save({ events: { [id]: { lead: +b.dataset.m } } })));
+      r.custom.addEventListener('change', () => {
+        const v = Math.min(60, Math.max(1, Math.round(+r.custom.value || 5)));
+        save({ events: { [id]: { lead: v } } });
+      });
+      r.atStart.addEventListener('change', () => save({ events: { [id]: { atStart: r.atStart.checked } } }));
+    }
+  }
+
+  function updateCards(now) {
+    for (const id of S.ORDER) {
+      const ev = S.EVENTS[id];
+      const cfg = cfgOf(id);
+      const r = cardRefs[id];
+      const st = S.status(ev, now, cfg.offsetMin);
+      const warnMs = (cfg.alert ? cfg.lead : 5) * S.MIN;
+      const soon = !st.active && st.nextStart - now <= warnMs;
+
+      r.el.classList.toggle('active', st.active);
+      r.el.classList.toggle('soon', soon);
+      r.pill.textContent = st.active ? 'Active' : soon ? 'Starting soon' : 'Upcoming';
+
+      let pct;
+      if (ev.kind === 'window') {
+        if (st.active) {
+          r.big.textContent = S.formatCountdown(st.lastEnd - now);
+          r.cap.textContent = 'until it ends';
+          r.l1.textContent = 'Started'; r.v1.textContent = fmtTime(st.lastStart);
+          r.l2.textContent = 'Ends'; r.v2.textContent = fmtTime(st.lastEnd);
+          pct = (now - st.lastStart) / ev.duration;
+        } else {
+          r.big.textContent = S.formatCountdown(st.nextStart - now);
+          r.cap.textContent = 'until it starts';
+          r.l1.textContent = 'Starts'; r.v1.textContent = fmtTime(st.nextStart);
+          r.l2.textContent = 'Ends'; r.v2.textContent = fmtTime(st.nextEnd);
+          pct = (now - st.lastEnd) / (st.nextStart - st.lastEnd);
+        }
+      } else {
+        r.big.textContent = S.formatCountdown(st.nextStart - now);
+        r.cap.textContent = 'until next spawn';
+        r.l1.textContent = 'Next'; r.v1.textContent = fmtTime(st.nextStart);
+        r.l2.textContent = 'Last'; r.v2.textContent = `${fmtTime(st.lastStart)} · ${ago(now - st.lastStart)}`;
+        pct = (now - st.lastStart) / ev.period;
+      }
+      r.bar.style.width = `${Math.max(0, Math.min(1, pct)) * 100}%`;
+
+      const upcomingStarts = S.upcoming(ev, now, st.active ? 3 : 4, cfg.offsetMin).slice(st.active ? 0 : 1, st.active ? 2 : 3);
+      const key = upcomingStarts.join(',') + settings.hour12;
+      if (r.nextsKey !== key) {
+        r.nextsKey = key;
+        r.nexts.innerHTML = upcomingStarts.map((t) => `<span class="t">${fmtTime(t)}</span>`).join(' ');
+      }
+    }
+  }
+
+  function updateCardControls() {
+    for (const id of S.ORDER) {
+      const cfg = cfgOf(id);
+      const r = cardRefs[id];
+      r.bell.setAttribute('aria-pressed', String(!!cfg.alert));
+      r.lead.dataset.off = String(!cfg.alert);
+      r.segBtns.forEach((b) => b.classList.toggle('on', +b.dataset.m === cfg.lead));
+      if (document.activeElement !== r.custom) r.custom.value = [1, 5, 10, 15].includes(cfg.lead) ? '' : cfg.lead;
+      r.custom.placeholder = '…';
+      r.atStart.checked = !!cfg.atStart;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------
+  // timeline
+  // -------------------------------------------------------------------------------------
+  $$('#tl-filters .chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const f = chip.dataset.f;
+      filters[f] = !filters[f];
+      chip.classList.toggle('on', filters[f]);
+      lastTimelineSecond = 0;
+    });
+  });
+
+  let lastTimelineSecond = 0;
+  function updateTimeline(now) {
+    const sec = Math.floor(now / 1000);
+    if (sec === lastTimelineSecond) return;
+    lastTimelineSecond = sec;
+    const rows = [];
+    for (const id of S.ORDER) {
+      const group = id === 'helltide2' ? 'helltide' : id;
+      if (!filters[group]) continue;
+      const ev = S.EVENTS[id];
+      for (const t of S.startsWithin(ev, now, 8 * S.HOUR, cfgOf(id).offsetMin)) rows.push({ id, t, ev });
+    }
+    rows.sort((a, b) => a.t - b.t);
+    const list = rows.slice(0, 14);
+    $('#timeline').innerHTML = list.length
+      ? list.map(({ id, t, ev }) => `
+        <li><span class="dot" style="background:${COLORS[id]}"></span>
+          <span class="nm">${ev.name}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
+      : '<li class="tl-empty">Nothing in the selected categories in the next 8 hours.</li>';
+  }
+
+  // -------------------------------------------------------------------------------------
+  // clocks
+  // -------------------------------------------------------------------------------------
+  function updateClocks(now) {
+    $('#clock-local').textContent = timeSecFmt(false).format(now);
+    $('#clock-utc').textContent = timeSecFmt(true).format(now);
+  }
+
+  // -------------------------------------------------------------------------------------
+  // alerts: toast + chime (native notification is raised by the main process)
+  // -------------------------------------------------------------------------------------
+  let audioCtx = null;
+  function chime() {
+    if (!settings.sound || settings.volume <= 0) return;
+    try {
+      audioCtx = audioCtx || new AudioContext();
+      const t0 = audioCtx.currentTime;
+      [[660, 0], [880, 0.16], [1175, 0.32]].forEach(([f, dt]) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + dt);
+        g.gain.exponentialRampToValueAtTime(0.35 * settings.volume, t0 + dt + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.5);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t0 + dt); o.stop(t0 + dt + 0.55);
+      });
+    } catch { /* audio not available */ }
+  }
+
+  function toast(title, body, color) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    if (color) el.style.setProperty('--c', color);
+    el.innerHTML = `<b></b><span></span>`;
+    $('b', el).textContent = title;
+    $('span', el).textContent = body || '';
+    $('#toasts').appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, 7000);
+  }
+
+  api.onAlert((a) => { chime(); toast(a.title, a.body, COLORS[a.id]); });
+
+  // -------------------------------------------------------------------------------------
+  // Pit chronometer
+  // -------------------------------------------------------------------------------------
+  const chrono = { state: 'idle', startedAt: 0, acc: 0 };
+  const elapsed = () => chrono.acc + (chrono.state === 'running' ? performance.now() - chrono.startedAt : 0);
+
+  function chronoStart() {
+    if (chrono.state === 'running') return;
+    if (chrono.state === 'stopped') { chrono.acc = 0; }
+    chrono.startedAt = performance.now();
+    chrono.state = 'running';
+    renderChrono();
+  }
+  function chronoPause() {
+    if (chrono.state !== 'running') return;
+    chrono.acc += performance.now() - chrono.startedAt;
+    chrono.state = 'paused';
+    renderChrono();
+  }
+  function chronoStop() {
+    if (chrono.state !== 'running' && chrono.state !== 'paused') return;
+    if (chrono.state === 'running') chrono.acc += performance.now() - chrono.startedAt;
+    chrono.state = 'stopped';
+    const run = { ms: Math.round(chrono.acc), at: Date.now(), tier: $('#tier').value.trim() };
+    const runs = [run, ...(settings.pit.runs || [])].slice(0, 20);
+    save({ pit: { runs } });
+    renderChrono();
+  }
+  function chronoReset() {
+    chrono.state = 'idle'; chrono.acc = 0; chrono.startedAt = 0;
+    renderChrono();
+  }
+  function renderChrono() {
+    const box = $('.chrono');
+    box.dataset.state = chrono.state;
+    $('#chrono-time').textContent = S.formatStopwatch(elapsed());
+    $('#chrono-state').textContent = { idle: 'Ready', running: 'Running', paused: 'Paused', stopped: 'Stopped' }[chrono.state];
+    $('#btn-start').disabled = chrono.state === 'running';
+    $('#btn-start').firstChild.textContent = chrono.state === 'paused' ? 'Resume ' : 'Start ';
+    $('#btn-pause').disabled = chrono.state !== 'running';
+    $('#btn-stop').disabled = !(chrono.state === 'running' || chrono.state === 'paused');
+    $('#btn-reset').disabled = chrono.state === 'idle';
+  }
+  $('#btn-start').addEventListener('click', chronoStart);
+  $('#btn-pause').addEventListener('click', chronoPause);
+  $('#btn-stop').addEventListener('click', chronoStop);
+  $('#btn-reset').addEventListener('click', chronoReset);
+
+  api.onChronoCommand(({ cmd }) => {
+    if (cmd === 'startPause') (chrono.state === 'running' ? chronoPause : chronoStart)();
+    else if (cmd === 'stop') chronoStop();
+    else if (cmd === 'reset') chronoReset();
+    else if (cmd === 'autoStart') {
+      if (chrono.state === 'running') return;
+      chronoReset(); chronoStart();
+      toast('Pit detected', 'Stopwatch started automatically.', '#43d19e');
+    }
+  });
+
+  function renderRuns() {
+    const runs = settings.pit.runs || [];
+    const best = runs.length ? Math.min(...runs.map((r) => r.ms)) : null;
+    $('#runs').innerHTML = runs.length
+      ? runs.map((r) => `
+        <li><span class="rt">${S.formatStopwatch(r.ms)}</span>${r.ms === best && runs.length > 1 ? '<span class="best">BEST</span>' : ''}
+          <span class="rm">${r.tier ? `Tier ${escapeHtml(r.tier)} · ` : ''}${new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${fmtTime(r.at)}</span></li>`).join('')
+      : '<li class="empty">No runs yet. Hit Stop to save a time.</li>';
+  }
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  $('#btn-clear-runs').addEventListener('click', () => save({ pit: { runs: [] } }));
+
+  // ---- auto-start UI ----
+  $('#auto-toggle').addEventListener('change', (e) => save({ pit: { autoDetect: e.target.checked } }));
+  $('#thr').addEventListener('input', (e) => {
+    $('#thr-val').textContent = `${e.target.value}%`;
+    $('#match-thr').style.left = `${e.target.value}%`;
+  });
+  $('#thr').addEventListener('change', (e) => save({ pit: { threshold: +e.target.value / 100 } }));
+  $('#btn-calib-clear').addEventListener('click', async () => {
+    const res = await api.calibrateClear();
+    settings = res.settings; syncControls();
+  });
+
+  api.onPitScore((m) => {
+    const status = $('#auto-status');
+    if (m.error) { status.textContent = `Screen capture problem: ${m.error}`; return; }
+    const pct = Math.max(0, Math.round(m.score * 100));
+    $('#match-pct').textContent = `${pct}%`;
+    $('#match-bar').style.width = `${Math.min(100, pct)}%`;
+    $('#match-bar').classList.toggle('hit', m.match);
+    status.textContent = m.match
+      ? (m.armed ? 'HUD seen…' : 'Pit HUD on screen. Waiting for it to disappear before re-arming.')
+      : 'Watching for the Pit HUD…';
+  });
+
+  // ---- calibration dialog ----
+  const calib = { rect: null };
+  $('#btn-calibrate').addEventListener('click', async () => {
+    $('#calib-wait').hidden = false;
+    let s = 5;
+    $('#wait-s').textContent = s;
+    const iv = setInterval(() => { s = Math.max(1, s - 1); $('#wait-s').textContent = s; }, 1000);
+    const res = await api.calibrateStart();
+    clearInterval(iv);
+    $('#calib-wait').hidden = true;
+    if (res.error) { toast('Capture failed', res.error, '#ff7b7b'); return; }
+    $('#shot').src = res.image;
+    $('#sel').hidden = true;
+    $('#calib-save').disabled = true;
+    $('#calib-msg').textContent = '';
+    calib.rect = null;
+    $('#calib-modal').hidden = false;
+  });
+  $('#calib-cancel').addEventListener('click', () => { $('#calib-modal').hidden = true; });
+
+  (function setupSelection() {
+    const wrap = $('.shot-wrap');
+    const img = $('#shot');
+    const sel = $('#sel');
+    let start = null;
+    const norm = (e) => {
+      const b = img.getBoundingClientRect();
+      return { x: Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) };
+    };
+    const draw = (a, b) => {
+      const r = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      sel.hidden = false;
+      sel.style.left = `${r.x * 100}%`; sel.style.top = `${r.y * 100}%`;
+      sel.style.width = `${r.w * 100}%`; sel.style.height = `${r.h * 100}%`;
+      return r;
+    };
+    wrap.addEventListener('mousedown', (e) => { start = norm(e); calib.rect = null; $('#calib-save').disabled = true; draw(start, start); e.preventDefault(); });
+    window.addEventListener('mousemove', (e) => { if (start) draw(start, norm(e)); });
+    window.addEventListener('mouseup', (e) => {
+      if (!start) return;
+      const r = draw(start, norm(e));
+      start = null;
+      const ok = r.w >= 0.01 && r.h >= 0.01;
+      calib.rect = ok ? r : null;
+      $('#calib-save').disabled = !ok;
+      $('#calib-msg').textContent = ok ? '' : 'Drag a larger box.';
+    });
+  })();
+
+  $('#calib-save').addEventListener('click', async () => {
+    if (!calib.rect) return;
+    const res = await api.calibrateSave(calib.rect);
+    if (res.error) { $('#calib-msg').textContent = res.error; return; }
+    settings = res.settings;
+    $('#calib-modal').hidden = true;
+    syncControls();
+    if (res.warning) toast('Check your selection', res.warning, '#ffb547');
+    else toast('Calibrated', 'Turn on Auto-start, then start a Pit to test it.', '#43d19e');
+  });
+
+  // -------------------------------------------------------------------------------------
+  // settings tab
+  // -------------------------------------------------------------------------------------
+  function buildOffsets() {
+    const wrap = $('#offsets');
+    wrap.innerHTML = '';
+    for (const id of S.ORDER) {
+      const label = document.createElement('label');
+      label.innerHTML = `<span>${S.EVENTS[id].name}</span><span><input type="number" step="1" min="-120" max="120" data-id="${id}" /> <small class="muted">min</small></span>`;
+      wrap.appendChild(label);
+      $('input', label).addEventListener('change', (e) => save({ events: { [id]: { offsetMin: +e.target.value || 0 } } }));
+    }
+  }
+
+  const bind = (id, getter, setter) => $(id).addEventListener('change', (e) => setter(e.target));
+  bind('#s-top', null, (t) => save({ alwaysOnTop: t.checked }));
+  bind('#s-tray', null, (t) => save({ closeToTray: t.checked }));
+  bind('#s-12h', null, (t) => { lastTimelineSecond = 0; save({ hour12: t.checked }); });
+  bind('#s-sound', null, (t) => save({ sound: t.checked }));
+  bind('#s-hk-on', null, (t) => save({ pit: { hotkeysEnabled: t.checked } }));
+  $('#s-volume').addEventListener('change', (e) => save({ volume: +e.target.value / 100 }));
+  $('#btn-test').addEventListener('click', () => api.testNotification());
+
+  // hotkey capture
+  const HK_INPUTS = { startPause: '#hk-startPause', stop: '#hk-stopKey', reset: '#hk-resetKey' };
+  const KEYMAP = {
+    ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Space: 'Space', Insert: 'Insert',
+    Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Backquote: '`', Minus: '-',
+    Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
+  };
+  function accelFromEvent(e) {
+    const c = e.code;
+    let k = null;
+    if (/^F\d{1,2}$/.test(c)) k = c;
+    else if (/^Key[A-Z]$/.test(c)) k = c.slice(3);
+    else if (/^Digit\d$/.test(c)) k = c.slice(5);
+    else if (/^Numpad\d$/.test(c)) k = `num${c.slice(6)}`;
+    else k = KEYMAP[c] || null;
+    if (!k) return null;
+    const mods = [];
+    if (e.ctrlKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (e.metaKey) mods.push('Super');
+    return [...mods, k].join('+');
+  }
+  for (const [cmd, sel] of Object.entries(HK_INPUTS)) {
+    $(sel).addEventListener('keydown', (e) => {
+      e.preventDefault();
+      if (e.key === 'Escape') { e.target.blur(); return; }
+      if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.shiftKey) { save({ pit: { hotkeys: { [cmd]: '' } } }); return; }
+      const acc = accelFromEvent(e);
+      if (acc) save({ pit: { hotkeys: { [cmd]: acc } } });
+    });
+  }
+  const HK_NAMES = { startPause: 'Start / Pause', stop: 'Stop', reset: 'Reset' };
+  function showHotkeyErrors(errors) {
+    const msgs = Object.entries(errors).map(([cmd, why]) => `${HK_NAMES[cmd]}: ${why}`);
+    $('#hk-error').textContent = msgs.length ? `Could not register: ${msgs.join(' · ')}` : '';
+  }
+
+  function syncControls() {
+    if (!settings) return;
+    updateCardControls();
+    $('#s-top').checked = settings.alwaysOnTop;
+    $('#s-tray').checked = settings.closeToTray;
+    $('#s-12h').checked = settings.hour12;
+    $('#s-sound').checked = settings.sound;
+    $('#s-volume').value = Math.round(settings.volume * 100);
+    $('#s-hk-on').checked = settings.pit.hotkeysEnabled;
+    const hk = settings.pit.hotkeys;
+    $('#hk-startPause').value = hk.startPause || '—';
+    $('#hk-stopKey').value = hk.stop || '—';
+    $('#hk-resetKey').value = hk.reset || '—';
+    const show = (v) => (settings.pit.hotkeysEnabled && v ? v : '');
+    $('#hk-start').textContent = show(hk.startPause);
+    $('#hk-pause').textContent = show(hk.startPause);
+    $('#hk-stop').textContent = show(hk.stop);
+    $('#hk-reset').textContent = show(hk.reset);
+    $$('.chrono-buttons kbd').forEach((k) => { k.hidden = !k.textContent; });
+    $$('#offsets input').forEach((i) => { if (document.activeElement !== i) i.value = settings.events[i.dataset.id].offsetMin; });
+
+    const calibrated = !!(settings.pit.signature && settings.pit.region);
+    const toggle = $('#auto-toggle');
+    toggle.checked = calibrated && settings.pit.autoDetect;
+    toggle.disabled = !calibrated;
+    const prev = $('#calib-preview');
+    prev.innerHTML = settings.pit.preview ? '' : '<span>Not calibrated</span>';
+    if (settings.pit.preview) { const img = new Image(); img.src = settings.pit.preview; prev.appendChild(img); }
+    $('#btn-calib-clear').disabled = !calibrated;
+    const t = Math.round(settings.pit.threshold * 100);
+    $('#thr').value = t; $('#thr-val').textContent = `${t}%`; $('#match-thr').style.left = `${t}%`;
+    $('#auto-status').textContent = !calibrated
+      ? 'Calibrate first: pick a fixed part of your Pit HUD.'
+      : settings.pit.autoDetect ? 'Watching for the Pit HUD…' : 'Auto-start is off.';
+    if (!settings.pit.autoDetect) { $('#match-pct').textContent = '–'; $('#match-bar').style.width = '0'; }
+    renderRuns();
+  }
+
+  // -------------------------------------------------------------------------------------
+  // main loop
+  // -------------------------------------------------------------------------------------
+  function frame() {
+    const now = Date.now();
+    updateClocks(now);
+    updateCards(now);
+    updateTimeline(now);
+    if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
+  }
+
+  (async function init() {
+    settings = await api.getSettings();
+    buildCards();
+    buildOffsets();
+    syncControls();
+    renderChrono();
+    frame();
+    setInterval(frame, 100); // smooth stopwatch; countdowns are second-based so this is plenty
+    api.onSettings((s) => { settings = s; lastTimelineSecond = 0; syncControls(); });
+  })();
+})();

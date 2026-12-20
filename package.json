@@ -1,0 +1,30 @@
+{
+  "name": "d4-event-tracker",
+  "version": "1.0.0",
+  "description": "Diablo IV event tracker: Helltide, World Boss, Legion timers, alerts and a Pit stopwatch",
+  "main": "main.js",
+  "author": "You",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/schedule.test.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.d4tracker.app",
+    "productName": "D4 Event Tracker",
+    "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

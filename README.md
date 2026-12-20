@@ -1,2 +1,56 @@
-# d4-companion
-Events tracker and more.
+# D4 Event Tracker
+
+A desktop app (Electron) that tracks Diablo IV **Helltide**, **World Boss** and **Legion** events in real time,
+warns you before the ones you pick, and includes a **Pit stopwatch** with optional auto-start.
+
+## Run it
+
+1. Install [Node.js](https://nodejs.org) (LTS).
+2. Double-click `run.bat` (or run `npm install` then `npm start` in this folder).
+
+Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`).
+
+## Features
+
+- **Live countdowns** for World Boss, Helltide (base game), Helltide (Nahantu / Skovos) and Legion, in your local time,
+  with a "Coming up" timeline.
+- **Alerts**: click the bell on a card, choose 1 / 5 / 10 / 15 minutes (or any 1-60) before the event.
+  Optional alert at the moment it starts. Windows notification + chime + in-app toast. Alerts keep working when the
+  window is hidden in the tray. The World Boss is pre-set to a 5-minute warning.
+- **Pit stopwatch**: Start, Pause / Resume, Stop, Reset, optional tier label, history of recent runs with best time.
+  Global hotkeys (default F6 start/pause, F7 stop, F8 reset) work while the game has focus; rebind them in Settings.
+- **Auto-start (experimental)**: see below.
+- Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
+
+## Auto-start the Pit stopwatch
+
+Diablo IV exposes no API for this, so the app watches a small area of your screen:
+
+1. Pit Timer tab, then **Calibrate...** The tracker minimises and takes a screenshot 5 seconds later. Bring Diablo IV to the
+   front with the Pit HUD visible (for example during the countdown at the start of a Pit).
+2. Drag a box around something that looks the same at the start of every Pit (an icon, frame or label, **not** the changing digits).
+3. Turn **Auto-start** on. When that area matches your reference the stopwatch resets and starts; it re-arms once the HUD disappears.
+4. Use the live match bar and the threshold slider to tune sensitivity.
+
+Notes: the game must be in borderless / windowed-fullscreen mode (exclusive fullscreen can give a black capture),
+only the primary monitor is watched, and the tracker window should not sit on top of the watched area
+(put it on a second monitor or move it).
+
+## Where the times come from
+
+Timers are calculated locally (nothing is sent anywhere) from community-researched rules, anchored in UTC:
+
+| Event | Rule |
+|---|---|
+| Helltide (base game) | every hour on the hour, active 55 min |
+| Helltide (Nahantu / Skovos) | :30 every other hour (17:30, 19:30 ... UTC), active 55 min *(inferred)* |
+| World Boss | every 3 h 30 min (anchor 2026-10-24 14:30 UTC) |
+| Legion | every 25 min (anchor 2026-10-24 19:55 UTC) |
+
+Rules follow the RadMage Diablo IV tracker (updated for Season 16). The app does **not** predict which boss or which
+zone; check in game. If Blizzard changes a schedule or your realm is offset, use **Settings -> Timer calibration** to shift
+any event by a number of minutes. The rules live in `src/schedule.js`.
+
+Settings and run history are stored in your user-data folder (`%APPDATA%\d4-event-tracker`).
+
+Unofficial fan tool, not affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment.
