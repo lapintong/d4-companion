@@ -37,7 +37,9 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
 - **Season Tiers S**: the S-tier endgame builds of the season on Mobalytics, D4Builds and Icy Veins, filterable by site
   and class. Builds that are S tier on several sites are flagged. Each build has a YouTube link (the guide's video, or
   a YouTube search when the guide has none), a link to the guide, and **Import build**, which shows its gear (unique or
-  aspect per slot) and skill bar inside the app, in English or French. Tick ★ to make a build a favourite: favourites
+  aspect per slot) with each piece's stats and tempering, its talisman (seal and charms with their stats) and its skill
+  bar inside the app, in English or French. Stats are flagged by importance: ★ key stat (greater affix or masterwork
+  target), then the guide's priority number. Tick ★ to make a build a favourite: favourites
   stay at the top of the tab, whatever the filters, until you untick them (even if a later update drops the build from
   the S tier). Maxroll does not allow apps to read its pages, so the tab only links to its tier list. Data lives in
   `src/tierlist.js`; refresh it each season.

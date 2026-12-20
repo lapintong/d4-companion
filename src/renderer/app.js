@@ -877,6 +877,60 @@
   const fr = () => settings.language === 'fr';
   const gearName = (en) => (fr() ? uniqueFr.get(en) || TL.GEAR_FR[en] || en : en);
   const skillName = (en) => (fr() ? TL.SKILL_FR[en] || en : en);
+  const statName = (en) => (fr() ? (TL.STAT_FR && TL.STAT_FR[en]) || en : en);
+  const charmName = (en) => (fr() ? (TL.CHARM_FR && TL.CHARM_FR[en]) || uniqueFr.get(en) || en : en);
+  const isSetCharm = (en) => /^(Fer|Berú|Linta|Mlor|Phoba) of /.test(en);
+
+  /** Stat chips of one gear piece or charm, flagged by importance (key, priority 1, priority 2, rest). */
+  function statList(stats, tempers) {
+    const ul = mk('ul', 'st-stats');
+    for (const s of stats || []) {
+      const [name, rank, key] = Array.isArray(s) ? s : [s, 0, 0];
+      const li = mk('li', key ? 'imp-key' : rank === 1 ? 'imp-1' : rank === 2 ? 'imp-2' : 'imp-n');
+      if (key) { li.appendChild(mk('span', 'st-flag', '★')); li.title = T('st.key'); }
+      if (rank) { li.appendChild(mk('span', 'st-rank', String(rank))); if (!key) li.title = T('st.rank', { n: rank }); }
+      li.appendChild(document.createTextNode(statName(name)));
+      ul.appendChild(li);
+    }
+    for (const t of tempers || []) {
+      const li = mk('li', 'imp-temper');
+      li.title = T('st.temper');
+      li.appendChild(mk('span', 'st-flag', '⚒'));
+      li.appendChild(document.createTextNode(statName(t)));
+      ul.appendChild(li);
+    }
+    return ul;
+  }
+
+  function talismanBox(t) {
+    const box = mk('div', 'st-talisman');
+    box.appendChild(mk('h4', null, T('st.talisman')));
+    if (!t) { box.appendChild(mk('p', 'hint', T('st.noTalisman'))); return box; }
+    const ul = mk('ul', 'st-gear');
+    const row = (label, name, cls, stats, title) => {
+      const li = mk('li');
+      li.appendChild(mk('small', 'muted', label));
+      const right = mk('div');
+      const nm = mk('b', cls, name);
+      if (title) nm.title = title;
+      right.appendChild(nm);
+      if (stats && stats.length) right.appendChild(statList(stats));
+      li.appendChild(right);
+      ul.appendChild(li);
+    };
+    if (t.seal) row(T('st.seal'), charmName(t.seal[0]), 'st-seal', t.seal[1]);
+    for (const [name, stats] of t.charms || []) {
+      const set = isSetCharm(name);
+      row(T('st.charm'), charmName(name), set ? 'st-set' : 'st-uniq', stats, set ? T('st.setCharm') : T('st.unique'));
+    }
+    for (const member of t.sets || []) {
+      // the guide names a charm set without listing its charms: show the set's family name
+      const family = charmName(member).replace(/^\S+\s+/, '');
+      row(T('st.charm'), T('st.setFamily', { name: family }), 'st-set', null, T('st.setCharm'));
+    }
+    box.appendChild(ul);
+    return box;
+  }
   const stDate = (iso) => new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
   // the same build on several sites: same class and same main skill (the first skill named in the title)
@@ -927,19 +981,25 @@
     box.appendChild(mk('h4', null, T('st.gear')));
     if (b.gear.length) {
       const ul = mk('ul', 'st-gear');
-      for (const [slot, item] of b.gear) {
+      let hasStats = false;
+      for (const [slot, item, stats, tempers] of b.gear) {
         const li = mk('li');
         li.appendChild(mk('small', 'muted', T(TL.SLOTS[slot] || 'st.slot.weapon')));
+        const right = mk('div');
         const uniq = isUniqueItem(item);
         const nm = mk('b', uniq ? 'st-uniq' : 'st-asp', gearName(item));
         nm.title = T(uniq ? 'st.unique' : 'st.aspect');
-        li.appendChild(nm);
+        right.appendChild(nm);
+        if ((stats && stats.length) || (tempers && tempers.length)) { hasStats = true; right.appendChild(statList(stats, tempers)); }
+        li.appendChild(right);
         ul.appendChild(li);
       }
+      if (hasStats) box.appendChild(mk('p', 'hint st-legend', T('st.legend')));
       box.appendChild(ul);
     } else {
       box.appendChild(mk('p', 'hint', T('st.noGear')));
     }
+    if (b.gear.length || b.talisman) box.appendChild(talismanBox(b.talisman));
     if (b.skills.length) {
       box.appendChild(mk('h4', null, T('st.skills')));
       const bar = mk('ol', 'st-skills');
