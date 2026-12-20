@@ -15,10 +15,25 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
+  "overrides": {
+    "@electron/asar": "^4.3.4",
+    "global-agent": "^4.1.11",
+    "tar": "^8.1.10",
+    "app-builder-lib": {
+      "semver": "^7.8.6",
+      "minimatch": "^11.0.19"
+    },
+    "@electron/universal": "^3.0.6"
+  },
   "build": {
     "appId": "com.d4companion.app",
     "productName": "D4 Companion",
-    "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "build/icon.png"
+    ],
     "artifactName": "D4-Companion-${version}-win-${arch}.${ext}",
     "win": {
       "target": "nsis",
