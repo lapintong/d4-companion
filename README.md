@@ -20,6 +20,10 @@ Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`).
 - **Pit stopwatch**: Start, Pause / Resume, Stop, Reset, optional tier label, history of recent runs with best time.
   Global hotkeys (default F6 start/pause, F7 stop, F8 reset) work while the game has focus; rebind them in Settings.
 - **Auto-start (experimental)**: see below.
+- **Unique Locator**: pick your class (Barbarian, Druid, Necromancer, Rogue, Sorcerer, Spiritborn, Paladin, Warlock) to list
+  every unique it can wear, plus the all-class and Mythic uniques, with the bosses whose hoard drops each one and how to
+  reach them (Lair Key, Greater Lair Key, Belial, Astaroth, Bartuc; all on any Torment difficulty). Search works with
+  English or French names. Data (Season 16 loot tables, official EN/FR names) lives in `src/uniques.js`.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
 - **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
   instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run

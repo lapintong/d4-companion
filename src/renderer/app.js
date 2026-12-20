@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n */
+/* global D4Schedule, D4I18n, D4Uniques */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -77,6 +77,7 @@
     lastTimelineSecond = 0;
     showHotkeyErrors(lastHotkeyErrors);
     renderChrono();
+    renderUniques();
   }
 
   // -------------------------------------------------------------------------------------
@@ -548,6 +549,105 @@
     if (!settings.pit.autoDetect) { $('#match-pct').textContent = '–'; $('#match-bar').style.width = '0'; }
     renderRuns();
   }
+
+  // -------------------------------------------------------------------------------------
+  // unique locator: class picker, then every unique that class can wear and where it drops
+  // -------------------------------------------------------------------------------------
+  const U = D4Uniques;
+  const UQ_KEY = 'd4.uniqueClass';
+  const BELIAL_POOL = new Set(Object.keys(U.BOSSES).filter((b) => ['lair', 'greater'].includes(U.BOSSES[b].kind)));
+  let uqClass = U.CLASSES.includes(localStorage.getItem(UQ_KEY)) ? localStorage.getItem(UQ_KEY) : null;
+  const uqName = (it) => (settings.language === 'fr' ? it.fr : it.en);
+  const bossName = (b) => T(`uq.boss.${b}`);
+  const bossReq = (b) => T(`uq.req.${U.BOSSES[b].kind}`);
+  const mk = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").toLowerCase();
+
+  function bossChip(b, label, title) {
+    const c = mk('span', `uq-boss k-${U.BOSSES[b].kind}`, label || bossName(b));
+    c.title = title || bossReq(b);
+    return c;
+  }
+
+  function itemRow(it) {
+    const row = mk('li', `uq-item${it.mythic ? ' mythic' : ''}`);
+    const head = mk('div', 'uq-nm');
+    head.appendChild(mk('b', null, uqName(it)));
+    head.appendChild(mk('small', 'muted', T(`uq.slot.${it.slot}`)));
+    if (it.mythic) head.appendChild(mk('span', 'uq-tag', T('uq.mythic')));
+    row.appendChild(head);
+    const src = mk('div', 'uq-src');
+    for (const b of it.bosses) src.appendChild(bossChip(b));
+    const pool = it.bosses.filter((b) => BELIAL_POOL.has(b));
+    if (pool.length) src.appendChild(bossChip('belial', null, T('uq.belialPick', { boss: pool.map(bossName).join(' / ') })));
+    if (it.mythic) src.appendChild(mk('span', 'uq-any', T('uq.anyLair')));
+    if (!it.bosses.length && !it.mythic) src.appendChild(mk('span', 'uq-none muted', T('uq.noBoss')));
+    row.appendChild(src);
+    return row;
+  }
+
+  function renderUniques() {
+    if (!settings) return;
+    const picker = $('#uq-classes');
+    if (!picker.children.length) {
+      for (const c of U.CLASSES) {
+        const btn = mk('button', 'chip');
+        btn.dataset.cls = c;
+        btn.setAttribute('role', 'radio');
+        btn.addEventListener('click', () => { uqClass = c; localStorage.setItem(UQ_KEY, c); renderUniques(); });
+        picker.appendChild(btn);
+      }
+    }
+    for (const btn of picker.children) {
+      btn.textContent = T(`uq.cls.${btn.dataset.cls}`);
+      btn.classList.toggle('on', btn.dataset.cls === uqClass);
+      btn.setAttribute('aria-checked', String(btn.dataset.cls === uqClass));
+    }
+
+    const guide = $('#uq-bosses');
+    guide.replaceChildren(...Object.keys(U.BOSSES).map((b) => {
+      const li = mk('li');
+      li.appendChild(bossChip(b));
+      li.appendChild(mk('span', 'muted', bossReq(b)));
+      return li;
+    }));
+
+    const list = $('#uq-list');
+    $('#uq-pick').hidden = !!uqClass;
+    if (!uqClass) { list.replaceChildren(); $('#uq-count').textContent = ''; return; }
+    const q = fold($('#uq-search').value.trim());
+    const bossOnly = $('#uq-bossonly').checked;
+    const keep = (it) => (!q || fold(it.en).includes(q) || fold(it.fr).includes(q)) && (!bossOnly || it.bosses.length || it.mythic);
+    const byName = (a, b) => uqName(a).localeCompare(uqName(b), loc());
+    const groups = [
+      [T('uq.secClass', { cls: T(`uq.cls.${uqClass}`) }), U.ITEMS.filter((it) => it.cls === uqClass)],
+      [T('uq.secAll'), U.ITEMS.filter((it) => it.cls === 'all' && !it.mythic)],
+      [T('uq.secMythic'), U.ITEMS.filter((it) => it.mythic)],
+    ].map(([title, items]) => [title, items.filter(keep).sort(byName)]);
+    const total = groups.reduce((n, [, items]) => n + items.length, 0);
+    $('#uq-count').textContent = T('uq.count', { n: total });
+    const out = [];
+    for (const [title, items] of groups) {
+      if (!items.length) continue;
+      const sec = mk('section', 'uq-sec');
+      const h = mk('h3', null, title);
+      h.appendChild(mk('span', 'uq-n', String(items.length)));
+      sec.appendChild(h);
+      const ol = mk('ol', 'uq-items');
+      for (const it of items) ol.appendChild(itemRow(it));
+      sec.appendChild(ol);
+      out.push(sec);
+    }
+    if (!total) out.push(mk('p', 'hint', T('uq.empty')));
+    list.replaceChildren(...out);
+  }
+  $('#uq-search').addEventListener('input', renderUniques);
+  $('#uq-bossonly').addEventListener('change', renderUniques);
 
   // -------------------------------------------------------------------------------------
   // main loop

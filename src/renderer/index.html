@@ -17,6 +17,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events</button>
       <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
+      <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
       <button class="tab" data-tab="settings" role="tab" data-i18n="tab.settings">Settings</button>
     </nav>
     <div class="clocks">
@@ -89,6 +90,31 @@
             <ol id="runs" class="runs"></ol>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ===================== UNIQUE LOCATOR ===================== -->
+    <section id="tab-uniques" class="panel">
+      <div class="uq-layout">
+        <div class="uq-main">
+          <div class="card-plain uq-head">
+            <h3 data-i18n="uq.class">Class</h3>
+            <div id="uq-classes" class="uq-classes" role="radiogroup"></div>
+            <div class="uq-tools">
+              <input id="uq-search" class="uq-search" type="search" placeholder="Search a unique…" data-i18n-attr="placeholder:uq.search" />
+              <label class="chk"><input id="uq-bossonly" type="checkbox" /><span data-i18n="uq.bossOnly">Boss drops only</span></label>
+              <span id="uq-count" class="muted"></span>
+            </div>
+          </div>
+          <p id="uq-pick" class="hint uq-pick" data-i18n="uq.pick">Pick your class to see every unique it can wear and where to farm it.</p>
+          <div id="uq-list" class="uq-list"></div>
+        </div>
+        <aside class="card-plain uq-guide">
+          <h3 data-i18n="uq.guide">Where to find the bosses</h3>
+          <p class="hint" data-i18n="uq.guideHint"></p>
+          <ol id="uq-bosses" class="uq-bosses"></ol>
+          <p class="hint" data-i18n="uq.dataNote"></p>
+        </aside>
       </div>
     </section>
 
@@ -165,6 +191,7 @@
 
   <script src="../schedule.js"></script>
   <script src="../i18n.js"></script>
+  <script src="../uniques.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

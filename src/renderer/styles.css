@@ -270,3 +270,40 @@ input[type="range"] { accent-color: var(--accent); }
 /* language picker */
 .select { min-width: 130px; background: rgba(255,255,255,0.05); color: inherit; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; outline: none; cursor: pointer; }
 .select option { background: #14141c; color: #e8e4f0; }
+
+/* ---------- unique locator ---------- */
+.uq-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+@media (max-width: 980px) { .uq-layout { grid-template-columns: 1fr; } }
+.uq-main { min-width: 0; display: grid; gap: 14px; }
+.uq-head h3 { margin-bottom: 10px; }
+.uq-classes { display: flex; flex-wrap: wrap; gap: 6px; }
+.uq-classes .chip { font-size: 13px; padding: 7px 14px; }
+.uq-classes .chip.on { color: #fff; background: rgba(229, 56, 59, 0.22); border-color: rgba(229, 56, 59, 0.6); }
+.uq-tools { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+.uq-tools .chk { margin-left: 0; --c: var(--accent); }
+.uq-search { flex: 1; min-width: 180px; background: rgba(255,255,255,0.05); border: 1px solid var(--line2); border-radius: 9px; padding: 7px 10px; outline: none; user-select: text; }
+.uq-search:focus { border-color: rgba(229, 56, 59, 0.6); }
+.uq-pick { margin: 0; font-size: 14px; }
+.uq-list { display: grid; gap: 18px; }
+.uq-sec h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.uq-n { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--text); letter-spacing: 0; }
+.uq-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.uq-item { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+@media (max-width: 760px) { .uq-item { grid-template-columns: 1fr; } }
+.uq-item.mythic { border-color: rgba(182, 120, 255, 0.35); }
+.uq-nm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.uq-nm b { font-weight: 600; color: #e9c27a; }
+.uq-item.mythic .uq-nm b { color: #c9a2ff; }
+.uq-nm small { font-size: 11.5px; }
+.uq-tag { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; color: #c9a2ff; border: 1px solid rgba(182,120,255,.45); }
+.uq-src { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12px; }
+.uq-boss { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--line2); background: rgba(255,255,255,0.04); cursor: help; white-space: nowrap; }
+.uq-boss.k-lair { border-color: rgba(62, 198, 255, 0.4); }
+.uq-boss.k-greater { border-color: rgba(255, 159, 67, 0.5); }
+.uq-boss.k-belial, .uq-boss.k-astaroth, .uq-boss.k-bartuc { border-color: rgba(229, 56, 59, 0.55); }
+.uq-any { color: #c9a2ff; }
+.uq-none { font-size: 12px; }
+.uq-guide { position: sticky; top: 0; }
+.uq-guide h3 { margin-bottom: 4px; }
+.uq-bosses { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 9px; }
+.uq-bosses li { display: grid; gap: 4px; justify-items: start; font-size: 12px; line-height: 1.4; }
