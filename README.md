@@ -21,6 +21,9 @@ Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`).
   Global hotkeys (default F6 start/pause, F7 stop, F8 reset) work while the game has focus; rebind them in Settings.
 - **Auto-start (experimental)**: see below.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
+- **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
+  instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run
+  the app follows your Windows display language. Translations live in `src/i18n.js`.
 
 ## Auto-start the Pit stopwatch
 

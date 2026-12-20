@@ -266,3 +266,7 @@ input[type="range"] { accent-color: var(--accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* language picker */
+.select { min-width: 130px; background: rgba(255,255,255,0.05); color: inherit; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; outline: none; cursor: pointer; }
+.select option { background: #14141c; color: #e8e4f0; }

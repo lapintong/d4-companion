@@ -1,8 +1,12 @@
-/* global D4Schedule */
+/* global D4Schedule, D4I18n */
 (() => {
   'use strict';
   const S = D4Schedule;
   const api = window.d4;
+  const I18n = D4I18n;
+  const T = (key, vars) => I18n.t(settings && settings.language, key, vars);
+  const evName = (id) => T(`ev.${id}.name`);
+  const loc = () => I18n.locale(settings && settings.language);
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -21,8 +25,8 @@
   // -------------------------------------------------------------------------------------
   // helpers
   // -------------------------------------------------------------------------------------
-  const timeFmt = () => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
-  const timeSecFmt = (utc) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !!settings.hour12, timeZone: utc ? 'UTC' : undefined });
+  const timeFmt = () => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
+  const timeSecFmt = (utc) => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !!settings.hour12, timeZone: utc ? 'UTC' : undefined });
   const fmtTime = (ts) => timeFmt().format(ts);
   const rel = (ms) => {
     const m = Math.max(0, Math.round(ms / S.MIN));
@@ -30,9 +34,9 @@
   };
   const ago = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
-    if (s < 60) return `${s}s ago`;
+    if (s < 60) return T('ago.s', { n: s });
     const m = Math.floor(s / 60);
-    return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`;
+    return m < 60 ? T('ago.m', { n: m }) : T('ago.hm', { h: Math.floor(m / 60), m: m % 60 });
   };
   const cfgOf = (id) => settings.events[id];
 
@@ -42,6 +46,37 @@
     showHotkeyErrors(res.hotkeyErrors || {});
     syncControls();
     return res;
+  }
+
+  // -------------------------------------------------------------------------------------
+  // language: fills every [data-i18n] element; re-run whenever the language changes
+  // -------------------------------------------------------------------------------------
+  let appliedLang = null;
+
+  function applyI18n(root = document) {
+    $$('[data-i18n]', root).forEach((el) => { el.textContent = T(el.dataset.i18n); });
+    $$('[data-i18n-html]', root).forEach((el) => { el.innerHTML = T(el.dataset.i18nHtml); }); // our own strings only
+    $$('[data-i18n-attr]', root).forEach((el) => {
+      for (const pair of el.dataset.i18nAttr.split(',')) {
+        const [attr, key] = pair.split(':');
+        el.setAttribute(attr.trim(), T(key.trim()));
+      }
+    });
+  }
+
+  function applyLanguage() {
+    appliedLang = settings.language;
+    document.documentElement.lang = settings.language;
+    document.title = T('app.title');
+    const sel = $('#s-lang');
+    if (!sel.options.length) {
+      for (const [code, { label }] of Object.entries(I18n.LANGS)) sel.add(new Option(label, code));
+    }
+    applyI18n();
+    for (const r of Object.values(cardRefs)) r.nextsKey = null; // re-render times in the new locale
+    lastTimelineSecond = 0;
+    showHotkeyErrors(lastHotkeyErrors);
+    renderChrono();
   }
 
   // -------------------------------------------------------------------------------------
@@ -75,15 +110,14 @@
     });
     const rowOf = (id) => rowEls[id.startsWith('helltide') ? 1 : 0];
     for (const id of [...rows[0], ...rows[1]]) {
-      const ev = S.EVENTS[id];
       const el = document.createElement('article');
       el.className = 'ecard';
       el.dataset.id = id;
       el.innerHTML = `
         <div class="ehead">
           <div class="eico">${ICONS[id] || ICONS.helltide}</div>
-          <div><div class="etitle">${ev.name}</div><div class="esub">${ev.sub}</div></div>
-          <span class="pill">Upcoming</span>
+          <div><div class="etitle" data-i18n="ev.${id}.name"></div><div class="esub" data-i18n="ev.${id}.sub"></div></div>
+          <span class="pill"></span>
         </div>
         <div class="ecount"><span class="big">--:--</span><span class="cap"></span></div>
         <div class="bar"><i></i></div>
@@ -91,17 +125,18 @@
           <div><span class="l1"></span><b class="v1">--</b></div>
           <div><span class="l2"></span><b class="v2">--</b></div>
         </div>
-        <div class="enext"><span>Then</span><span class="nexts"></span></div>
+        <div class="enext"><span data-i18n="card.then"></span><span class="nexts"></span></div>
         <div class="efoot">
-          <button class="bell" aria-pressed="false" title="Warn me before it starts">${ICONS.bell}</button>
-          <div class="lead"><span class="lw">Warn</span>
+          <button class="bell" aria-pressed="false" data-i18n-attr="title:card.bellTitle">${ICONS.bell}</button>
+          <div class="lead"><span class="lw" data-i18n="card.warn"></span>
             <div class="seg">
               <button data-m="1">1</button><button data-m="5">5</button><button data-m="10">10</button><button data-m="15">15</button>
-              <input type="number" min="1" max="60" aria-label="Custom minutes" />
-            </div><span class="lw">min before</span>
+              <input type="number" min="1" max="60" data-i18n-attr="aria-label:card.customMinutes" />
+            </div><span class="lw" data-i18n="card.minBefore"></span>
           </div>
-          <label class="chk"><input type="checkbox" class="atstart" /> alert at start</label>
+          <label class="chk"><input type="checkbox" class="atstart" /> <span data-i18n="card.atStart"></span></label>
         </div>`;
+      applyI18n(el);
       rowOf(id).appendChild(el);
       cardRefs[id] = {
         el, pill: $('.pill', el), big: $('.big', el), cap: $('.cap', el), bar: $('.bar i', el),
@@ -130,28 +165,28 @@
 
       r.el.classList.toggle('active', st.active);
       r.el.classList.toggle('soon', soon);
-      r.pill.textContent = st.active ? 'Active' : soon ? 'Starting soon' : 'Upcoming';
+      r.pill.textContent = T(st.active ? 'card.active' : soon ? 'card.soon' : 'card.upcoming');
 
       let pct;
       if (ev.kind === 'window') {
         if (st.active) {
           r.big.textContent = S.formatCountdown(st.lastEnd - now);
-          r.cap.textContent = 'until it ends';
-          r.l1.textContent = 'Started'; r.v1.textContent = fmtTime(st.lastStart);
-          r.l2.textContent = 'Ends'; r.v2.textContent = fmtTime(st.lastEnd);
+          r.cap.textContent = T('card.untilEnds');
+          r.l1.textContent = T('card.started'); r.v1.textContent = fmtTime(st.lastStart);
+          r.l2.textContent = T('card.ends'); r.v2.textContent = fmtTime(st.lastEnd);
           pct = (now - st.lastStart) / ev.duration;
         } else {
           r.big.textContent = S.formatCountdown(st.nextStart - now);
-          r.cap.textContent = 'until it starts';
-          r.l1.textContent = 'Starts'; r.v1.textContent = fmtTime(st.nextStart);
-          r.l2.textContent = 'Ends'; r.v2.textContent = fmtTime(st.nextEnd);
+          r.cap.textContent = T('card.untilStarts');
+          r.l1.textContent = T('card.starts'); r.v1.textContent = fmtTime(st.nextStart);
+          r.l2.textContent = T('card.ends'); r.v2.textContent = fmtTime(st.nextEnd);
           pct = (now - st.lastEnd) / (st.nextStart - st.lastEnd);
         }
       } else {
         r.big.textContent = S.formatCountdown(st.nextStart - now);
-        r.cap.textContent = 'until next spawn';
-        r.l1.textContent = 'Next'; r.v1.textContent = fmtTime(st.nextStart);
-        r.l2.textContent = 'Last'; r.v2.textContent = `${fmtTime(st.lastStart)} · ${ago(now - st.lastStart)}`;
+        r.cap.textContent = T('card.untilSpawn');
+        r.l1.textContent = T('card.next'); r.v1.textContent = fmtTime(st.nextStart);
+        r.l2.textContent = T('card.last'); r.v2.textContent = `${fmtTime(st.lastStart)} · ${ago(now - st.lastStart)}`;
         pct = (now - st.lastStart) / ev.period;
       }
       r.bar.style.width = `${Math.max(0, Math.min(1, pct)) * 100}%`;
@@ -200,15 +235,15 @@
       const group = id === 'helltide2' ? 'helltide' : id;
       if (!filters[group]) continue;
       const ev = S.EVENTS[id];
-      for (const t of S.startsWithin(ev, now, 8 * S.HOUR, cfgOf(id).offsetMin)) rows.push({ id, t, ev });
+      for (const t of S.startsWithin(ev, now, 8 * S.HOUR, cfgOf(id).offsetMin)) rows.push({ id, t });
     }
     rows.sort((a, b) => a.t - b.t);
     const list = rows.slice(0, 14);
     $('#timeline').innerHTML = list.length
-      ? list.map(({ id, t, ev }) => `
+      ? list.map(({ id, t }) => `
         <li><span class="dot" style="background:${COLORS[id]}"></span>
-          <span class="nm">${ev.name}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
-      : '<li class="tl-empty">Nothing in the selected categories in the next 8 hours.</li>';
+          <span class="nm">${escapeHtml(evName(id))}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
+      : `<li class="tl-empty">${escapeHtml(T('tl.empty'))}</li>`;
   }
 
   // -------------------------------------------------------------------------------------
@@ -290,9 +325,9 @@
     const box = $('.chrono');
     box.dataset.state = chrono.state;
     $('#chrono-time').textContent = S.formatStopwatch(elapsed());
-    $('#chrono-state').textContent = { idle: 'Ready', running: 'Running', paused: 'Paused', stopped: 'Stopped' }[chrono.state];
+    $('#chrono-state').textContent = T({ idle: 'pit.ready', running: 'pit.running', paused: 'pit.paused', stopped: 'pit.stopped' }[chrono.state]);
     $('#btn-start').disabled = chrono.state === 'running';
-    $('#btn-start').firstChild.textContent = chrono.state === 'paused' ? 'Resume ' : 'Start ';
+    $('#btn-start-label').textContent = T(chrono.state === 'paused' ? 'pit.resume' : 'pit.start');
     $('#btn-pause').disabled = chrono.state !== 'running';
     $('#btn-stop').disabled = !(chrono.state === 'running' || chrono.state === 'paused');
     $('#btn-reset').disabled = chrono.state === 'idle';
@@ -309,7 +344,7 @@
     else if (cmd === 'autoStart') {
       if (chrono.state === 'running') return;
       chronoReset(); chronoStart();
-      toast('Pit detected', 'Stopwatch started automatically.', '#43d19e');
+      toast(T('toast.pitDetected'), T('toast.pitDetectedBody'), '#43d19e');
     }
   });
 
@@ -318,9 +353,9 @@
     const best = runs.length ? Math.min(...runs.map((r) => r.ms)) : null;
     $('#runs').innerHTML = runs.length
       ? runs.map((r) => `
-        <li><span class="rt">${S.formatStopwatch(r.ms)}</span>${r.ms === best && runs.length > 1 ? '<span class="best">BEST</span>' : ''}
-          <span class="rm">${r.tier ? `Tier ${escapeHtml(r.tier)} · ` : ''}${new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${fmtTime(r.at)}</span></li>`).join('')
-      : '<li class="empty">No runs yet. Hit Stop to save a time.</li>';
+        <li><span class="rt">${S.formatStopwatch(r.ms)}</span>${r.ms === best && runs.length > 1 ? `<span class="best">${T('runs.best')}</span>` : ''}
+          <span class="rm">${r.tier ? `${escapeHtml(T('runs.tier', { tier: r.tier }))} · ` : ''}${new Date(r.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })} ${fmtTime(r.at)}</span></li>`).join('')
+      : `<li class="empty">${escapeHtml(T('runs.empty'))}</li>`;
   }
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   $('#btn-clear-runs').addEventListener('click', () => save({ pit: { runs: [] } }));
@@ -339,14 +374,14 @@
 
   api.onPitScore((m) => {
     const status = $('#auto-status');
-    if (m.error) { status.textContent = `Screen capture problem: ${m.error}`; return; }
+    if (m.error) { status.textContent = T('auto.captureProblem', { err: m.error }); return; }
     const pct = Math.max(0, Math.round(m.score * 100));
     $('#match-pct').textContent = `${pct}%`;
     $('#match-bar').style.width = `${Math.min(100, pct)}%`;
     $('#match-bar').classList.toggle('hit', m.match);
     status.textContent = m.match
-      ? (m.armed ? 'HUD seen…' : 'Pit HUD on screen. Waiting for it to disappear before re-arming.')
-      : 'Watching for the Pit HUD…';
+      ? T(m.armed ? 'auto.hudSeen' : 'auto.hudOn')
+      : T('auto.watching');
   });
 
   // ---- calibration dialog ----
@@ -359,7 +394,7 @@
     const res = await api.calibrateStart();
     clearInterval(iv);
     $('#calib-wait').hidden = true;
-    if (res.error) { toast('Capture failed', res.error, '#ff7b7b'); return; }
+    if (res.error) { toast(T('toast.captureFailed'), res.error, '#ff7b7b'); return; }
     $('#shot').src = res.image;
     $('#sel').hidden = true;
     $('#calib-save').disabled = true;
@@ -394,7 +429,7 @@
       const ok = r.w >= 0.01 && r.h >= 0.01;
       calib.rect = ok ? r : null;
       $('#calib-save').disabled = !ok;
-      $('#calib-msg').textContent = ok ? '' : 'Drag a larger box.';
+      $('#calib-msg').textContent = ok ? '' : T('calib.larger');
     });
   })();
 
@@ -405,8 +440,8 @@
     settings = res.settings;
     $('#calib-modal').hidden = true;
     syncControls();
-    if (res.warning) toast('Check your selection', res.warning, '#ffb547');
-    else toast('Calibrated', 'Turn on Auto-start, then start a Pit to test it.', '#43d19e');
+    if (res.warning) toast(T('toast.checkSelection'), res.warning, '#ffb547');
+    else toast(T('toast.calibrated'), T('toast.calibratedBody'), '#43d19e');
   });
 
   // -------------------------------------------------------------------------------------
@@ -417,13 +452,15 @@
     wrap.innerHTML = '';
     for (const id of S.ORDER) {
       const label = document.createElement('label');
-      label.innerHTML = `<span>${S.EVENTS[id].name}</span><span><input type="number" step="1" min="-120" max="120" data-id="${id}" /> <small class="muted">min</small></span>`;
+      label.innerHTML = `<span data-i18n="ev.${id}.name"></span><span><input type="number" step="1" min="-120" max="120" data-id="${id}" /> <small class="muted" data-i18n="set.min"></small></span>`;
+      applyI18n(label);
       wrap.appendChild(label);
       $('input', label).addEventListener('change', (e) => save({ events: { [id]: { offsetMin: +e.target.value || 0 } } }));
     }
   }
 
   const bind = (id, getter, setter) => $(id).addEventListener('change', (e) => setter(e.target));
+  $('#s-lang').addEventListener('change', (e) => save({ language: e.target.value }));
   bind('#s-top', null, (t) => save({ alwaysOnTop: t.checked }));
   bind('#s-tray', null, (t) => save({ closeToTray: t.checked }));
   bind('#s-12h', null, (t) => { lastTimelineSecond = 0; save({ hour12: t.checked }); });
@@ -464,14 +501,18 @@
       if (acc) save({ pit: { hotkeys: { [cmd]: acc } } });
     });
   }
-  const HK_NAMES = { startPause: 'Start / Pause', stop: 'Stop', reset: 'Reset' };
+  const HK_NAMES = { startPause: 'set.hkStartPause', stop: 'set.hkStop', reset: 'set.hkReset' };
+  let lastHotkeyErrors = {};
   function showHotkeyErrors(errors) {
-    const msgs = Object.entries(errors).map(([cmd, why]) => `${HK_NAMES[cmd]}: ${why}`);
-    $('#hk-error').textContent = msgs.length ? `Could not register: ${msgs.join(' · ')}` : '';
+    lastHotkeyErrors = errors;
+    const msgs = Object.entries(errors).map(([cmd, why]) => `${T(HK_NAMES[cmd])}: ${T(`hkerr.${why}`)}`);
+    $('#hk-error').textContent = msgs.length ? T('set.hkCouldNot', { list: msgs.join(' · ') }) : '';
   }
 
   function syncControls() {
     if (!settings) return;
+    if (settings.language !== appliedLang) applyLanguage();
+    $('#s-lang').value = settings.language;
     updateCardControls();
     $('#s-top').checked = settings.alwaysOnTop;
     $('#s-tray').checked = settings.closeToTray;
@@ -496,14 +537,14 @@
     toggle.checked = calibrated && settings.pit.autoDetect;
     toggle.disabled = !calibrated;
     const prev = $('#calib-preview');
-    prev.innerHTML = settings.pit.preview ? '' : '<span>Not calibrated</span>';
+    prev.innerHTML = settings.pit.preview ? '' : `<span>${escapeHtml(T('auto.notCalibrated'))}</span>`;
     if (settings.pit.preview) { const img = new Image(); img.src = settings.pit.preview; prev.appendChild(img); }
     $('#btn-calib-clear').disabled = !calibrated;
     const t = Math.round(settings.pit.threshold * 100);
     $('#thr').value = t; $('#thr-val').textContent = `${t}%`; $('#match-thr').style.left = `${t}%`;
     $('#auto-status').textContent = !calibrated
-      ? 'Calibrate first: pick a fixed part of your Pit HUD.'
-      : settings.pit.autoDetect ? 'Watching for the Pit HUD…' : 'Auto-start is off.';
+      ? T('auto.calibrateFirst')
+      : T(settings.pit.autoDetect ? 'auto.watching' : 'auto.off');
     if (!settings.pit.autoDetect) { $('#match-pct').textContent = '–'; $('#match-bar').style.width = '0'; }
     renderRuns();
   }

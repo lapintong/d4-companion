@@ -5,6 +5,10 @@ const {
   nativeImage, desktopCapturer, screen, nativeTheme,
 } = require('electron');
 const S = require('./src/schedule.js');
+const I18n = require('./src/i18n.js');
+
+const tr = (key, vars) => I18n.t(settings.language, key, vars);
+const evName = (id) => tr(`ev.${id}.name`);
 
 app.setAppUserModelId('com.d4tracker.app'); // needed for Windows toast notifications
 
@@ -12,6 +16,7 @@ app.setAppUserModelId('com.d4tracker.app'); // needed for Windows toast notifica
 // Settings (JSON file in the user data folder)
 // ---------------------------------------------------------------------------------------
 const DEFAULTS = {
+  language: 'en', // 'en' | 'fr'; on first run it follows the Windows display language
   alwaysOnTop: false,
   closeToTray: true,
   sound: true,
@@ -55,7 +60,11 @@ function loadSettings() {
   try {
     const raw = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
     settings = merge(clone(DEFAULTS), raw);
-  } catch { settings = clone(DEFAULTS); }
+    if (!raw.language) settings.language = I18n.fromLocale(app.getLocale());
+  } catch {
+    settings = clone(DEFAULTS);
+    settings.language = I18n.fromLocale(app.getLocale());
+  }
 }
 
 function saveSoon() {
@@ -115,13 +124,13 @@ function createTray() {
   } catch { return; }
   tray.setToolTip('D4 Event Tracker');
   const rebuild = () => tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show tracker', click: showWindow },
+    { label: tr('tray.show'), click: showWindow },
     {
-      label: 'Always on top', type: 'checkbox', checked: settings.alwaysOnTop,
+      label: tr('tray.top'), type: 'checkbox', checked: settings.alwaysOnTop,
       click: (item) => applyPatch({ alwaysOnTop: item.checked }),
     },
     { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+    { label: tr('tray.quit'), click: () => { quitting = true; app.quit(); } },
   ]));
   rebuild();
   tray.on('click', showWindow);
@@ -151,6 +160,7 @@ function applyPatch(patch) {
 }
 
 function clampSettings() {
+  settings.language = I18n.norm(settings.language);
   settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));
   if (!Array.isArray(settings.pit.runs)) settings.pit.runs = [];
@@ -176,8 +186,8 @@ function applyHotkeys() {
     used.add(acc);
     try {
       const ok = globalShortcut.register(acc, () => send('chrono:cmd', { cmd }));
-      if (!ok) errors[cmd] = 'in use by another app';
-    } catch { errors[cmd] = 'invalid key'; }
+      if (!ok) errors[cmd] = 'inUse';
+    } catch { errors[cmd] = 'invalid'; }
   }
   return errors;
 }
@@ -203,8 +213,8 @@ function alertLoop() {
       const mins = Math.max(1, Math.ceil((st.nextStart - now) / S.MIN));
       notify({
         id, kind: 'lead',
-        title: `${ev.name} in ${mins} min`,
-        body: `${ev.name} starts at ${fmtClock(st.nextStart)}.`,
+        title: tr('notify.leadTitle', { name: evName(id), mins }),
+        body: tr('notify.leadBody', { name: evName(id), time: fmtClock(st.nextStart) }),
       });
     }
 
@@ -213,7 +223,7 @@ function alertLoop() {
       const startKey = `${id}:${st.lastStart}:start`;
       if (now - st.lastStart < 20 * S.SEC && !fired.has(startKey)) {
         fired.add(startKey);
-        notify({ id, kind: 'start', title: `${ev.name} has started`, body: 'Get in there!' });
+        notify({ id, kind: 'start', title: tr('notify.startTitle', { name: evName(id) }), body: tr('notify.startBody') });
       }
     }
   }
@@ -225,7 +235,7 @@ function alertLoop() {
 }
 
 function fmtClock(ts) {
-  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
+  return new Date(ts).toLocaleTimeString(I18n.locale(settings.language), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
 }
 
 function notify(payload) {
@@ -333,14 +343,14 @@ ipcMain.handle('pit:calibrate:start', async () => {
   let img = null;
   try { img = await captureScreen(); } catch (e) { console.error(e); }
   showWindow();
-  if (!img) return { error: 'Screen capture failed (permission denied or blocked by the OS).' };
+  if (!img) return { error: tr('calib.err.capture') };
   lastCapture = img;
   const { width, height } = img.getSize();
   return { image: img.toDataURL(), width, height };
 });
 
 ipcMain.handle('pit:calibrate:save', (_e, rect) => {
-  if (!lastCapture || !rect) return { error: 'No screenshot to calibrate from.' };
+  if (!lastCapture || !rect) return { error: tr('calib.err.noShot') };
   const r = {
     x: Math.max(0, Math.min(1, +rect.x)), y: Math.max(0, Math.min(1, +rect.y)),
     w: Math.max(0.005, Math.min(1, +rect.w)), h: Math.max(0.005, Math.min(1, +rect.h)),
@@ -350,7 +360,7 @@ ipcMain.handle('pit:calibrate:save', (_e, rect) => {
   const flat = Math.max(...sig) - Math.min(...sig) < 12;
   const prev = crop.getSize().width > 220 ? crop.resize({ width: 220 }) : crop;
   const res = applyPatch({ pit: { region: r, signature: sig, preview: prev.toDataURL() } });
-  return { ...res, warning: flat ? 'That area looks almost uniform. Pick something with a clear shape (icon, frame, text).' : null };
+  return { ...res, warning: flat ? tr('calib.warn.flat') : null };
 });
 
 ipcMain.handle('pit:calibrate:clear', () => {
@@ -367,7 +377,7 @@ ipcMain.handle('pit:calibrate:clear', () => {
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => applyPatch(patch));
 ipcMain.handle('notify:test', () => {
-  notify({ id: 'test', kind: 'lead', title: 'Test alert', body: 'Notifications and sound are working.' });
+  notify({ id: 'test', kind: 'lead', title: tr('notify.testTitle'), body: tr('notify.testBody') });
   return true;
 });
 

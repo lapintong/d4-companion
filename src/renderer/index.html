@@ -12,16 +12,16 @@
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1 5-2.5 7C8 11 7 12.5 7 15a5 5 0 0 0 10 0c0-1.7-.7-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/></svg>
-      <span>D4 Event Tracker</span>
+      <span data-i18n="app.title">D4 Event Tracker</span>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="events" role="tab">Events</button>
-      <button class="tab" data-tab="pit" role="tab">Pit Timer</button>
-      <button class="tab" data-tab="settings" role="tab">Settings</button>
+      <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events</button>
+      <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
+      <button class="tab" data-tab="settings" role="tab" data-i18n="tab.settings">Settings</button>
     </nav>
     <div class="clocks">
-      <span><i>Local</i> <b id="clock-local">--:--:--</b></span>
-      <span><i>UTC</i> <b id="clock-utc">--:--:--</b></span>
+      <span><i data-i18n="clock.local">Local</i> <b id="clock-local">--:--:--</b></span>
+      <span><i data-i18n="clock.utc">UTC</i> <b id="clock-utc">--:--:--</b></span>
     </div>
   </header>
 
@@ -32,11 +32,11 @@
         <div id="cards" class="cards"></div>
         <aside class="timeline card-plain">
           <div class="timeline-head">
-            <h3>Coming up</h3>
+            <h3 data-i18n="tl.title">Coming up</h3>
             <div class="chips" id="tl-filters">
-              <button class="chip on" data-f="worldboss">Boss</button>
-              <button class="chip on" data-f="helltide">Helltide</button>
-              <button class="chip" data-f="legion">Legion</button>
+              <button class="chip on" data-f="worldboss" data-i18n="tl.boss">Boss</button>
+              <button class="chip on" data-f="helltide" data-i18n="tl.helltide">Helltide</button>
+              <button class="chip" data-f="legion" data-i18n="tl.legion">Legion</button>
             </div>
           </div>
           <ol id="timeline" class="tl-list"></ol>
@@ -51,34 +51,33 @@
           <div class="chrono-state" id="chrono-state">Ready</div>
           <div class="chrono-time" id="chrono-time">00:00.00</div>
           <div class="chrono-buttons">
-            <button id="btn-start" class="btn primary">Start <kbd id="hk-start"></kbd></button>
-            <button id="btn-pause" class="btn" disabled>Pause <kbd id="hk-pause"></kbd></button>
-            <button id="btn-stop" class="btn danger" disabled>Stop <kbd id="hk-stop"></kbd></button>
-            <button id="btn-reset" class="btn ghost" disabled>Reset <kbd id="hk-reset"></kbd></button>
+            <button id="btn-start" class="btn primary"><span id="btn-start-label">Start</span> <kbd id="hk-start"></kbd></button>
+            <button id="btn-pause" class="btn" disabled><span data-i18n="pit.pause">Pause</span> <kbd id="hk-pause"></kbd></button>
+            <button id="btn-stop" class="btn danger" disabled><span data-i18n="pit.stop">Stop</span> <kbd id="hk-stop"></kbd></button>
+            <button id="btn-reset" class="btn ghost" disabled><span data-i18n="pit.reset">Reset</span> <kbd id="hk-reset"></kbd></button>
           </div>
-          <label class="tier">Pit tier <input id="tier" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 85" /></label>
-          <p class="hint">Hotkeys work while Diablo IV has focus. Change them in Settings.</p>
+          <label class="tier"><span data-i18n="pit.tier">Pit tier</span> <input id="tier" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 85" data-i18n-attr="placeholder:pit.tierPlaceholder" /></label>
+          <p class="hint" data-i18n="pit.hotkeyHint">Hotkeys work while Diablo IV has focus. Change them in Settings.</p>
         </div>
 
         <div class="side-col">
           <div class="card-plain auto">
             <div class="row-between">
-              <h3>Auto-start <span class="badge">experimental</span></h3>
+              <h3><span data-i18n="auto.title">Auto-start</span> <span class="badge" data-i18n="auto.badge">experimental</span></h3>
               <label class="switch"><input id="auto-toggle" type="checkbox" /><span></span></label>
             </div>
-            <p class="hint">Watches a small part of your screen and starts the stopwatch when your Pit HUD appears.
-              Needs a one-time calibration, and the game in borderless / windowed-fullscreen mode.</p>
+            <p class="hint" data-i18n="auto.hint"></p>
             <div class="calib">
-              <div class="preview-box" id="calib-preview"><span>Not calibrated</span></div>
+              <div class="preview-box" id="calib-preview"><span data-i18n="auto.notCalibrated">Not calibrated</span></div>
               <div class="calib-actions">
-                <button id="btn-calibrate" class="btn small">Calibrate…</button>
-                <button id="btn-calib-clear" class="btn small ghost">Clear</button>
+                <button id="btn-calibrate" class="btn small" data-i18n="auto.calibrate">Calibrate…</button>
+                <button id="btn-calib-clear" class="btn small ghost" data-i18n="auto.clear">Clear</button>
               </div>
             </div>
             <div class="match">
-              <div class="row-between"><span class="muted">Live match</span><b id="match-pct">–</b></div>
+              <div class="row-between"><span class="muted" data-i18n="auto.liveMatch">Live match</span><b id="match-pct">–</b></div>
               <div class="meter"><i id="match-bar"></i><u id="match-thr"></u></div>
-              <label class="slider">Sensitivity threshold <b id="thr-val">80%</b>
+              <label class="slider"><span data-i18n="auto.threshold">Sensitivity threshold</span> <b id="thr-val">80%</b>
                 <input id="thr" type="range" min="50" max="95" step="1" value="80" />
               </label>
               <p class="hint" id="auto-status"></p>
@@ -86,7 +85,7 @@
           </div>
 
           <div class="card-plain history">
-            <div class="row-between"><h3>Recent runs</h3><button id="btn-clear-runs" class="btn small ghost">Clear</button></div>
+            <div class="row-between"><h3 data-i18n="runs.title">Recent runs</h3><button id="btn-clear-runs" class="btn small ghost" data-i18n="runs.clear">Clear</button></div>
             <ol id="runs" class="runs"></ol>
           </div>
         </div>
@@ -97,45 +96,47 @@
     <section id="tab-settings" class="panel">
       <div class="settings-grid">
         <div class="card-plain">
-          <h3>General</h3>
-          <label class="setting"><span>Always on top <small>Keep the tracker above the game</small></span>
+          <h3 data-i18n="set.general">General</h3>
+          <label class="setting"><span><span data-i18n="set.language">Language</span> <small data-i18n="set.languageHint">Names, labels and alerts</small></span>
+            <select id="s-lang" class="select"></select></label>
+          <label class="setting"><span><span data-i18n="set.top">Always on top</span> <small data-i18n="set.topHint">Keep the tracker above the game</small></span>
             <span class="switch"><input id="s-top" type="checkbox" /><span></span></span></label>
-          <label class="setting"><span>Close button hides to tray <small>Alerts keep running in the background</small></span>
+          <label class="setting"><span><span data-i18n="set.tray">Close button hides to tray</span> <small data-i18n="set.trayHint">Alerts keep running in the background</small></span>
             <span class="switch"><input id="s-tray" type="checkbox" /><span></span></span></label>
-          <label class="setting"><span>12-hour clock</span>
+          <label class="setting"><span data-i18n="set.h12">12-hour clock</span>
             <span class="switch"><input id="s-12h" type="checkbox" /><span></span></span></label>
-          <label class="setting"><span>Alert sound</span>
+          <label class="setting"><span data-i18n="set.sound">Alert sound</span>
             <span class="switch"><input id="s-sound" type="checkbox" /><span></span></span></label>
-          <label class="setting"><span>Volume</span>
+          <label class="setting"><span data-i18n="set.volume">Volume</span>
             <input id="s-volume" type="range" min="0" max="100" step="5" /></label>
-          <button id="btn-test" class="btn small">Send test alert</button>
+          <button id="btn-test" class="btn small" data-i18n="set.test">Send test alert</button>
         </div>
 
         <div class="card-plain">
-          <h3>Pit hotkeys</h3>
-          <label class="setting"><span>Enable global hotkeys</span>
+          <h3 data-i18n="set.hotkeys">Pit hotkeys</h3>
+          <label class="setting"><span data-i18n="set.hkEnable">Enable global hotkeys</span>
             <span class="switch"><input id="s-hk-on" type="checkbox" /><span></span></span></label>
-          <div class="setting"><span>Start / Pause</span><input id="hk-startPause" class="hk" readonly /></div>
-          <div class="setting"><span>Stop</span><input id="hk-stopKey" class="hk" readonly /></div>
-          <div class="setting"><span>Reset</span><input id="hk-resetKey" class="hk" readonly /></div>
-          <p class="hint">Click a box and press the combination you want (Backspace clears). Avoid keys the game uses.</p>
+          <div class="setting"><span data-i18n="set.hkStartPause">Start / Pause</span><input id="hk-startPause" class="hk" readonly /></div>
+          <div class="setting"><span data-i18n="set.hkStop">Stop</span><input id="hk-stopKey" class="hk" readonly /></div>
+          <div class="setting"><span data-i18n="set.hkReset">Reset</span><input id="hk-resetKey" class="hk" readonly /></div>
+          <p class="hint" data-i18n="set.hkHint">Click a box and press the combination you want (Backspace clears). Avoid keys the game uses.</p>
           <p class="hint err" id="hk-error"></p>
         </div>
 
         <div class="card-plain wide">
-          <h3>Timer calibration</h3>
-          <p class="hint">Timers are computed from community-researched rules. If an event in game is a few minutes
+          <h3 data-i18n="set.calib">Timer calibration</h3>
+          <p class="hint" data-i18n="set.calibHint">Timers are computed from community-researched rules. If an event in game is a few minutes
             off from what you see here, enter the difference in minutes (positive = later) and it will realign.</p>
           <div id="offsets" class="offsets"></div>
         </div>
 
         <div class="card-plain wide about">
-          <h3>About the data</h3>
-          <p>Event times are calculated locally and shown in your time zone; no data leaves your PC. Helltide, World Boss and Legion
+          <h3 data-i18n="set.about">About the data</h3>
+          <p data-i18n-html="set.aboutText">Event times are calculated locally and shown in your time zone; no data leaves your PC. Helltide, World Boss and Legion
             cycles are based on the community RadMage Diablo IV tracker (Season 16). World Boss and Legion starts were verified in game.
             The Nahantu / Skovos Helltide rhythm is <em>inferred</em>. Boss identity and event zones are not predicted.
             Blizzard can change schedules with a patch, so use the offsets above if they drift. Keep Windows' clock synced.</p>
-          <p class="muted">Unofficial fan tool. Diablo is a trademark of Blizzard Entertainment.</p>
+          <p class="muted" data-i18n="set.disclaimer">Unofficial fan tool. Diablo is a trademark of Blizzard Entertainment.</p>
         </div>
       </div>
     </section>
@@ -147,22 +148,23 @@
   <div id="calib-modal" class="modal" hidden>
     <div class="modal-box">
       <div class="row-between">
-        <h3>Select a stable part of the Pit HUD</h3>
-        <button id="calib-cancel" class="btn small ghost">Cancel</button>
+        <h3 data-i18n="calib.title">Select a stable part of the Pit HUD</h3>
+        <button id="calib-cancel" class="btn small ghost" data-i18n="calib.cancel">Cancel</button>
       </div>
-      <p class="hint">Drag a box around something that looks the same at the start of every Pit (the timer icon, frame or label), not the changing digits.</p>
-      <div class="shot-wrap"><img id="shot" alt="screenshot" draggable="false" /><div id="sel" class="sel" hidden></div></div>
-      <div class="row-end"><span class="hint err" id="calib-msg"></span><button id="calib-save" class="btn primary" disabled>Use this area</button></div>
+      <p class="hint" data-i18n="calib.hint">Drag a box around something that looks the same at the start of every Pit (the timer icon, frame or label), not the changing digits.</p>
+      <div class="shot-wrap"><img id="shot" alt="screenshot" data-i18n-attr="alt:calib.shotAlt" draggable="false" /><div id="sel" class="sel" hidden></div></div>
+      <div class="row-end"><span class="hint err" id="calib-msg"></span><button id="calib-save" class="btn primary" disabled data-i18n="calib.use">Use this area</button></div>
     </div>
   </div>
   <div id="calib-wait" class="modal" hidden>
     <div class="modal-box small">
-      <h3>Capturing in <b id="wait-s">5</b>…</h3>
-      <p class="hint">The tracker is minimising. Bring Diablo IV to the front with the Pit HUD visible (for example during the countdown at the start of a Pit).</p>
+      <h3><span data-i18n="calib.capturing">Capturing in</span> <b id="wait-s">5</b>…</h3>
+      <p class="hint" data-i18n="calib.waitHint">The tracker is minimising. Bring Diablo IV to the front with the Pit HUD visible (for example during the countdown at the start of a Pit).</p>
     </div>
   </div>
 
   <script src="../schedule.js"></script>
+  <script src="../i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
