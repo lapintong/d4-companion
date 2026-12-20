@@ -1,4 +1,4 @@
-# D4 Event Tracker
+# D4 Companion
 
 A desktop app (Electron) that tracks Diablo IV **Helltide**, **World Boss** and **Legion** events in real time,
 warns you before the ones you pick, and includes a **Pit stopwatch** with optional auto-start.
@@ -33,14 +33,14 @@ Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`).
 
 Diablo IV exposes no API for this, so the app watches a small area of your screen:
 
-1. Pit Timer tab, then **Calibrate...** The tracker minimises and takes a screenshot 5 seconds later. Bring Diablo IV to the
+1. Pit Timer tab, then **Calibrate...** D4 Companion minimises and takes a screenshot 5 seconds later. Bring Diablo IV to the
    front with the Pit HUD visible (for example during the countdown at the start of a Pit).
 2. Drag a box around something that looks the same at the start of every Pit (an icon, frame or label, **not** the changing digits).
 3. Turn **Auto-start** on. When that area matches your reference the stopwatch resets and starts; it re-arms once the HUD disappears.
 4. Use the live match bar and the threshold slider to tune sensitivity.
 
 Notes: the game must be in borderless / windowed-fullscreen mode (exclusive fullscreen can give a black capture),
-only the primary monitor is watched, and the tracker window should not sit on top of the watched area
+only the primary monitor is watched, and the D4 Companion window should not sit on top of the watched area
 (put it on a second monitor or move it).
 
 ## Where the times come from
@@ -58,7 +58,7 @@ Rules follow the RadMage Diablo IV tracker (updated for Season 16). The app does
 zone; check in game. If Blizzard changes a schedule or your realm is offset, use **Settings -> Timer calibration** to shift
 any event by a number of minutes. The rules live in `src/schedule.js`.
 
-Settings and run history are stored in your user-data folder (`%APPDATA%\d4-event-tracker`).
+Settings and run history are stored in your user-data folder (`%APPDATA%\D4 Companion`). Settings from the older "D4 Event Tracker" name are carried over on first launch.
 
 Unofficial fan tool, not affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment.
 

@@ -10,7 +10,7 @@ const I18n = require('./src/i18n.js');
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
 const evName = (id) => tr(`ev.${id}.name`);
 
-app.setAppUserModelId('com.d4tracker.app'); // needed for Windows toast notifications
+app.setAppUserModelId('com.d4companion.app'); // needed for Windows toast notifications
 
 // ---------------------------------------------------------------------------------------
 // Settings (JSON file in the user data folder)
@@ -55,8 +55,24 @@ function merge(target, patch) {
   return target;
 }
 
+// The app was called "D4 Event Tracker" before 1.1.0: carry its settings over once.
+function migrateOldSettings() {
+  if (fs.existsSync(settingsFile)) return;
+  const appData = app.getPath('appData');
+  for (const dir of ['D4 Event Tracker', 'd4-event-tracker']) {
+    const old = path.join(appData, dir, 'settings.json');
+    try {
+      if (!fs.existsSync(old)) continue;
+      fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+      fs.copyFileSync(old, settingsFile);
+      return;
+    } catch (e) { console.error('settings migration failed', e); }
+  }
+}
+
 function loadSettings() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
+  migrateOldSettings();
   try {
     const raw = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
     settings = merge(clone(DEFAULTS), raw);
@@ -94,7 +110,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 660,
     backgroundColor: '#0a0a0f',
-    title: 'D4 Event Tracker',
+    title: 'D4 Companion',
     icon: iconPath,
     show: false,
     autoHideMenuBar: true,
@@ -122,7 +138,7 @@ function createTray() {
     const img = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
     tray = new Tray(img);
   } catch { return; }
-  tray.setToolTip('D4 Event Tracker');
+  tray.setToolTip('D4 Companion');
   const rebuild = () => tray.setContextMenu(Menu.buildFromTemplate([
     { label: tr('tray.show'), click: showWindow },
     {

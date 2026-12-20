@@ -5,14 +5,14 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>D4 Event Tracker</title>
+  <title>D4 Companion</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1 5-2.5 7C8 11 7 12.5 7 15a5 5 0 0 0 10 0c0-1.7-.7-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/></svg>
-      <span data-i18n="app.title">D4 Event Tracker</span>
+      <span data-i18n="app.title">D4 Companion</span>
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events</button>
@@ -125,7 +125,7 @@
           <h3 data-i18n="set.general">General</h3>
           <label class="setting"><span><span data-i18n="set.language">Language</span> <small data-i18n="set.languageHint">Names, labels and alerts</small></span>
             <select id="s-lang" class="select"></select></label>
-          <label class="setting"><span><span data-i18n="set.top">Always on top</span> <small data-i18n="set.topHint">Keep the tracker above the game</small></span>
+          <label class="setting"><span><span data-i18n="set.top">Always on top</span> <small data-i18n="set.topHint">Keep D4 Companion above the game</small></span>
             <span class="switch"><input id="s-top" type="checkbox" /><span></span></span></label>
           <label class="setting"><span><span data-i18n="set.tray">Close button hides to tray</span> <small data-i18n="set.trayHint">Alerts keep running in the background</small></span>
             <span class="switch"><input id="s-tray" type="checkbox" /><span></span></span></label>
@@ -185,7 +185,7 @@
   <div id="calib-wait" class="modal" hidden>
     <div class="modal-box small">
       <h3><span data-i18n="calib.capturing">Capturing in</span> <b id="wait-s">5</b>…</h3>
-      <p class="hint" data-i18n="calib.waitHint">The tracker is minimising. Bring Diablo IV to the front with the Pit HUD visible (for example during the countdown at the start of a Pit).</p>
+      <p class="hint" data-i18n="calib.waitHint">D4 Companion is minimising. Bring Diablo IV to the front with the Pit HUD visible (for example during the countdown at the start of a Pit).</p>
     </div>
   </div>
 
