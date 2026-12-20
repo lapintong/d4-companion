@@ -237,6 +237,10 @@ kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border-radi
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .setting small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .card-plain > .btn.small { margin-top: 14px; }
+.upd-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.upd-row .upd-msg { margin: 0; }
+.upd-row .btn[hidden] { display: none; }
+.upd-row .upd-msg.ok { color: #43d19e; }
 .hk { width: 150px; text-align: center; background: rgba(255,255,255,0.05); border: 1px solid var(--line2); border-radius: 9px; padding: 7px 8px; font-family: var(--mono); outline: none; cursor: pointer; }
 .offsets { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
 .offsets label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }

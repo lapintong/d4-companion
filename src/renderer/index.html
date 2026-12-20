@@ -150,6 +150,19 @@
         </div>
 
         <div class="card-plain wide">
+          <h3 data-i18n="upd.title">Updates</h3>
+          <div class="setting"><span data-i18n="upd.current">Installed version</span><b id="upd-current">–</b></div>
+          <label class="setting"><span><span data-i18n="upd.auto">Check for updates at startup</span> <small data-i18n="upd.autoHint">Tells you when a new version is out; nothing installs without your click</small></span>
+            <span class="switch"><input id="s-upd-auto" type="checkbox" /><span></span></span></label>
+          <div class="upd-row">
+            <button id="btn-upd-check" class="btn small" data-i18n="upd.check">Check for updates</button>
+            <button id="btn-upd-install" class="btn small primary" hidden data-i18n="upd.install">Update now</button>
+            <button id="btn-upd-notes" class="btn small ghost" hidden data-i18n="upd.notes">What's new</button>
+            <span id="upd-msg" class="hint upd-msg" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="card-plain wide">
           <h3 data-i18n="set.calib">Timer calibration</h3>
           <p class="hint" data-i18n="set.calibHint">Timers are computed from community-researched rules. If an event in game is a few minutes
             off from what you see here, enter the difference in minutes (positive = later) and it will realign.</p>

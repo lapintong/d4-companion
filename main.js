@@ -2,9 +2,11 @@ const path = require('path');
 const fs = require('fs');
 const {
   app, BrowserWindow, ipcMain, Notification, globalShortcut, Tray, Menu,
-  nativeImage, desktopCapturer, screen, nativeTheme,
+  nativeImage, desktopCapturer, screen, nativeTheme, net, shell,
 } = require('electron');
+const { spawn } = require('child_process');
 const S = require('./src/schedule.js');
+const U = require('./src/updater.js');
 const I18n = require('./src/i18n.js');
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
@@ -22,6 +24,7 @@ const DEFAULTS = {
   sound: true,
   volume: 0.6,
   hour12: false,
+  updates: { checkOnStart: true }, // look for a newer release a few seconds after launch
   events: {
     worldboss: { alert: true, lead: 5, atStart: true, offsetMin: 0 },
     helltide: { alert: false, lead: 5, atStart: false, offsetMin: 0 },
@@ -388,6 +391,104 @@ ipcMain.handle('pit:calibrate:clear', () => {
 });
 
 // ---------------------------------------------------------------------------------------
+// Updates: compare with the latest GitHub release, then run its installer (installed copy)
+// or open its download page (portable zip / running from source)
+// ---------------------------------------------------------------------------------------
+let lastUpdate = null; // result of the last successful check
+let updating = false;
+
+// The NSIS installer puts an uninstaller next to the exe; the portable zip has none.
+function installKind() {
+  if (!app.isPackaged) return 'source';
+  const dir = path.dirname(process.execPath);
+  try {
+    if (fs.readdirSync(dir).some((f) => /^uninstall.*\.exe$/i.test(f))) return 'installer';
+  } catch { /* unreadable folder: treat as portable */ }
+  return 'portable';
+}
+
+async function checkForUpdate() {
+  const current = app.getVersion();
+  const kind = installKind();
+  try {
+    const res = await net.fetch(U.LATEST_URL, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': `D4-Companion/${current}` },
+      cache: 'no-store',
+    });
+    if (res.status === 404) return { status: 'error', current, kind, error: tr('upd.err.noRelease') };
+    if (res.status === 403 || res.status === 429) return { status: 'error', current, kind, error: tr('upd.err.rate') };
+    if (!res.ok) return { status: 'error', current, kind, error: tr('upd.err.http', { code: res.status }) };
+    lastUpdate = { ...U.summarise(await res.json(), current, kind === 'installer' ? 'installer' : 'zip'), kind };
+    return lastUpdate;
+  } catch (e) {
+    console.error('update check failed', e);
+    return { status: 'error', current, kind, error: tr('upd.err.network') };
+  }
+}
+
+async function download(url, dest) {
+  const res = await net.fetch(url, { headers: { 'User-Agent': `D4-Companion/${app.getVersion()}` } });
+  if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const tmp = `${dest}.part`;
+  const out = fs.createWriteStream(tmp);
+  let got = 0;
+  let lastPct = -1;
+  try {
+    for await (const chunk of res.body) {
+      got += chunk.length;
+      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+      const pct = total ? Math.floor((got / total) * 100) : -1;
+      if (pct !== lastPct) { lastPct = pct; send('update:progress', { pct }); }
+    }
+  } finally {
+    await new Promise((r) => out.end(r));
+  }
+  if (total && got !== total) throw new Error('incomplete download');
+  fs.renameSync(tmp, dest);
+}
+
+async function installUpdate() {
+  if (updating) return { ok: false, error: tr('upd.err.busy') };
+  const info = lastUpdate && lastUpdate.status === 'available' ? lastUpdate : await checkForUpdate();
+  if (info.status !== 'available') return { ok: false, error: info.error || tr('upd.latest', { v: info.current }) };
+  // Portable zip or source checkout: nothing to replace in place, open the download page.
+  if (info.kind !== 'installer' || !info.asset) {
+    shell.openExternal(info.page);
+    return { ok: true, opened: true };
+  }
+  updating = true;
+  try {
+    const dest = path.join(app.getPath('temp'), info.asset.name.replace(/[^\w.-]/g, '_'));
+    await download(info.asset.url, dest);
+    // electron-builder's NSIS installer: /S = silent, reuses the current install folder;
+    // --updated + --force-run relaunch the app once it is done.
+    spawn(dest, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => { quitting = true; app.quit(); }, 800);
+    return { ok: true, installing: true };
+  } catch (e) {
+    console.error('update download failed', e);
+    return { ok: false, error: tr('upd.err.download') };
+  } finally { updating = false; }
+}
+
+async function startupUpdateCheck() {
+  if (!settings.updates.checkOnStart || !app.isPackaged) return;
+  const info = await checkForUpdate();
+  if (info.status !== 'available') return;
+  notify({ id: 'update', kind: 'update', title: tr('upd.notifyTitle', { v: info.latest }), body: tr('upd.notifyBody') });
+  send('update:status', info);
+}
+
+ipcMain.handle('update:info', () => ({ current: app.getVersion(), kind: installKind(), last: lastUpdate }));
+ipcMain.handle('update:check', () => checkForUpdate());
+ipcMain.handle('update:install', () => installUpdate());
+ipcMain.handle('update:openPage', () => {
+  shell.openExternal(lastUpdate && U.isGithubUrl(lastUpdate.page) ? lastUpdate.page : U.RELEASES_PAGE);
+  return true;
+});
+
+// ---------------------------------------------------------------------------------------
 // IPC
 // ---------------------------------------------------------------------------------------
 ipcMain.handle('settings:get', () => settings);
@@ -412,6 +513,7 @@ if (!app.requestSingleInstanceLock()) {
     applyHotkeys();
     restartDetection();
     setInterval(alertLoop, 1000);
+    setTimeout(startupUpdateCheck, 8000);
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => globalShortcut.unregisterAll());

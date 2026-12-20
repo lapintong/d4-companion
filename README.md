@@ -46,6 +46,14 @@ Notes: the game must be in borderless / windowed-fullscreen mode (exclusive full
 only the primary monitor is watched, and the D4 Companion window should not sit on top of the watched area
 (put it on a second monitor or move it).
 
+## Updates
+
+Settings › Updates shows the installed version and checks the latest release on GitHub (`lapintong/d4-companion`),
+by button or at startup (on by default, it only notifies). On an installed copy, **Update now** downloads the new
+`D4-Companion-Setup-x.y.z.exe`, runs it silently and reopens the app. The portable zip and source checkouts open the
+release page instead. The check needs a published (non-draft) release with the installer attached, and it can only
+see releases if the repository is public.
+
 ## Where the times come from
 
 Timers are calculated locally (nothing is sent anywhere) from community-researched rules, anchored in UTC:

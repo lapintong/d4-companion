@@ -78,6 +78,7 @@
     showHotkeyErrors(lastHotkeyErrors);
     renderChrono();
     renderUniques();
+    renderUpdate();
   }
 
   // -------------------------------------------------------------------------------------
@@ -288,7 +289,7 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, 7000);
   }
 
-  api.onAlert((a) => { chime(); toast(a.title, a.body, COLORS[a.id]); });
+  api.onAlert((a) => { if (a.kind !== 'update') chime(); toast(a.title, a.body, a.kind === 'update' ? '#43d19e' : COLORS[a.id]); });
 
   // -------------------------------------------------------------------------------------
   // Pit chronometer
@@ -469,6 +470,57 @@
   bind('#s-hk-on', null, (t) => save({ pit: { hotkeysEnabled: t.checked } }));
   $('#s-volume').addEventListener('change', (e) => save({ volume: +e.target.value / 100 }));
   $('#btn-test').addEventListener('click', () => api.testNotification());
+  bind('#s-upd-auto', null, (t) => save({ updates: { checkOnStart: t.checked } }));
+
+  // -------------------------------------------------------------------------------------
+  // updates
+  // -------------------------------------------------------------------------------------
+  const upd = { info: null, busy: false, kind: 'installer', msg: null }; // msg = [key, vars, cls]
+
+  function renderUpdate() {
+    const i = upd.info;
+    const avail = !!(i && i.status === 'available');
+    $('#btn-upd-check').disabled = upd.busy;
+    $('#btn-upd-install').hidden = !avail;
+    $('#btn-upd-install').disabled = upd.busy;
+    $('#btn-upd-install').textContent = T(upd.kind === 'installer' ? 'upd.install' : 'upd.download');
+    $('#btn-upd-notes').hidden = !avail;
+    const el = $('#upd-msg');
+    el.className = `hint upd-msg${upd.msg && upd.msg[2] ? ` ${upd.msg[2]}` : ''}`;
+    el.textContent = upd.msg ? (upd.msg[0] === '!' ? upd.msg[1] : T(upd.msg[0], upd.msg[1])) : '';
+  }
+
+  function showUpdateResult(info) {
+    upd.info = info;
+    if (info.kind) upd.kind = info.kind;
+    if (info.status === 'available') upd.msg = ['upd.available', { v: info.latest }, 'ok'];
+    else if (info.status === 'latest') upd.msg = ['upd.latest', { v: info.current }, 'ok'];
+    else upd.msg = ['!', info.error, 'err'];
+    renderUpdate();
+  }
+
+  $('#btn-upd-check').addEventListener('click', async () => {
+    upd.busy = true; upd.msg = ['upd.checking']; renderUpdate();
+    try { showUpdateResult(await api.checkUpdate()); } finally { upd.busy = false; renderUpdate(); }
+  });
+  $('#btn-upd-install').addEventListener('click', async () => {
+    upd.busy = true;
+    upd.msg = [upd.kind === 'installer' ? 'upd.downloading' : 'upd.opening', { pct: '…' }];
+    renderUpdate();
+    try {
+      const res = await api.installUpdate();
+      if (res.installing) upd.msg = ['upd.installing', null, 'ok'];
+      else if (res.opened) upd.msg = ['upd.opened', null, 'ok'];
+      else upd.msg = ['!', res.error, 'err'];
+    } finally { upd.busy = false; renderUpdate(); }
+  });
+  $('#btn-upd-notes').addEventListener('click', () => api.openReleasePage());
+  api.onUpdateProgress(({ pct }) => {
+    if (!upd.busy) return;
+    upd.msg = ['upd.downloading', { pct: pct >= 0 ? `${pct} %` : '…' }];
+    renderUpdate();
+  });
+  api.onUpdateStatus(showUpdateResult);
 
   // hotkey capture
   const HK_INPUTS = { startPause: '#hk-startPause', stop: '#hk-stopKey', reset: '#hk-resetKey' };
@@ -519,6 +571,7 @@
     $('#s-tray').checked = settings.closeToTray;
     $('#s-12h').checked = settings.hour12;
     $('#s-sound').checked = settings.sound;
+    $('#s-upd-auto').checked = settings.updates.checkOnStart;
     $('#s-volume').value = Math.round(settings.volume * 100);
     $('#s-hk-on').checked = settings.pit.hotkeysEnabled;
     const hk = settings.pit.hotkeys;
@@ -662,6 +715,10 @@
 
   (async function init() {
     settings = await api.getSettings();
+    const ui = await api.updateInfo();
+    upd.kind = ui.kind;
+    $('#upd-current').textContent = `v${ui.current}`;
+    if (ui.last) showUpdateResult({ ...ui.last, kind: ui.kind });
     buildCards();
     buildOffsets();
     syncControls();
