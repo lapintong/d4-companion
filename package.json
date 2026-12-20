@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/schedule.test.js && node test/i18n.test.js && node test/uniques.test.js",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win",
+    "dist:zip": "electron-builder --win zip --x64"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -18,12 +19,13 @@
     "appId": "com.d4companion.app",
     "productName": "D4 Companion",
     "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
-    "artifactName": "D4-Companion-Setup-${version}.${ext}",
+    "artifactName": "D4-Companion-${version}-win-${arch}.${ext}",
     "win": {
       "target": "nsis",
       "icon": "build/icon.png"
     },
     "nsis": {
+      "artifactName": "D4-Companion-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

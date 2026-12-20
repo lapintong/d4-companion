@@ -8,7 +8,10 @@ warns you before the ones you pick, and includes a **Pit stopwatch** with option
 1. Install [Node.js](https://nodejs.org) (LTS).
 2. Double-click `run.bat` (or run `npm install` then `npm start` in this folder).
 
-Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`).
+Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`). A portable `.zip` builds on any OS with `npm run dist:zip`.
+
+Releases: download the installer (`D4-Companion-Setup-x.y.z.exe`) or the portable zip from the GitHub **Releases** page.
+Publishing a release runs `.github/workflows/release.yml`, which builds the installer on Windows and attaches it.
 
 ## Features
 
