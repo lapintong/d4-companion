@@ -15,6 +15,7 @@ for (const [b, { kind }] of Object.entries(U.BOSSES)) {
 const seen = new Set();
 for (const it of U.ITEMS) {
   assert.ok(it.en && it.fr, `names for ${it.en}`);
+  assert.ok(Number.isInteger(it.id) && it.id > 0, `Wowhead id for ${it.en}`);
   assert.ok(!seen.has(it.en), `duplicate ${it.en}`);
   seen.add(it.en);
   assert.ok(it.cls === 'all' || U.CLASSES.includes(it.cls), `class of ${it.en}`);

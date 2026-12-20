@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('d4', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   openReleasePage: () => ipcRenderer.invoke('update:openPage'),
+  uniqueStats: (id, lang) => ipcRenderer.invoke('unique:stats', id, lang),
   onUpdateStatus: on('update:status'),
   onUpdateProgress: on('update:progress'),
   onAlert: on('alert'),

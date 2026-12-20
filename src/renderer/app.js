@@ -642,7 +642,81 @@
     if (it.mythic) src.appendChild(mk('span', 'uq-any', T('uq.anyLair')));
     if (!it.bosses.length && !it.mythic) src.appendChild(mk('span', 'uq-none muted', T('uq.noBoss')));
     row.appendChild(src);
+    row.tabIndex = 0;
+    row.addEventListener('mouseenter', (e) => showStats(it, e.clientX, e.clientY));
+    row.addEventListener('mousemove', (e) => placePop(e.clientX, e.clientY));
+    row.addEventListener('mouseleave', hideStats);
+    row.addEventListener('focus', () => { const r = row.getBoundingClientRect(); showStats(it, r.left + 40, r.bottom); });
+    row.addEventListener('blur', hideStats);
     return row;
+  }
+
+  // stats pop-up: item stats from Wowhead (via the main process, cached on disk), shown as plain text
+  const statsMemo = new Map();
+  let popFor = null;
+  const pop = $('#uq-pop');
+
+  function placePop(x, y) {
+    if (pop.hidden) return;
+    const pad = 14;
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    let left = x + 18;
+    let top = y + 18;
+    if (left + w > window.innerWidth - pad) left = Math.max(pad, x - w - 18);
+    if (top + h > window.innerHeight - pad) top = Math.max(pad, window.innerHeight - h - pad);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  // "[25 - 30]%" and other numbers stand out, like in game
+  function statText(cls, str) {
+    const p = mk('p', cls);
+    for (const part of String(str).split(/(\[[^\]]+\]%?(?:\[x\])?|[+-]?\d[\d.,]*%?(?:\[x\])?)/)) {
+      if (!part) continue;
+      p.appendChild(/\d/.test(part) ? mk('b', null, part) : document.createTextNode(part));
+    }
+    return p;
+  }
+
+  function fillPop(it, res) {
+    const head = mk('div', 'uq-pop-head');
+    head.appendChild(mk('div', 'uq-pop-name', uqName(it)));
+    head.appendChild(mk('div', 'uq-pop-type', `${T(it.mythic ? 'uq.mythic' : 'uq.tt.unique')} · ${T(`uq.slot.${it.slot}`)}`));
+    const parts = [head];
+    if (!res) parts.push(mk('p', 'uq-pop-msg', T('uq.tt.loading')));
+    else if (res.status !== 'ok') parts.push(mk('p', 'uq-pop-msg', T('uq.tt.offline')));
+    else {
+      const st = res.stats;
+      if (st.base.length) { const b = mk('div', 'uq-pop-base'); st.base.forEach((l) => b.appendChild(statText(null, l))); parts.push(b); }
+      if (st.affixes.length) { const a = mk('div', 'uq-pop-aff'); st.affixes.forEach((l) => a.appendChild(statText(null, `◆ ${l}`))); parts.push(a); }
+      parts.push(mk('div', 'uq-pop-label', T('uq.tt.power')));
+      parts.push(statText('uq-pop-power', st.power));
+      if (st.flavor) parts.push(mk('p', 'uq-pop-flavor', st.flavor));
+      parts.push(mk('p', 'uq-pop-src', T('uq.tt.source')));
+    }
+    pop.classList.toggle('mythic', !!it.mythic);
+    pop.replaceChildren(...parts);
+  }
+
+  async function showStats(it, x, y) {
+    const lang = settings.language;
+    const key = `${lang}:${it.id}`;
+    popFor = key;
+    pop.hidden = false;
+    fillPop(it, statsMemo.get(key));
+    placePop(x, y);
+    if (statsMemo.has(key)) return;
+    const res = await api.uniqueStats(it.id, lang).catch(() => ({ status: 'offline' }));
+    if (res.status === 'ok') statsMemo.set(key, res);
+    if (popFor !== key) return; // the pointer moved on to another item meanwhile
+    fillPop(it, res);
+    placePop(x, y);
+  }
+
+  function hideStats() {
+    popFor = null;
+    pop.hidden = true;
   }
 
   function renderUniques() {
@@ -671,6 +745,7 @@
       return li;
     }));
 
+    hideStats();
     const list = $('#uq-list');
     $('#uq-pick').hidden = !!uqClass;
     if (!uqClass) { list.replaceChildren(); $('#uq-count').textContent = ''; return; }

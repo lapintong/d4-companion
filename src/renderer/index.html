@@ -105,6 +105,7 @@
               <input id="uq-search" class="uq-search" type="search" placeholder="Search a unique…" data-i18n-attr="placeholder:uq.search" />
               <label class="chk"><input id="uq-bossonly" type="checkbox" /><span data-i18n="uq.bossOnly">Boss drops only</span></label>
               <span id="uq-count" class="muted"></span>
+              <span class="muted uq-hover-hint" data-i18n="uq.hoverHint">Hover a unique to see its stats.</span>
             </div>
           </div>
           <p id="uq-pick" class="hint uq-pick" data-i18n="uq.pick">Pick your class to see every unique it can wear and where to farm it.</p>
@@ -217,6 +218,7 @@
   </main>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="uq-pop" class="uq-pop" role="tooltip" hidden></div>
 
   <!-- calibration dialog -->
   <div id="calib-modal" class="modal" hidden>

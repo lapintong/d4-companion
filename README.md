@@ -26,7 +26,9 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
 - **Unique Locator**: pick your class (Barbarian, Druid, Necromancer, Rogue, Sorcerer, Spiritborn, Paladin, Warlock) to list
   every unique it can wear, plus the all-class and Mythic uniques, with the bosses whose hoard drops each one and how to
   reach them (Lair Key, Greater Lair Key, Belial, Astaroth, Bartuc; all on any Torment difficulty). Search works with
-  English or French names. Data (Season 16 loot tables, official EN/FR names) lives in `src/uniques.js`.
+  English or French names. Hover (or Tab to) a unique to see its stats in a pop-up: base stats, affixes, unique power
+  and flavor text in the app's language, downloaded from Wowhead's item tooltips the first time and cached in
+  `unique-stats.json` in the app's data folder (refreshed weekly) so they also work offline. Data (Season 16 loot tables, official EN/FR names) lives in `src/uniques.js`.
 - **Patch Notes for Naner**: the latest Diablo IV patch (3.3.1 on top of 3.3.0) in plain words, with a link to
   Blizzard's official notes, a class filter (buffs, nerfs, reworks and fixes per class) and a crafting section (recipes,
   materials, components). Ends with a note for Naner and a button that says "Doofy is happy" (an original synthesized

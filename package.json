@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node test/schedule.test.js && node test/i18n.test.js && node test/uniques.test.js && node test/updater.test.js && node test/patchnotes.test.js",
+    "test": "node test/schedule.test.js && node test/i18n.test.js && node test/uniques.test.js && node test/tooltips.test.js && node test/updater.test.js && node test/patchnotes.test.js",
     "dist": "electron-builder --win",
     "dist:zip": "electron-builder --win zip --x64"
   },

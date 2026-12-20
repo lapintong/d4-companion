@@ -8,6 +8,8 @@ const { spawn } = require('child_process');
 const S = require('./src/schedule.js');
 const U = require('./src/updater.js');
 const I18n = require('./src/i18n.js');
+const TT = require('./src/tooltips.js');
+const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
 const evName = (id) => tr(`ev.${id}.name`);
@@ -499,6 +501,57 @@ ipcMain.handle('update:openPage', () => {
 // ---------------------------------------------------------------------------------------
 // IPC
 // ---------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------
+// Unique item stats (Unique Locator pop-up): fetched from Wowhead once, then cached on disk
+// ---------------------------------------------------------------------------------------
+let statsCache = null; // { 'fr:224074': { at, stats } }
+const statsFile = () => path.join(app.getPath('userData'), 'unique-stats.json');
+let statsSaveTimer = null;
+
+function loadStatsCache() {
+  if (statsCache) return statsCache;
+  try { statsCache = JSON.parse(fs.readFileSync(statsFile(), 'utf8')) || {}; } catch { statsCache = {}; }
+  return statsCache;
+}
+function saveStatsCacheSoon() {
+  clearTimeout(statsSaveTimer);
+  statsSaveTimer = setTimeout(() => {
+    fs.writeFile(statsFile(), JSON.stringify(statsCache), (e) => { if (e) console.error('stats cache save failed', e); });
+  }, 1000);
+}
+
+const statsInFlight = new Map();
+async function uniqueStats(id, lang) {
+  id = Number(id);
+  if (!UNIQUE_IDS.has(id)) return { status: 'error' };
+  lang = I18n.norm(lang);
+  const key = `${lang}:${id}`;
+  const cache = loadStatsCache();
+  const hit = cache[key];
+  if (hit && Date.now() - hit.at < TT.MAX_AGE_MS) return { status: 'ok', stats: hit.stats };
+  if (!statsInFlight.has(key)) {
+    statsInFlight.set(key, (async () => {
+      try {
+        const res = await net.fetch(TT.tooltipUrl(id, lang), { headers: { 'User-Agent': `D4-Companion/${app.getVersion()}` } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const stats = TT.parseTooltip((await res.json()).tooltip);
+        if (!stats.power) throw new Error('no unique power in tooltip');
+        cache[key] = { at: Date.now(), stats };
+        saveStatsCacheSoon();
+        return { status: 'ok', stats };
+      } catch (e) {
+        console.error('unique stats fetch failed', id, lang, e.message);
+        // an old copy beats nothing when offline
+        return hit ? { status: 'ok', stats: hit.stats } : { status: 'offline' };
+      } finally {
+        statsInFlight.delete(key);
+      }
+    })());
+  }
+  return statsInFlight.get(key);
+}
+ipcMain.handle('unique:stats', (_e, id, lang) => uniqueStats(id, lang));
+
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => applyPatch(patch));
 ipcMain.handle('notify:test', () => {
