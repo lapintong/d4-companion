@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>D4 Companion</title>
   <link rel="stylesheet" href="styles.css" />
@@ -18,6 +18,7 @@
       <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events</button>
       <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
       <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
+      <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch Notes for Naner</button>
       <button class="tab" data-tab="settings" role="tab" data-i18n="tab.settings">Settings</button>
     </nav>
     <div class="clocks">
@@ -118,6 +119,40 @@
       </div>
     </section>
 
+    <!-- ===================== PATCH NOTES FOR NANER ===================== -->
+    <section id="tab-naner" class="panel">
+      <div class="pn-layout">
+        <div class="card-plain pn-head">
+          <div class="row-between pn-title">
+            <div>
+              <h3 data-i18n="pn.title">Latest patch, in plain words</h3>
+              <p class="pn-ver" id="pn-ver"></p>
+            </div>
+            <a id="pn-link" class="btn small" target="_blank" rel="noopener noreferrer" data-i18n="pn.link">Read the official patch notes</a>
+          </div>
+          <ul id="pn-summary" class="pn-summary"></ul>
+        </div>
+
+        <div class="card-plain">
+          <h3 data-i18n="pn.classTitle">Changes for your class</h3>
+          <div id="pn-classes" class="uq-classes pn-filter" role="radiogroup"></div>
+          <ol id="pn-class-list" class="pn-list"></ol>
+        </div>
+
+        <div class="card-plain">
+          <h3 data-i18n="pn.craftTitle">Crafting changes</h3>
+          <p class="hint" data-i18n="pn.craftHint">Recipes, materials and components.</p>
+          <div id="pn-craft" class="pn-craft"></div>
+        </div>
+
+        <div class="card-plain pn-naner">
+          <h3 data-i18n="pn.nanerTitle">A word for Naner</h3>
+          <p class="pn-naner-text" data-i18n="pn.nanerText"></p>
+          <button id="pn-doofy" class="btn primary" data-i18n="pn.doofy">Make Doofy happy</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== SETTINGS ===================== -->
     <section id="tab-settings" class="panel">
       <div class="settings-grid">
@@ -205,6 +240,7 @@
   <script src="../schedule.js"></script>
   <script src="../i18n.js"></script>
   <script src="../uniques.js"></script>
+  <script src="../patchnotes.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

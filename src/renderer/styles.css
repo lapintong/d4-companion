@@ -311,3 +311,31 @@ input[type="range"] { accent-color: var(--accent); }
 .uq-guide h3 { margin-bottom: 4px; }
 .uq-bosses { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 9px; }
 .uq-bosses li { display: grid; gap: 4px; justify-items: start; font-size: 12px; line-height: 1.4; }
+
+/* ---------- patch notes for Naner ---------- */
+.pn-layout { display: grid; gap: 16px; max-width: 1100px; }
+.pn-title { align-items: flex-start; gap: 16px; }
+.pn-title a.btn { text-decoration: none; white-space: nowrap; }
+.pn-ver { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.pn-summary { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.55; }
+.pn-summary li::marker { color: var(--accent); }
+.pn-filter { margin: 10px 0 12px; }
+.pn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pn-item { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.pn-list.plain .pn-item { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .pn-item { grid-template-columns: 1fr; } }
+.pn-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.pn-kind, .pn-cls { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line2); white-space: nowrap; }
+.pn-kind.k-buff { color: var(--ok); border-color: rgba(67, 209, 158, .45); }
+.pn-kind.k-nerf { color: #ff8e90; border-color: rgba(229, 56, 59, .55); }
+.pn-kind.k-rework { color: var(--warn); border-color: rgba(255, 181, 71, .5); }
+.pn-kind.k-fix { color: var(--c-legion); border-color: rgba(62, 198, 255, .45); }
+.pn-cls { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 11.5px; }
+.pn-patch { font-family: var(--mono); font-size: 11px; }
+.pn-craft { display: grid; gap: 14px; margin-top: 12px; }
+.pn-area h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #e9c27a; }
+.pn-naner { text-align: center; border-color: rgba(229, 56, 59, .35); }
+.pn-naner-text { max-width: 720px; margin: 10px auto 16px; font-size: 14px; line-height: 1.6; }
+.pn-naner .btn { font-size: 15px; padding: 11px 22px; }
+.btn.bounce { animation: doofy-bounce .6s ease; }
+@keyframes doofy-bounce { 25% { transform: scale(1.12) rotate(-4deg); } 50% { transform: scale(.95) rotate(3deg); } 75% { transform: scale(1.05) rotate(-2deg); } }

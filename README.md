@@ -27,6 +27,11 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
   every unique it can wear, plus the all-class and Mythic uniques, with the bosses whose hoard drops each one and how to
   reach them (Lair Key, Greater Lair Key, Belial, Astaroth, Bartuc; all on any Torment difficulty). Search works with
   English or French names. Data (Season 16 loot tables, official EN/FR names) lives in `src/uniques.js`.
+- **Patch Notes for Naner**: the latest Diablo IV patch (3.3.1 on top of 3.3.0) in plain words, with a link to
+  Blizzard's official notes, a class filter (buffs, nerfs, reworks and fixes per class) and a crafting section (recipes,
+  materials, components). Ends with a note for Naner and a button that says "Doofy is happy" (an original synthesized
+  voice: pitched-up text-to-speech, not a recording or imitation of any actor). Data lives in `src/patchnotes.js`;
+  update it when a new patch ships.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
 - **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
   instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run

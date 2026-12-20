@@ -129,6 +129,14 @@ function createWindow() {
     },
   });
   win.setMenuBarVisibility(false);
+  // links (e.g. the official patch notes) open in the default browser, never inside the app
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file:')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); }
+  });
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', (e) => {

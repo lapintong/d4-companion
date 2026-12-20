@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n, D4Uniques */
+/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -79,6 +79,7 @@
     renderChrono();
     renderUniques();
     renderUpdate();
+    renderPatchNotes();
   }
 
   // -------------------------------------------------------------------------------------
@@ -701,6 +702,78 @@
   }
   $('#uq-search').addEventListener('input', renderUniques);
   $('#uq-bossonly').addEventListener('change', renderUniques);
+
+  // -------------------------------------------------------------------------------------
+  // patch notes for Naner: plain-language summary, class filter, crafting changes, Doofy
+  // -------------------------------------------------------------------------------------
+  const PN = D4PatchNotes;
+  const PN_KEY = 'd4.patchClass';
+  let pnClass = U.CLASSES.includes(localStorage.getItem(PN_KEY)) ? localStorage.getItem(PN_KEY) : 'all';
+  const pnText = (o) => (settings.language === 'fr' ? o.fr : o.en);
+  const pnDate = (iso) => new Intl.DateTimeFormat(loc(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+  function pnRow(c, showClass) {
+    const li = mk('li', `pn-item k-${c.kind}`);
+    const tags = mk('div', 'pn-tags');
+    tags.appendChild(mk('span', `pn-kind k-${c.kind}`, T(`pn.kind.${c.kind}`)));
+    if (showClass) tags.appendChild(mk('span', 'pn-cls', T(`uq.cls.${c.cls}`)));
+    tags.appendChild(mk('span', 'pn-patch muted', c.patch));
+    li.appendChild(tags);
+    li.appendChild(mk('span', 'pn-txt', pnText(c)));
+    return li;
+  }
+
+  function renderPatchNotes() {
+    if (!settings) return;
+    const P = PN.PATCH;
+    $('#pn-ver').textContent = T('pn.ver', { version: P.version, date: pnDate(P.date), base: P.base, baseDate: pnDate(P.baseDate) });
+    $('#pn-link').href = P.url[settings.language] || P.url.en;
+    $('#pn-summary').replaceChildren(...PN.SUMMARY.map((s) => mk('li', null, pnText(s))));
+
+    const picker = $('#pn-classes');
+    if (!picker.children.length) {
+      for (const c of ['all', ...U.CLASSES]) {
+        const btn = mk('button', 'chip');
+        btn.dataset.cls = c;
+        btn.setAttribute('role', 'radio');
+        btn.addEventListener('click', () => { pnClass = c; localStorage.setItem(PN_KEY, c); renderPatchNotes(); });
+        picker.appendChild(btn);
+      }
+    }
+    for (const btn of picker.children) {
+      const c = btn.dataset.cls;
+      btn.textContent = c === 'all' ? T('pn.allClasses') : T(`uq.cls.${c}`);
+      btn.classList.toggle('on', c === pnClass);
+      btn.setAttribute('aria-checked', String(c === pnClass));
+    }
+    const all = pnClass === 'all';
+    const changes = PN.CLASS_CHANGES.filter((c) => all || c.cls === pnClass);
+    const list = $('#pn-class-list');
+    list.replaceChildren(...changes.map((c) => pnRow(c, all)));
+    if (!changes.length) list.appendChild(mk('li', 'hint', T('pn.classEmpty')));
+
+    $('#pn-craft').replaceChildren(...PN.CRAFT_AREAS.map((area) => {
+      const sec = mk('section', 'pn-area');
+      sec.appendChild(mk('h4', null, T(`pn.area.${area}`)));
+      const ul = mk('ul', 'pn-list plain');
+      for (const c of PN.CRAFTING.filter((x) => x.area === area)) ul.appendChild(mk('li', 'pn-item', pnText(c)));
+      sec.appendChild(ul);
+      return sec;
+    }));
+  }
+
+  // "Doofy is happy": an original synthesized voice (pitched-up text-to-speech), bundled with the app
+  let doofy = null;
+  $('#pn-doofy').addEventListener('click', () => {
+    doofy = doofy || new Audio('assets/doofy-happy.mp3');
+    doofy.volume = Math.max(0.3, settings ? settings.volume : 0.8);
+    doofy.currentTime = 0;
+    doofy.play().catch(() => {});
+    const b = $('#pn-doofy');
+    b.classList.remove('bounce');
+    void b.offsetWidth; // restart the animation
+    b.classList.add('bounce');
+  });
 
   // -------------------------------------------------------------------------------------
   // main loop
