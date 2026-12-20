@@ -19,6 +19,7 @@
       <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
       <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
       <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch Notes for Naner</button>
+      <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
       <button class="tab" data-tab="settings" role="tab" data-i18n="tab.settings">Settings</button>
     </nav>
     <div class="clocks">
@@ -154,6 +155,40 @@
       </div>
     </section>
 
+    <!-- ===================== SEASON TIERS S ===================== -->
+    <section id="tab-tiers" class="panel">
+      <div class="st-layout">
+        <div class="card-plain st-head">
+          <h3 id="st-title">S-tier builds</h3>
+          <p class="hint" data-i18n="st.hint">The S tier of the endgame tier lists on the main build sites.</p>
+          <div class="st-filter">
+            <span class="muted" data-i18n="st.source">Site</span>
+            <div id="st-sources" class="uq-classes" role="radiogroup"></div>
+          </div>
+          <div class="st-filter">
+            <span class="muted" data-i18n="st.class">Class</span>
+            <div id="st-classes" class="uq-classes" role="radiogroup"></div>
+          </div>
+          <div class="st-links">
+            <span id="st-tierlinks" class="st-tierlinks"></span>
+            <span class="st-maxroll"><span class="hint" data-i18n="st.maxroll"></span>
+              <a id="st-maxroll" class="btn small ghost" target="_blank" rel="noopener noreferrer" data-i18n="st.maxrollBtn">Open the Maxroll tier list</a></span>
+          </div>
+        </div>
+
+        <section class="st-sec">
+          <h3><span data-i18n="st.favs">Favourites</span> <span id="st-fav-n" class="uq-n"></span></h3>
+          <div id="st-favs" class="st-grid"></div>
+        </section>
+
+        <section class="st-sec">
+          <h3><span data-i18n="st.list">S tier</span> <span id="st-n" class="uq-n"></span></h3>
+          <div id="st-list" class="st-grid"></div>
+        </section>
+        <p id="st-note" class="hint"></p>
+      </div>
+    </section>
+
     <!-- ===================== SETTINGS ===================== -->
     <section id="tab-settings" class="panel">
       <div class="settings-grid">
@@ -243,6 +278,7 @@
   <script src="../i18n.js"></script>
   <script src="../uniques.js"></script>
   <script src="../patchnotes.js"></script>
+  <script src="../tierlist.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

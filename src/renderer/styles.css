@@ -363,3 +363,54 @@ input[type="range"] { accent-color: var(--accent); }
 .uq-pop-flavor { margin-top: 9px !important; color: #a98d63; font-style: italic; font-size: 11.5px; }
 .uq-pop-src { margin-top: 9px !important; color: var(--muted); font-size: 10.5px; }
 .uq-pop-msg { color: var(--muted); }
+
+/* ---------------- season tiers S ---------------- */
+.st-layout { display: grid; gap: 16px; max-width: 1200px; }
+.st-head h3 { margin-bottom: 4px; }
+.st-filter { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 10px; font-size: 12px; }
+.st-links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 14px; }
+.st-tierlinks { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-links a.btn { text-decoration: none; white-space: nowrap; }
+.st-maxroll { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.st-maxroll .hint { margin: 0; max-width: 460px; }
+.st-sec h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; align-items: start; }
+.st-grid > .hint { grid-column: 1 / -1; margin: 0; }
+.st-card { --cc: var(--accent); display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--cc); }
+.st-card.fav { border-color: rgba(233, 194, 122, 0.45); border-left-color: var(--cc); background: linear-gradient(180deg, rgba(233, 194, 122, 0.06), transparent 60%), var(--surface); }
+.st-card.c-barbarian { --cc: #d9653b; }
+.st-card.c-druid { --cc: #6fbf5a; }
+.st-card.c-necromancer { --cc: #9fd6c8; }
+.st-card.c-rogue { --cc: #e2c15b; }
+.st-card.c-sorcerer { --cc: #5aa8ff; }
+.st-card.c-spiritborn { --cc: #3fd0b0; }
+.st-card.c-paladin { --cc: #f0e2a8; }
+.st-card.c-warlock { --cc: #b678ff; }
+.st-card-head { display: flex; gap: 10px; align-items: flex-start; }
+.st-name { display: grid; gap: 5px; min-width: 0; }
+.st-name b { font-size: 14.5px; font-weight: 650; line-height: 1.3; }
+.st-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.st-tags span { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line2); white-space: nowrap; }
+.st-cls { color: var(--cc); border-color: color-mix(in srgb, var(--cc) 50%, transparent) !important; }
+.st-src { color: var(--muted); }
+.st-multi { color: #e9c27a; border-color: rgba(233, 194, 122, .5) !important; }
+.st-gone { color: #ff8e90; border-color: rgba(229, 56, 59, .5) !important; }
+.st-star { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; border: 1px solid var(--line2); cursor: pointer; color: var(--muted); font-size: 16px; }
+.st-star input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.st-star:has(input:checked) { color: #e9c27a; border-color: rgba(233, 194, 122, .6); background: rgba(233, 194, 122, .12); }
+.st-star:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-meta { margin: 0; font-size: 12px; }
+.st-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-actions a.btn { text-decoration: none; }
+.st-yt::before { content: "▶"; color: #ff4d4d; margin-right: 6px; font-size: 10px; }
+.st-details { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 6px; }
+.st-details h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.st-details .hint { margin: 0; }
+.st-gear { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.st-gear li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; font-size: 12.5px; align-items: baseline; }
+.st-gear small { font-size: 11.5px; }
+.st-uniq { color: #e9c27a; font-weight: 600; }
+.st-asp { color: #ff9f43; font-weight: 500; }
+.st-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; counter-reset: sk; }
+.st-skills li { counter-increment: sk; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid var(--line2); }
+.st-skills li::before { content: counter(sk); color: var(--muted); margin-right: 6px; font-size: 10.5px; }

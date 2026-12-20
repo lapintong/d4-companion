@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes */
+/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes, D4Tiers */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -80,6 +80,7 @@
     renderUniques();
     renderUpdate();
     renderPatchNotes();
+    renderTiers();
   }
 
   // -------------------------------------------------------------------------------------
@@ -849,6 +850,176 @@
     void b.offsetWidth; // restart the animation
     b.classList.add('bounce');
   });
+
+  // -------------------------------------------------------------------------------------
+  // season tiers S: S-tier builds of the main build sites, YouTube links, in-app import and
+  // favourites (kept with a copy of the build, so a favourite stays shown after a data refresh)
+  // -------------------------------------------------------------------------------------
+  const TL = D4Tiers;
+  const ST_SRC_KEY = 'd4.tierSource';
+  const ST_CLS_KEY = 'd4.tierClass';
+  const ST_FAV_KEY = 'd4.tierFavs';
+  const ST_OPEN_KEY = 'd4.tierImported';
+  const ST_SOURCES = Object.keys(TL.SOURCES).filter((k) => TL.SOURCES[k].readable);
+  const readJson = (key, fallback) => {
+    try { const v = JSON.parse(localStorage.getItem(key)); return v && typeof v === 'object' ? v : fallback; } catch { return fallback; }
+  };
+  let stSource = ST_SOURCES.includes(localStorage.getItem(ST_SRC_KEY)) ? localStorage.getItem(ST_SRC_KEY) : 'all';
+  let stClass = U.CLASSES.includes(localStorage.getItem(ST_CLS_KEY)) ? localStorage.getItem(ST_CLS_KEY) : 'all';
+  const stFavs = readJson(ST_FAV_KEY, {}); // id -> copy of the build
+  const openIds = readJson(ST_OPEN_KEY, []);
+  const stOpen = new Set(Array.isArray(openIds) ? openIds : []); // builds imported (shown in full) in the app
+  const saveFavs = () => localStorage.setItem(ST_FAV_KEY, JSON.stringify(stFavs));
+  const saveOpen = () => localStorage.setItem(ST_OPEN_KEY, JSON.stringify([...stOpen]));
+  const stById = new Map(TL.BUILDS.map((b) => [b.id, b]));
+  const uniqueFr = new Map(U.ITEMS.map((it) => [it.en.replace(/’/g, "'"), it.fr]));
+  const isUniqueItem = (en) => uniqueFr.has(en) || !/\bAspect\b/.test(en);
+  const fr = () => settings.language === 'fr';
+  const gearName = (en) => (fr() ? uniqueFr.get(en) || TL.GEAR_FR[en] || en : en);
+  const skillName = (en) => (fr() ? TL.SKILL_FR[en] || en : en);
+  const stDate = (iso) => new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+  // the same build on several sites: same class and same main skill (the first skill named in the title)
+  const SKILL_NAMES = Object.keys(TL.SKILL_FR).sort((a, b) => b.length - a.length);
+  const mainSkill = (b) => {
+    let best = null;
+    for (const sk of SKILL_NAMES) {
+      const i = b.name.en.indexOf(sk);
+      if (i >= 0 && (!best || i < best.i)) best = { i, sk };
+    }
+    return `${b.cls}:${best ? best.sk : b.name.en}`;
+  };
+  const stSites = new Map();
+  for (const b of TL.BUILDS) {
+    const k = mainSkill(b);
+    if (!stSites.has(k)) stSites.set(k, new Set());
+    stSites.get(k).add(b.src);
+  }
+
+  function chipRow(el, values, current, label, onPick) {
+    if (!el.children.length) {
+      for (const v of values) {
+        const btn = mk('button', 'chip');
+        btn.dataset.v = v;
+        btn.setAttribute('role', 'radio');
+        btn.addEventListener('click', () => onPick(v));
+        el.appendChild(btn);
+      }
+    }
+    for (const btn of el.children) {
+      btn.textContent = label(btn.dataset.v);
+      btn.classList.toggle('on', btn.dataset.v === current);
+      btn.setAttribute('aria-checked', String(btn.dataset.v === current));
+    }
+  }
+
+  function linkBtn(cls, text, href, title) {
+    const a = mk('a', cls, text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    if (title) a.title = title;
+    return a;
+  }
+
+  function buildDetails(b) {
+    const box = mk('div', 'st-details');
+    box.appendChild(mk('h4', null, T('st.gear')));
+    if (b.gear.length) {
+      const ul = mk('ul', 'st-gear');
+      for (const [slot, item] of b.gear) {
+        const li = mk('li');
+        li.appendChild(mk('small', 'muted', T(TL.SLOTS[slot] || 'st.slot.weapon')));
+        const uniq = isUniqueItem(item);
+        const nm = mk('b', uniq ? 'st-uniq' : 'st-asp', gearName(item));
+        nm.title = T(uniq ? 'st.unique' : 'st.aspect');
+        li.appendChild(nm);
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+    } else {
+      box.appendChild(mk('p', 'hint', T('st.noGear')));
+    }
+    if (b.skills.length) {
+      box.appendChild(mk('h4', null, T('st.skills')));
+      const bar = mk('ol', 'st-skills');
+      b.skills.forEach((sk) => bar.appendChild(mk('li', null, skillName(sk))));
+      box.appendChild(bar);
+    }
+    return box;
+  }
+
+  function buildCard(b, inFavs) {
+    const card = mk('article', `st-card c-${b.cls}${stFavs[b.id] ? ' fav' : ''}`);
+    const head = mk('div', 'st-card-head');
+    const star = mk('label', 'st-star');
+    star.title = T('st.favTitle');
+    const box = mk('input');
+    box.type = 'checkbox';
+    box.checked = !!stFavs[b.id];
+    box.setAttribute('aria-label', T('st.fav'));
+    box.addEventListener('change', () => {
+      if (box.checked) stFavs[b.id] = b; else delete stFavs[b.id];
+      saveFavs();
+      renderTiers();
+    });
+    star.appendChild(box);
+    star.appendChild(mk('span', null, '★'));
+    head.appendChild(star);
+    const title = mk('div', 'st-name');
+    title.appendChild(mk('b', null, b.name[settings.language] || b.name.en));
+    const tags = mk('div', 'st-tags');
+    tags.appendChild(mk('span', 'st-cls', T(`uq.cls.${b.cls}`)));
+    tags.appendChild(mk('span', 'st-src', TL.SOURCES[b.src] ? TL.SOURCES[b.src].name : b.src));
+    const n = (stSites.get(mainSkill(b)) || new Set()).size;
+    if (n > 1) tags.appendChild(mk('span', 'st-multi', T('st.sites', { n })));
+    if (inFavs && !stById.has(b.id)) tags.appendChild(mk('span', 'st-gone', T('st.removed')));
+    title.appendChild(tags);
+    head.appendChild(title);
+    card.appendChild(head);
+
+    const meta = [b.author ? T('st.by', { author: b.author }) : null, b.updated ? T('st.updated', { date: stDate(b.updated) }) : null].filter(Boolean).join(' · ');
+    if (meta) card.appendChild(mk('p', 'st-meta muted', meta));
+
+    const open = stOpen.has(b.id);
+    const actions = mk('div', 'st-actions');
+    actions.appendChild(linkBtn('btn small st-yt', T(b.video ? 'st.video' : 'st.videoSearch'), TL.videoUrl(b), b.video ? null : T('st.videoSearchTitle')));
+    actions.appendChild(linkBtn('btn small ghost', T('st.guide'), b.url));
+    const imp = mk('button', `btn small${open ? '' : ' primary'}`, T(open ? 'st.hide' : 'st.import'));
+    imp.setAttribute('aria-expanded', String(open));
+    imp.addEventListener('click', () => {
+      if (stOpen.has(b.id)) stOpen.delete(b.id); else stOpen.add(b.id);
+      saveOpen();
+      renderTiers();
+    });
+    actions.appendChild(imp);
+    card.appendChild(actions);
+    if (open) card.appendChild(buildDetails(b));
+    return card;
+  }
+
+  function renderTiers() {
+    if (!settings) return;
+    $('#st-title').textContent = T('st.title', { season: TL.SEASON });
+    chipRow($('#st-sources'), ['all', ...ST_SOURCES], stSource,
+      (v) => (v === 'all' ? T('st.allSources') : TL.SOURCES[v].name),
+      (v) => { stSource = v; localStorage.setItem(ST_SRC_KEY, v); renderTiers(); });
+    chipRow($('#st-classes'), ['all', ...U.CLASSES], stClass,
+      (v) => (v === 'all' ? T('st.allClasses') : T(`uq.cls.${v}`)),
+      (v) => { stClass = v; localStorage.setItem(ST_CLS_KEY, v); renderTiers(); });
+    $('#st-tierlinks').replaceChildren(...ST_SOURCES.map((k) => linkBtn('btn small ghost', T('st.tierLink', { site: TL.SOURCES[k].name }), TL.SOURCES[k].tierUrl)));
+    $('#st-maxroll').href = TL.SOURCES.maxroll.tierUrl;
+
+    // favourites: always shown, whatever the filters, with the newest data when the build is still listed
+    const favs = Object.keys(stFavs).map((id) => stById.get(id) || stFavs[id]).filter((b) => b && b.name && Array.isArray(b.gear) && Array.isArray(b.skills));
+    $('#st-fav-n').textContent = String(favs.length);
+    $('#st-favs').replaceChildren(...(favs.length ? favs.map((b) => buildCard(b, true)) : [mk('p', 'hint', T('st.favsEmpty'))]));
+
+    const list = TL.BUILDS.filter((b) => (stSource === 'all' || b.src === stSource) && (stClass === 'all' || b.cls === stClass));
+    $('#st-n').textContent = T('st.count', { n: list.length });
+    $('#st-list').replaceChildren(...(list.length ? list.map((b) => buildCard(b, false)) : [mk('p', 'hint', T('st.empty'))]));
+    $('#st-note').textContent = T('st.dataNote', { date: stDate(TL.CHECKED) });
+  }
 
   // -------------------------------------------------------------------------------------
   // main loop

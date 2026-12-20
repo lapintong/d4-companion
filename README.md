@@ -34,6 +34,13 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
   materials, components). Ends with a note for Naner and a button that says "Doofy is happy" (an original synthesized
   voice: pitched-up text-to-speech, not a recording or imitation of any actor). Data lives in `src/patchnotes.js`;
   update it when a new patch ships.
+- **Season Tiers S**: the S-tier endgame builds of the season on Mobalytics, D4Builds and Icy Veins, filterable by site
+  and class. Builds that are S tier on several sites are flagged. Each build has a YouTube link (the guide's video, or
+  a YouTube search when the guide has none), a link to the guide, and **Import build**, which shows its gear (unique or
+  aspect per slot) and skill bar inside the app, in English or French. Tick ★ to make a build a favourite: favourites
+  stay at the top of the tab, whatever the filters, until you untick them (even if a later update drops the build from
+  the S tier). Maxroll does not allow apps to read its pages, so the tab only links to its tier list. Data lives in
+  `src/tierlist.js`; refresh it each season.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
 - **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
   instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run
