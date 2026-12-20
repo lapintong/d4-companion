@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Diablo IV event tracker: Helltide, World Boss, Legion timers, alerts and a Pit stopwatch",
   "main": "main.js",
-  "author": "You",
+  "author": "lapintong",
   "license": "MIT",
   "scripts": {
     "start": "electron .",

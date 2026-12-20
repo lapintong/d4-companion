@@ -54,3 +54,13 @@ any event by a number of minutes. The rules live in `src/schedule.js`.
 Settings and run history are stored in your user-data folder (`%APPDATA%\d4-event-tracker`).
 
 Unofficial fan tool, not affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+Third-party software: the app is built on [Electron](https://github.com/electron/electron) (MIT) and packaged with
+[electron-builder](https://github.com/electron-userland/electron-builder) (MIT, build tool only). Electron bundles Chromium and
+Node.js, whose licenses electron-builder ships inside the installer (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
+No third-party source code is copied into this repository. The event schedule rules are facts taken from the community
+RadMage Diablo IV tracker; no code from it is used.
