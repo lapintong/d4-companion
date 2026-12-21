@@ -1,15 +1,17 @@
 name: Release build
 
-# When a GitHub release is published, build the Windows installer and portable zip on Windows
-# and attach them to that release.
+# When a GitHub release is published, build the Windows installer and portable zip on
+# Windows and attach them to that release. Run it by hand with no tag to just build
+# them and keep them as a workflow artifact (to test an installer change).
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to attach the installer to (e.g. v1.1.0)
-        required: true
+        description: Release tag to attach the files to (e.g. v1.1.0). Leave empty to only build.
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -17,10 +19,12 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -28,8 +32,15 @@ jobs:
       - run: npm test
       - run: npx electron-builder --win nsis zip --x64 --publish never
       - name: Attach installer to the release
+        if: env.TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$TAG" dist/*.exe dist/*.zip --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Keep the installer as a workflow artifact
+        if: env.TAG == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/*.exe
+          retention-days: 7
