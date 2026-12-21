@@ -412,8 +412,8 @@
     $('#ct-shot-box').hidden = !c || !c.image;
     if (!c) return;
     $('#ct-shot').src = c.image || '';
-    const got = [c.name, c.location, c.resetMs].filter((x) => x != null && x !== '').length;
-    $('#ct-read-msg').textContent = c.error || T(got === 3 ? 'ct.readAll' : got ? 'ct.readPartial' : 'ct.readNone');
+    const got = [c.name, c.resetMs].filter((x) => x != null && x !== '').length;
+    $('#ct-read-msg').textContent = c.error || T(got === 2 ? 'ct.readAll' : got ? 'ct.readPartial' : 'ct.readNone');
     const box = $('#ct-texts');
     box.innerHTML = '';
     for (const text of c.texts || []) {
@@ -454,7 +454,7 @@
   $('#ct-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = $('#ct-name').value.trim();
-    const durationMs = readDuration();
+    let durationMs = readDuration();
     if (!name) { $('#ct-msg').textContent = T('ct.err.name'); $('#ct-name').focus(); return; }
     if (durationMs < S.MIN) { $('#ct-msg').textContent = T('ct.err.duration'); $('#ct-h').focus(); return; }
     const fields = {
@@ -466,6 +466,9 @@
     };
     // a vendor's countdown was read when the screenshot was taken: count from then
     const from = form.capture && form.capture.at && !form.editId ? form.capture.at : Date.now();
+    // keep the seconds of a countdown read from the game (the form only shows whole minutes)
+    const cap = form.capture && !form.editId && form.capture.resetMs;
+    if (cap && Math.round(cap / S.MIN) * S.MIN === durationMs) durationMs = cap;
     let list;
     if (form.editId) {
       list = timers().map((x) => (x.id === form.editId ? { ...x, ...fields, durationMs, endsAt: Date.now() + durationMs } : x));

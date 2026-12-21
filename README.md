@@ -20,13 +20,16 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
 - **Alerts**: click the bell on a card, choose 1 / 5 / 10 / 15 minutes (or any 1-60) before the event.
   Optional alert at the moment it starts. Windows notification + chime + in-app toast. Alerts keep working when the
   window is hidden in the tray. The World Boss is pre-set to a 5-minute warning.
-- **Custom time trackers** (Events tab, under World event tracker): a **vendor timer** reads a vendor's name, zone
-  and restock countdown from your game screen. Open the vendor's shop in Diablo IV, click capture (the app minimises and
-  takes a screenshot 5 s later) or press F9 in the game while the capture dialog is open. Text is read offline with
-  tesseract.js and the English + French models in `tessdata/`; you check or correct the result before the timer is
-  added. A **custom timer** is just a name and a duration. Both can repeat (every 1-12 h, day or week), show up as cards
-  next to the events and in "Coming up", and use the same alerts. Parsing lives in `src/vendorocr.js`, timer logic in
-  `src/timers.js`.
+- **Custom time trackers** (Events tab, under World event tracker): a **vendor timer** reads a vendor's name and the
+  countdown under "New Stock Delivery" from your game screen. Open the vendor's shop in Diablo IV, click capture (the
+  app minimises and takes a screenshot 5 s later) or press F9 in the game while the capture dialog is open. Only the
+  vendor panel on the left of the screen is read: the app finds "New Stock Delivery", reads the panel's column for the
+  name under "VENDOR", then zooms in on the H:MM:SS box and reads it as digits (`src/vendorread.js`). Text is read
+  offline with tesseract.js and the English + French models in `tessdata/`; you check or correct the result (and can
+  add a location) before the timer is added. A **custom timer** is just a name and a duration. Both can repeat
+  (every 1-12 h, day or week), show up as cards next to the events and in "Coming up", and use the same alerts.
+  Parsing lives in `src/vendorocr.js`, timer logic in `src/timers.js`. Set `D4_OCR_DEBUG=<folder>` to save the
+  zoomed countdown crops and log what each pass read.
 - **Pit stopwatch**: Start, Pause / Resume, Stop, Reset, optional tier label, history of recent runs with best time.
   Global hotkeys (default F6 start/pause, F7 stop, F8 reset) work while the game has focus; rebind them in Settings.
 - **Auto-start (experimental)**: see below.

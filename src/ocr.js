@@ -38,12 +38,12 @@ async function stop() {
   if (p) { try { (await p).terminate(); } catch { /* already gone */ } }
 }
 
-// image: PNG/JPEG Buffer. Returns [{ text, bbox: {x0,y0,x1,y1}, confidence }] for every text line.
-async function readLines(image, cacheDir) {
+// image: PNG/JPEG Buffer. Returns [{ text, bbox: {x0,y0,x1,y1}, confidence, words }] for every text line.
+async function readLines(image, cacheDir, psm = '6') {
   let timer;
   const timeout = new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('OCR timed out')), TIMEOUT_MS); });
   try {
-    return await Promise.race([recognize(image, cacheDir), timeout]);
+    return await Promise.race([recognize(image, cacheDir, psm), timeout]);
   } catch (e) {
     stop(); // start a fresh worker next time
     throw e;
@@ -52,19 +52,43 @@ async function readLines(image, cacheDir) {
   }
 }
 
-async function recognize(image, cacheDir) {
+// psm: Tesseract page layout, '6' = one block of text, '11' = sparse text anywhere (game screens).
+async function recognize(image, cacheDir, psm) {
   const worker = await getWorker(cacheDir);
+  await worker.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: psm });
   const { data } = await worker.recognize(image, {}, { blocks: true, text: false });
   const lines = [];
   for (const b of data.blocks || []) {
     for (const p of b.paragraphs || []) {
       for (const l of p.lines || []) {
         const text = (l.text || '').trim();
-        if (text) lines.push({ text, bbox: l.bbox, confidence: l.confidence });
+        const words = (l.words || []).map((w) => ({ text: w.text, bbox: w.bbox, confidence: w.confidence }));
+        if (text) lines.push({ text, bbox: l.bbox, confidence: l.confidence, words });
       }
     }
   }
   return lines;
 }
 
-module.exports = { readLines, stop };
+// Reads one short value (e.g. a countdown) from a small, zoomed-in image, with only `chars` allowed.
+async function readValue(image, cacheDir, chars, psm = '6') {
+  const worker = await getWorker(cacheDir);
+  await worker.setParameters({ tessedit_char_whitelist: chars, tessedit_pageseg_mode: psm });
+  const { data } = await withTimeout(worker.recognize(image));
+  return { text: (data.text || '').trim(), confidence: data.confidence };
+}
+
+async function withTimeout(promise) {
+  let timer;
+  const timeout = new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('OCR timed out')), TIMEOUT_MS); });
+  try {
+    return await Promise.race([promise, timeout]);
+  } catch (e) {
+    stop();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { readLines, readValue, stop };

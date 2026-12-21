@@ -556,3 +556,5 @@ input[type="range"] { accent-color: var(--accent); }
 .timeline-head { gap: 10px; }
 .tcard .ecount { flex-wrap: wrap; row-gap: 4px; }
 .tcard .cap { min-width: 0; overflow-wrap: anywhere; }
+.ct-shot-box { grid-template-columns: auto minmax(0, 1fr); }
+.ct-shot-box img { width: auto; max-width: 100%; max-height: 460px; }

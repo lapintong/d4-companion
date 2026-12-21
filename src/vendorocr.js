@@ -5,12 +5,16 @@
  * and returns { name, role, location, resetMs, resetText } with null for anything not found.
  * The user always reviews (and can correct) the result before a timer is created.
  *
- * Layout it relies on (any resolution, English or French client):
- *  - the vendor panel is on the left: its title (the NPC's name) is the tallest text near the top,
- *    often followed by a smaller line with their trade ("Weapon Vendor" / "Marchand d'armes");
- *  - the zone name sits above the minimap, top right;
- *  - the restock countdown is a line with a duration ("1h 42m", "2 h 05 min", "01:42:10"),
- *    usually with a word such as "refresh", "restock", "réapprovisionnement".
+ * Real layout (vendor panel on the left of the screen; the player's side on the right is ignored):
+ *      VENDOR                      <- small caps label ("MARCHAND" in French)
+ *      Merchant of Mystery         <- the vendor's name / trade
+ *      ...art...
+ *      New Stock Delivery          <- label of the restock countdown
+ *      [ 4:11:59 ]                 <- H:MM:SS in a small box, too small for a whole-screen read
+ *
+ * So reading is done in two passes (see main.js): first the left part of the screen, to find the labels;
+ * then a zoomed-in crop of the box under "New Stock Delivery" (valueRegion), read as digits only.
+ * The older heuristics (tallest text = name, any duration line) stay as a fallback.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -20,6 +24,12 @@
   const MIN = 60 * SEC;
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
+
+  // label above the restock countdown (EN; FR guesses, since the exact French wording is unconfirmed)
+  const STOCK_LABEL = /(new\s*stock|stock\s*deliver|deliver[yi]|livraison|arrivage|nouveau\s*stock|r[ée]approvision)/i;
+  // small caps label above the vendor's name
+  const VENDOR_LABEL = /^\W*(vendor|vendeur|vendeuse|marchand|marchande)\b/i;
+  const LEFT_SHARE = 0.45; // part of the screen (from the left) holding the vendor panel
 
   const RESET_WORDS = /(refresh|restock|reset|renew|new stock|new items|available in|rotat|r[ée]approvision|renouvel|actualis|r[ée]initialis|rafra[iî]ch|nouveau stock|nouveaux objets|disponible dans)/i;
 
@@ -80,6 +90,7 @@
         x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1,
         h: l.bbox.y1 - l.bbox.y0,
         conf: l.confidence == null ? 100 : l.confidence,
+        words: l.words || [],
       }))
       .filter((l) => l.text && l.h > 0);
   }
@@ -121,19 +132,174 @@
     return { name: top.text, role: role ? role.text : null };
   }
 
+  const STOCK_WORD = /(new|stock|deliver|livraison|arrivage|nouveau|nouvelle|r[ée]approvision)/i;
+
+  // The "New Stock Delivery" line (lowest one if OCR saw it twice). Scenery next to the panel can be
+  // read as junk on the same line, so its box is narrowed to the label's own words when known.
+  function findStockLabel(ls) {
+    const hits = ls.filter((l) => STOCK_LABEL.test(l.text) && letters(l.text) >= 5);
+    hits.sort((a, b) => b.y0 - a.y0);
+    const l = hits[0];
+    if (!l) return null;
+    const ws = l.words.filter((w) => STOCK_WORD.test(w.text) && letters(w.text) >= 3);
+    const box = ws.length ? {
+      ...l,
+      text: ws.map((w) => w.text).join(' '),
+      x0: Math.min(...ws.map((w) => w.bbox.x0)), x1: Math.max(...ws.map((w) => w.bbox.x1)),
+      y0: Math.min(...ws.map((w) => w.bbox.y0)), y1: Math.max(...ws.map((w) => w.bbox.y1)),
+      h: Math.max(...ws.map((w) => w.bbox.y1)) - Math.min(...ws.map((w) => w.bbox.y0)),
+    } : l;
+    // OCR sometimes catches only the start ("New Stock Del"): stretch the box to the full label so
+    // its centre (= the panel's centre) is right.
+    const n = letters(box.text);
+    if (/^\W*new\s*stock/i.test(box.text) && n >= 6 && n < 16) box.x1 = box.x0 + (box.x1 - box.x0) * 16 / n;
+    return box;
+  }
+
+  // The vendor panel's column, from the label's position: a bit wider than the label, from the top
+  // of the screen down to just under the countdown. Reading this column alone keeps scenery out.
+  function panelRegion(label, width, height) {
+    const lw = label.x1 - label.x0;
+    const cx = (label.x0 + label.x1) / 2;
+    const half = Math.max(0.75 * lw, 5 * label.h);
+    const x = Math.max(0, Math.round(cx - half));
+    return { x, y: 0, w: Math.max(4, Math.min(width - x, Math.round(2 * half))), h: Math.max(4, Math.min(height, Math.round(label.y1 + 3 * label.h))) };
+  }
+
+  // Where the countdown box sits under the label, in pixels of the same image: centred under the
+  // label. Returns a tight guess first and a roomier one to try if the first can't be read
+  // (scenery or borders can stretch the label's box).
+  function valueRegions(label, width, height) {
+    const h = Math.max(8, label.y1 - label.y0);
+    const cx = (label.x0 + label.x1) / 2;
+    const box = (halfW, top, bottom) => {
+      const x = Math.max(0, Math.round(cx - halfW));
+      const y = Math.max(0, Math.round(top));
+      return {
+        x, y,
+        w: Math.max(4, Math.min(width - x, Math.round(2 * halfW))),
+        h: Math.max(4, Math.min(height - y, Math.round(bottom - top))),
+      };
+    };
+    return [
+      box(Math.min((label.x1 - label.x0) / 2 + h, 4 * h), label.y1, label.y1 + 2.4 * h),
+      box(3 * h, label.y0 + 0.6 * h, label.y1 + 3.2 * h),
+    ];
+  }
+  const valueRegion = (label, width, height) => valueRegions(label, width, height)[0];
+
+  // The vendor's name: the first readable line under the "VENDOR" label.
+  function findVendorName(ls) {
+    const label = ls.find((l) => VENDOR_LABEL.test(l.text) && l.text.split(' ').length <= 3);
+    if (!label) return null;
+    const below = ls
+      .filter((l) => l !== label && l.y0 >= label.y1 - 4 && l.y0 - label.y1 < 3 * label.h && wordy(l.text, 0.8) && l.conf >= 60)
+      .sort((a, b) => a.y0 - b.y0);
+    return below.length ? below[0].text : null;
+  }
+
+  // lines: OCR lines of the left part of the screen (width x height px).
+  // Returns what was found, plus `valueRegion` for the zoomed second pass when the label was seen.
   function parseScreen(lines, width, height) {
     const ls = prep(lines);
-    const reset = findReset(ls);
-    const location = findLocation(ls, width, height);
-    const { name, role } = findName(ls, width, height, location);
+    const label = findStockLabel(ls);
+    let reset = null;
+    if (label) {
+      // a countdown already read on the label's line or just below it
+      const near = ls.filter((l) => l.y0 >= label.y0 - 2 && l.y0 - label.y1 < 2.5 * label.h && parseDuration(l.text) != null);
+      if (near.length) reset = { ms: parseDuration(near[0].text), text: near[0].text };
+    } else {
+      // no label seen: only trust a duration on a line that says what it is
+      const r = findReset(ls);
+      if (r && RESET_WORDS.test(r.text) && r.ms >= MIN) reset = r;
+    }
+    let name = findVendorName(ls);
+    let role = null;
+    if (!name) ({ name, role } = findName(ls, width, height, null));
     return {
       name,
       role,
-      location,
+      location: null, // the vendor panel doesn't show the zone; the user can type it
       resetMs: reset ? reset.ms : null,
       resetText: reset ? reset.text : null,
+      valueRegion: label ? valueRegion(label, width, height) : null,
+      valueRegions: label ? valueRegions(label, width, height) : null,
+      panelRegion: label ? panelRegion(label, width, height) : null,
     };
   }
 
-  return { parseScreen, parseDuration, clean, RESET_WORDS };
+  // Lines of the vendor panel's column alone (second pass, may hold several readings of the same
+  // panel): the vendor's name is the clearest line of words just under "VENDOR", or else above
+  // "New Stock Delivery".
+  function parsePanel(lines) {
+    const ls = prep(lines).map((l) => ({ ...l, text: keepWords(l) }));
+    const vendor = ls.filter((l) => VENDOR_LABEL.test(l.text) && l.text.split(' ').length <= 3);
+    const stock = findStockLabel(ls);
+    const underVendor = (l) => vendor.some((v) => l !== v && l.y0 >= v.y1 - 4 && l.y0 - v.y1 < 3 * v.h);
+    const cand = ls.filter((l) => (!stock || l.y1 <= stock.y0) && !VENDOR_LABEL.test(l.text) && !STOCK_LABEL.test(l.text)
+      && l.conf >= 45 && wordy(l.text, 0.8) && /\p{L}{4,}/u.test(l.text) && l.text.length <= 40);
+    const score = (l) => l.conf + 4 * letters(l.text) + (underVendor(l) ? 30 : 0); // whole names beat fragments
+    cand.sort((x, y) => score(y) - score(x));
+    let best = cand[0];
+    // one reading caught only part of the name ("nt of Mystery"): take the fuller one
+    const fuller = best && cand.find((l) => l.text.length > best.text.length && l.text.toLowerCase().includes(best.text.toLowerCase()));
+    if (fuller) best = fuller;
+    return { name: best ? best.text : null };
+  }
+
+  // A line's text without the junk "words" that borders and scenery add at its ends (|, ©, single letters).
+  function keepWords(l) {
+    const ws = l.text.split(' ');
+    const ok = (w) => /\p{L}{2,}/u.test(w) || /^(of|de|du|la|le|a|à|d'\p{L}+)$/iu.test(w);
+    let a = 0, b = ws.length;
+    while (a < b && !ok(ws[a])) a++;
+    while (b > a && !ok(ws[b - 1])) b--;
+    return clean(ws.slice(a, b).join(' '));
+  }
+
+  // Finds the countdown's digits inside a crop: they are the brightest marks (near-white text on a
+  // grey box). gray: one byte per pixel, w x h. Returns the padded box around them, or null.
+  function brightBox(gray, w, h) {
+    let lo = 255, hi = 0;
+    for (let i = 0; i < w * h; i++) { if (gray[i] < lo) lo = gray[i]; if (gray[i] > hi) hi = gray[i]; }
+    if (hi - lo < 40) return null;
+    const t = Math.max(150, lo + 0.72 * (hi - lo));
+    const groups = (counts, minCount, maxGap) => {
+      const out = [];
+      let cur = null, gap = 0;
+      counts.forEach((c, i) => {
+        if (c >= minCount) {
+          if (cur && gap <= maxGap) { cur.end = i; cur.sum += c; } else { cur = { start: i, end: i, sum: c }; out.push(cur); }
+          gap = 0;
+        } else gap++;
+      });
+      return out.sort((a, b) => b.sum - a.sum);
+    };
+    const rows = new Array(h).fill(0);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (gray[y * w + x] > t) rows[y]++;
+    const band = groups(rows, Math.max(2, Math.round(0.01 * w)), 2)[0];
+    if (!band) return null;
+    const bh = band.end - band.start + 1;
+    const cols = new Array(w).fill(0);
+    for (let y = band.start; y <= band.end; y++) for (let x = 0; x < w; x++) if (gray[y * w + x] > t) cols[x]++;
+    const run = groups(cols, 1, Math.max(3, Math.round(0.9 * bh)))[0];
+    if (!run) return null;
+    const pad = Math.round(0.6 * bh);
+    const x = Math.max(0, run.start - pad);
+    const y = Math.max(0, band.start - pad);
+    return { x, y, w: Math.min(w - x, run.end - run.start + 1 + 2 * pad), h: Math.min(h - y, bh + 2 * pad) };
+  }
+
+  // Text from the zoomed second pass: keep the first H:MM:SS / MM:SS-looking group.
+  function parseCountdown(text) {
+    const s = normDigits(String(text || '')).replace(/[;.,]/g, ':').replace(/\s+/g, '');
+    const m = s.match(/(\d{1,2}):(\d{2}):(\d{2})/) || s.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const ms = m[3] !== undefined
+      ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) * SEC
+      : (+m[1] * 60 + +m[2]) * MIN; // two groups under that label: hours and minutes
+    return ms > 0 && ms <= 30 * DAY ? { ms, text: m[0] } : null;
+  }
+
+  return { parseScreen, parsePanel, brightBox, parseDuration, parseCountdown, valueRegion, valueRegions, clean, RESET_WORDS, STOCK_LABEL, LEFT_SHARE };
 });

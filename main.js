@@ -10,7 +10,7 @@ const U = require('./src/updater.js');
 const I18n = require('./src/i18n.js');
 const TT = require('./src/tooltips.js');
 const Timers = require('./src/timers.js');
-const VendorOcr = require('./src/vendorocr.js');
+const VendorRead = require('./src/vendorread.js');
 const OCR = require('./src/ocr.js');
 const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
 
@@ -454,18 +454,14 @@ async function captureVendor() {
     if (src && !src.thumbnail.isEmpty()) img = src.thumbnail;
   } catch (e) { console.error(e); }
   if (!img) return { error: tr('calib.err.capture') };
-  const { width, height } = img.getSize();
-  const preview = (width > 960 ? img.resize({ width: 960, quality: 'good' }) : img).toDataURL();
-  let lines = [];
+  const at = Date.now();
   try {
-    lines = await OCR.readLines(img.toPNG(), path.join(app.getPath('userData'), 'ocr-cache'));
+    const res = await VendorRead.read(img, path.join(app.getPath('userData'), 'ocr-cache'));
+    return { ...res, at };
   } catch (e) {
     console.error('OCR failed', e);
-    return { error: tr('vt.err.ocr'), image: preview };
+    return { error: tr('vt.err.ocr'), image: VendorRead.preview(img), at };
   }
-  const found = VendorOcr.parseScreen(lines, width, height);
-  const texts = [...new Set(lines.map((l) => VendorOcr.clean(l.text)).filter((t) => /\p{L}{3}/u.test(t)))].slice(0, 40);
-  return { ...found, image: preview, texts, at: Date.now() };
 }
 
 function stopVendorWait() {
