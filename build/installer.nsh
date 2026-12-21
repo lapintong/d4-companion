@@ -1,33 +1,33 @@
 ; D4 Companion: custom steps for the electron-builder NSIS installer (and uninstaller).
 ;
 ; 1. Before installing, look for D4 Companion (or the older "D4 Event Tracker") running
-;    anywhere for this user, not only from the install folder: a copy started from a
-;    portable zip or a local build also blocks the new version, because the app keeps
-;    a single instance. Ask (English or French) to close it; "No" cancels the setup.
-;    Silent runs (the in-app updater) close it without asking.
+;    from any folder: a copy started from a portable zip or a local build also blocks the
+;    new version, because the app keeps a single instance. Ask (English or French) to
+;    close it; "No" cancels the setup. Silent runs (the in-app updater) close it without
+;    asking. The check uses the nsProcess plugin, which answers at once: the earlier
+;    tasklist / PowerShell queries took several seconds each and made the setup look stuck.
 ; 2. Remove an old "D4 Event Tracker" install (appId com.d4tracker.app), which the
 ;    standard upgrade step does not know about. Earlier D4 Companion versions are
 ;    uninstalled by electron-builder's own upgrade step right after this.
-
-; Defining customCheckAppRunning makes electron-builder skip these two, but its
-; _CHECK_APP_RUNNING (reused below) needs them.
-!include "getProcessInfo.nsh"
-Var pid
+; 3. Default install folder: "D4 Companion" next to the setup file (interactive installs).
+; 4. Finish page: thanks to Naner, Zeltragh and Tibz (English or French).
 
 !define D4_EXE "D4 Companion.exe"
 !define D4_OLD_EXE "D4 Event Tracker.exe"
 ; electron-builder GUID for appId com.d4tracker.app (UUID v5 in its namespace)
 !define D4_OLD_GUID "f6ea0b04-7bbc-5c18-8de6-a969ae5ae191"
 
-; ${_RET} = 0 when either app is running for the current user
+; ${_RET} = 0 when either app is running
 !macro d4FindApp _RET
-  nsExec::Exec `"$SYSDIR\cmd.exe" /C tasklist /FI "USERNAME eq %USERNAME%" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${D4_EXE}\"" /C:"\"${D4_OLD_EXE}\""`
-  Pop ${_RET}
+  ${nsProcess::FindProcess} "${D4_EXE}" ${_RET}
+  ${If} ${_RET} != 0
+    ${nsProcess::FindProcess} "${D4_OLD_EXE}" ${_RET}
+  ${EndIf}
 !macroend
 
-!macro d4KillApp _FLAGS
-  nsExec::Exec `"$SYSDIR\cmd.exe" /C taskkill ${_FLAGS} /IM "${D4_EXE}" /IM "${D4_OLD_EXE}" /FI "USERNAME eq %USERNAME%"`
-  Pop $R9
+!macro d4KillApp
+  ${nsProcess::KillProcess} "${D4_EXE}" $R9
+  ${nsProcess::KillProcess} "${D4_OLD_EXE}" $R9
 !macroend
 
 ; $R8 = 1 when Windows' display language is French (LANG_FRENCH = 0x0C), else 0
@@ -63,6 +63,8 @@ Var pid
   ${EndIf}
 !macroend
 
+; Replaces electron-builder's check (a PowerShell process query, slow). The same exe
+; name started from the install folder is found by name here too.
 !macro customCheckAppRunning
   !insertmacro d4FindApp $R0
   ${If} $R0 == 0
@@ -79,22 +81,25 @@ Var pid
     ${EndIf}
 
     DetailPrint "Closing D4 Companion"
-    !insertmacro d4KillApp ""
-    Sleep 1000
     StrCpy $R1 0
     ${Do}
-      !insertmacro d4FindApp $R0
+      !insertmacro d4KillApp
+      ; poll every 100 ms for up to 3 s instead of fixed waits
+      StrCpy $R2 0
+      ${Do}
+        Sleep 100
+        !insertmacro d4FindApp $R0
+        IntOp $R2 $R2 + 1
+        ${If} $R0 != 0
+        ${OrIf} $R2 >= 30
+          ${ExitDo}
+        ${EndIf}
+      ${Loop}
       ${If} $R0 != 0
         ${ExitDo}
       ${EndIf}
       IntOp $R1 $R1 + 1
-      !insertmacro d4KillApp "/F"
-      Sleep 1000
-      ${If} $R1 >= 5
-        !insertmacro d4FindApp $R0
-        ${If} $R0 != 0
-          ${ExitDo}
-        ${EndIf}
+      ${If} $R1 >= 2
         !insertmacro d4IsFrench
         ${If} $R8 == 1
           StrCpy $R7 "Impossible de fermer D4 Companion. Fermez-le vous-même (icône près de l'horloge, puis Quitter), puis cliquez sur Réessayer."
@@ -107,14 +112,38 @@ Var pid
         StrCpy $R1 0
       ${EndIf}
     ${Loop}
+    ; let Windows release the exe and DLL files before they are replaced
+    Sleep 300
   ${EndIf}
-
-  ; electron-builder's own check (any process started from the install folder)
-  !insertmacro IS_POWERSHELL_AVAILABLE
-  !insertmacro _CHECK_APP_RUNNING
+  ${nsProcess::Unload}
 
   !ifndef BUILD_UNINSTALLER
     !insertmacro d4RemoveLegacy HKEY_CURRENT_USER
     !insertmacro d4RemoveLegacy HKEY_LOCAL_MACHINE
   !endif
 !macroend
+
+!ifndef BUILD_UNINSTALLER
+  ; No welcome page is added: this only hooks the leave callback of the next page,
+  ; "Install for all users / only for me", which resets the folder to the default.
+  ; Propose "<folder of the setup file>\D4 Companion" for a per-user install. All-users
+  ; installs keep Program Files; the folder can still be changed on the next page.
+  !macro customWelcomePage
+    Function d4InstallModeLeave
+      ${If} $installMode == "CurrentUser"
+        StrCpy $INSTDIR "$EXEDIR\${APP_FILENAME}"
+      ${EndIf}
+    FunctionEnd
+    !define MUI_PAGE_CUSTOMFUNCTION_LEAVE d4InstallModeLeave
+  !macroend
+
+  !macro customPageAfterChangeDir
+    !define MUI_FINISHPAGE_TEXT "$(d4FinishText)"
+  !macroend
+
+  ; Language strings must come after the languages are loaded (customHeader does).
+  !macro customHeader
+    LangString d4FinishText ${LANG_ENGLISH} "D4 Companion is installed on your computer.$\r$\n$\r$\nWarm thanks to Naner and Zeltragh for their help and feedback, and to Tibz for his $\"special$\" talented tongue. All three stood by us through the long hours.$\r$\n$\r$\nClick Finish to close this window."
+    LangString d4FinishText ${LANG_FRENCH} "D4 Companion est installé sur votre ordinateur.$\r$\n$\r$\nUn grand merci chaleureux à Naner et Zeltragh pour leur aide et leurs retours, et à Tibz pour sa langue au talent $\"spécial$\". Tous les trois nous ont soutenus pendant de longues heures.$\r$\n$\r$\nCliquez sur Terminer pour fermer cette fenêtre."
+  !macroend
+!endif
