@@ -434,3 +434,69 @@ input[type="range"] { accent-color: var(--accent); }
 .st-talisman { margin-top: 4px; }
 .st-gear .st-stats li { display: inline-flex; align-items: baseline; grid-template-columns: none; gap: 0; }
 .st-details .st-gear li { grid-template-columns: 96px minmax(0, 1fr); }
+
+/* ---------------- loot filter generator (experimental) ---------------- */
+.exp-badge { display: inline-block; vertical-align: 1px; margin-left: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; color: #ffb547; border: 1px solid rgba(255, 181, 71, .55); background: rgba(255, 181, 71, .1); }
+.lf-layout { display: grid; gap: 16px; max-width: 1200px; }
+.lf-head h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.lf-exp { color: #e6b778; }
+.lf-gen { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.lf-form { display: grid; gap: 14px; }
+.lf-field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 12.5px; }
+.lf-field > .muted { padding-top: 7px; }
+.lf-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.lf-checks .chk, .lf-bopts .chk { margin-left: 0; --c: var(--accent); }
+.lf-inline { display: inline-flex; align-items: center; gap: 6px; }
+.lf-small { min-width: 0; padding: 4px 6px; font-size: 12px; }
+.lf-num { width: 70px; background: rgba(255,255,255,0.05); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 6px; outline: none; user-select: text; }
+.lf-nomargin { margin: 0; }
+.lf-stats { display: grid; gap: 8px; margin: 8px 0; }
+.lf-line { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+.lf-line-top { display: flex; align-items: center; gap: 8px; }
+.lf-n { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; background: rgba(255,255,255,0.07); font-size: 11px; }
+.lf-del { margin-left: auto; padding: 3px 8px; }
+.lf-statchips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.lf-statchips .chip.on { color: var(--text); border-color: rgba(0, 150, 255, .55); background: rgba(0, 150, 255, .14); }
+.lf-add { min-width: 180px; max-width: 100%; padding: 3px 6px; font-size: 12px; }
+.lf-out { position: sticky; top: 0; display: grid; gap: 10px; }
+.lf-box { display: grid; gap: 8px; }
+.lf-box-head { display: flex; align-items: center; gap: 8px; }
+.lf-fname { font-size: 13.5px; }
+.lf-over { color: #ff8e90; }
+.lf-code { width: 100%; resize: vertical; font-family: var(--mono); font-size: 11px; line-height: 1.4; color: #cfd3da; background: rgba(0,0,0,0.35); border: 1px solid var(--line2); border-radius: 9px; padding: 7px 9px; outline: none; user-select: text; word-break: break-all; }
+.lf-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lf-status { margin: 0; flex-basis: 100%; min-height: 1em; }
+.lf-rules { margin: 0; padding: 0 0 0 22px; display: grid; gap: 3px; font-size: 12px; }
+.lf-rules[hidden] { display: none; }
+.lf-rules li { padding-left: 2px; }
+.lf-rules li > * { vertical-align: middle; }
+.lf-sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line2); margin-right: 7px; }
+.lf-act { margin-left: 8px; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.lf-act.a-hide { color: #ff8e90; }
+.lf-act.a-show { color: #6fdc8c; }
+.lf-builds h3 { margin-bottom: 4px; }
+.lf-blist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.lf-blist > .hint { margin: 0; }
+.lf-bchip { display: grid; gap: 2px; text-align: left; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(255,255,255,0.03); color: var(--text); cursor: pointer; font-size: 12.5px; }
+.lf-bchip small { font-size: 10.5px; }
+.lf-bchip.on { background: rgba(229, 56, 59, 0.18); border-color: rgba(229, 56, 59, 0.6); }
+.lf-bopts { margin-top: 12px; }
+.lf-vtitle { margin: 14px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; grid-column: 1 / -1; }
+.lf-variants { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; align-items: start; margin-top: 6px; }
+.lf-variants > .hint { grid-column: 1 / -1; margin: 0; }
+.lf-var { --cc: var(--accent); display: grid; gap: 7px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--cc); }
+.lf-var.main { border-color: rgba(233, 194, 122, 0.4); border-left-color: var(--cc); }
+.lf-var.lf-guide { background: linear-gradient(180deg, rgba(111, 220, 140, 0.06), transparent 60%), var(--surface); }
+.lf-var.c-barbarian { --cc: #d9653b; }
+.lf-var.c-druid { --cc: #6fbf5a; }
+.lf-var.c-necromancer { --cc: #9fd6c8; }
+.lf-var.c-rogue { --cc: #e2c15b; }
+.lf-var.c-sorcerer { --cc: #5aa8ff; }
+.lf-var.c-spiritborn { --cc: #3fd0b0; }
+.lf-var.c-paladin { --cc: #f0e2a8; }
+.lf-var.c-warlock { --cc: #b678ff; }
+.lf-var-head { display: flex; align-items: center; gap: 8px; }
+.lf-var-head .st-multi { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; border: 1px solid; }
+.lf-vname { margin: 0; font-size: 12.5px; color: var(--text); }
+.lf-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12px; }
+@media (max-width: 980px) { .lf-gen { grid-template-columns: minmax(0, 1fr); } .lf-out { position: static; } }

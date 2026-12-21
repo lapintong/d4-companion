@@ -43,6 +43,14 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
   stay at the top of the tab, whatever the filters, until you untick them (even if a later update drops the build from
   the S tier). Maxroll does not allow apps to read its pages, so the tab only links to its tier list. Data lives in
   `src/tierlist.js`; refresh it each season.
+- **Loot Filter Generator** (experimental): makes Diablo IV loot filters and gives their import code, to copy or save
+  as a `.txt` file (in game: Loot Filter > New Filter > Import Loot Filter, then paste the code). Part 1 is a general
+  generator: highlight uniques, Codex of Power upgrades, greater affixes, seals and set charms, pick wanted stats per
+  slot, hide low rarities, non-ancestral gear or gear under an item power. Part 2 makes one filter per variant of each
+  S-tier build (leveling, endgame, push…) from the gear, stats and greater affixes in its guide, and offers the guide
+  author's own filter when Mobalytics publishes one. Rule names follow the app language (EN/FR). The code format comes
+  from community work on in-game exports, so a game patch can break it. Data lives in `src/lootfilter-data.js`
+  (stat ids and official EN/FR names from Wowhead, variants read from the guides); refresh it with the tier list.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
 - **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
   instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run
@@ -96,5 +104,9 @@ MIT, see [LICENSE](LICENSE).
 Third-party software: the app is built on [Electron](https://github.com/electron/electron) (MIT) and packaged with
 [electron-builder](https://github.com/electron-userland/electron-builder) (MIT, build tool only). Electron bundles Chromium and
 Node.js, whose licenses electron-builder ships inside the installer (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
-No third-party source code is copied into this repository. The event schedule rules are facts taken from the community
+No third-party source code is copied into this repository. The loot filter format was worked out from the MIT-licensed
+community projects [d4-lootfilter-codec](https://github.com/alcaras/d4-lootfilter-codec),
+[diablo4-loot-filter-viewer](https://github.com/fnuecke/diablo4-loot-filter-viewer) and
+[diablo4-lootfilter-generator](https://github.com/Freitag47/diablo4-lootfilter-generator) (the encoder here is our own);
+unique and talisman set ids come from the latter's data files (MIT, built from D4LootBench and d4data). The event schedule rules are facts taken from the community
 RadMage Diablo IV tracker; no code from it is used.

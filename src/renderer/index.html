@@ -20,6 +20,7 @@
       <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
       <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch Notes for Naner</button>
       <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
+      <button class="tab" data-tab="loot" role="tab"><span data-i18n="tab.loot">Loot Filter Generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></button>
     </nav>
     <div class="clocks">
       <span><i data-i18n="clock.local">Local</i> <b id="clock-local">--:--:--</b></span>
@@ -191,6 +192,68 @@
       </div>
     </section>
 
+    <!-- ===================== LOOT FILTER GENERATOR (experimental) ===================== -->
+    <section id="tab-loot" class="panel">
+      <div class="lf-layout">
+        <div class="card-plain lf-head">
+          <h3><span data-i18n="lf.title">Loot filter generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></h3>
+          <p class="hint" data-i18n="lf.hint"></p>
+          <p class="hint lf-exp" data-i18n="lf.expNote"></p>
+        </div>
+
+        <div class="lf-gen">
+          <div class="card-plain lf-form">
+            <label class="lf-field"><span class="muted" data-i18n="lf.name">Filter name</span>
+              <input id="lf-name" class="uq-search" maxlength="40" spellcheck="false"></label>
+            <div class="lf-field"><span class="muted" data-i18n="lf.class">Class</span>
+              <div id="lf-classes" class="uq-classes" role="radiogroup"></div></div>
+            <div class="lf-field"><span class="muted" data-i18n="lf.highlight">Highlight</span>
+              <div class="lf-checks">
+                <label class="chk"><input type="checkbox" id="lf-uniques"> <span data-i18n="lf.opt.uniques"></span></label>
+                <label class="chk"><input type="checkbox" id="lf-codex"> <span data-i18n="lf.opt.codex"></span></label>
+                <label class="chk"><input type="checkbox" id="lf-seals"> <span data-i18n="lf.opt.seals"></span></label>
+                <label class="chk"><input type="checkbox" id="lf-charms"> <span data-i18n="lf.opt.charms"></span></label>
+                <label class="chk lf-inline"><span data-i18n="lf.opt.ga"></span> <select id="lf-ga" class="select lf-small"></select></label>
+              </div></div>
+            <div class="lf-field"><span class="muted" data-i18n="lf.hide">Hide</span>
+              <div class="lf-checks">
+                <select id="lf-hide" class="select"></select>
+                <label class="chk"><input type="checkbox" id="lf-anc"> <span data-i18n="lf.opt.ancestral"></span></label>
+                <label class="chk lf-inline"><span data-i18n="lf.opt.power"></span>
+                  <input id="lf-power" class="lf-num" type="number" min="0" max="999" step="5" data-i18n-attr="title:lf.opt.powerHint"></label>
+                <label class="chk"><input type="checkbox" id="lf-rest"> <span data-i18n="lf.opt.hideRest"></span></label>
+              </div></div>
+            <div class="lf-field lf-stats-field"><span class="muted" data-i18n="lf.stats.title">Wanted stats</span>
+              <div>
+                <p class="hint lf-nomargin" data-i18n="lf.stats.hint"></p>
+                <div id="lf-stats" class="lf-stats"></div>
+                <button id="lf-add" class="btn small ghost" data-i18n="lf.stats.add">Add a stats line</button>
+              </div></div>
+          </div>
+          <div id="lf-out" class="card-plain lf-out"></div>
+        </div>
+
+        <div class="card-plain lf-builds">
+          <h3 data-i18n="lf.builds.title">Filters for the S-tier builds</h3>
+          <p class="hint" data-i18n="lf.builds.hint"></p>
+          <div class="st-filter">
+            <span class="muted" data-i18n="lf.class">Class</span>
+            <div id="lf-bclasses" class="uq-classes" role="radiogroup"></div>
+          </div>
+          <div id="lf-blist" class="lf-blist" role="radiogroup"></div>
+          <div class="lf-checks lf-bopts">
+            <label class="chk"><input type="checkbox" id="lf-bstrict"> <span data-i18n="lf.bopt.strict"></span></label>
+            <label class="chk"><input type="checkbox" id="lf-banc"> <span data-i18n="lf.bopt.ancestral"></span></label>
+            <label class="chk"><input type="checkbox" id="lf-bcodex"> <span data-i18n="lf.bopt.codex"></span></label>
+            <label class="chk lf-inline"><span data-i18n="lf.opt.ga"></span> <select id="lf-bga" class="select lf-small"></select></label>
+          </div>
+          <p class="hint" data-i18n="lf.legend"></p>
+          <div id="lf-variants" class="lf-variants"></div>
+          <p id="lf-note" class="hint"></p>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== SETTINGS ===================== -->
     <section id="tab-settings" class="panel">
       <div class="settings-grid">
@@ -281,6 +344,8 @@
   <script src="../uniques.js"></script>
   <script src="../patchnotes.js"></script>
   <script src="../tierlist.js"></script>
+  <script src="../lootfilter-data.js"></script>
+  <script src="../lootfilter.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

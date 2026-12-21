@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes, D4Tiers */
+/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -81,6 +81,7 @@
     renderUpdate();
     renderPatchNotes();
     renderTiers();
+    renderLoot();
   }
 
   // -------------------------------------------------------------------------------------
@@ -1079,6 +1080,292 @@
     $('#st-n').textContent = T('st.count', { n: list.length });
     $('#st-list').replaceChildren(...(list.length ? list.map((b) => buildCard(b, false)) : [mk('p', 'hint', T('st.empty'))]));
     $('#st-note').textContent = T('st.dataNote', { date: stDate(TL.CHECKED) });
+  }
+
+  // -------------------------------------------------------------------------------------
+  // loot filter generator (experimental): a general filter maker, and filters for every
+  // variant of the S-tier builds. The game imports a filter as a code (Loot Filter > New
+  // Filter > Import Loot Filter); see src/lootfilter.js for the format.
+  // -------------------------------------------------------------------------------------
+  const LF = D4LootFilter;
+  const LF_KEY = 'd4.loot';
+  const LF_SLOTS = ['any', 'helm', 'chest', 'gloves', 'pants', 'boots', 'amulet', 'ring', 'jewelry', 'armor', 'weapons', 'weapon2h', 'dual', 'offhand', 'ranged'];
+  const LF_HIDE = ['none', 'common', 'magic', 'rare'];
+  const LF_MAX_LINES = 12;
+  const lfDefaults = {
+    name: '', cls: 'any', uniques: true, codex: true, seals: true, charms: true, ga: 2, hide: 'magic', anc: false, power: 0, rest: false, stats: [],
+    bcls: null, build: null, bstrict: false, banc: false, bcodex: true, bga: 3,
+  };
+  const lf = Object.assign({}, lfDefaults, readJson(LF_KEY, {}));
+  if (!Array.isArray(lf.stats)) lf.stats = [];
+  lf.stats = lf.stats.filter((s) => s && LF_SLOTS.includes(s.slot) && Array.isArray(s.ids)).slice(0, LF_MAX_LINES);
+  if (lf.cls !== 'any' && !U.CLASSES.includes(lf.cls)) lf.cls = 'any';
+  const saveLf = () => localStorage.setItem(LF_KEY, JSON.stringify(lf));
+  const lfL = (key, vars) => T(key, vars); // rule names in the user's language
+  const affixName = (id) => { const a = LF.AFFIX.get(id); return a ? (fr() ? a.fr : a.en) : String(id); };
+  const lfOpen = new Set(); // filters whose rule list is shown
+  const lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
+  const fileSafe = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'filter';
+
+  function fillSelect(sel, values, label, current) {
+    sel.replaceChildren(...values.map((v) => new Option(label(v), String(v))));
+    sel.value = String(current);
+  }
+
+  async function copyText(text, status) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const ta = mk('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+    }
+    status.textContent = T(ok ? 'lf.copied' : 'lf.copyFail');
+    status.classList.toggle('err', !ok);
+  }
+
+  function saveText(text, filename) {
+    const url = URL.createObjectURL(new Blob([`${text}\n`], { type: 'text/plain' }));
+    const a = mk('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  /** Code box of one filter: rule count, import code, Copy / Save buttons and the rule list. */
+  function filterBox(filter, filename, key, rawCode) {
+    const box = mk('div', 'lf-box');
+    const code = rawCode || LF.encode(filter);
+    const head = mk('div', 'lf-box-head');
+    head.appendChild(mk('b', 'lf-fname', filter.name || T('lf.defaultName')));
+    head.appendChild(mk('span', `uq-n${filter.rules.length > LF.MAX_RULES ? ' lf-over' : ''}`, T('lf.rules', { n: filter.rules.length })));
+    box.appendChild(head);
+    const ta = mk('textarea', 'lf-code');
+    ta.readOnly = true;
+    ta.rows = 3;
+    ta.spellcheck = false;
+    ta.value = code;
+    ta.setAttribute('aria-label', T('lf.code'));
+    ta.addEventListener('focus', () => ta.select());
+    box.appendChild(ta);
+    const actions = mk('div', 'lf-actions');
+    const status = mk('span', 'hint lf-status');
+    const copy = mk('button', 'btn small primary', T('lf.copy'));
+    copy.addEventListener('click', () => copyText(code, status));
+    const save = mk('button', 'btn small', T('lf.save'));
+    save.addEventListener('click', () => saveText(code, filename));
+    const open = lfOpen.has(key);
+    const prev = mk('button', 'btn small ghost', T(open ? 'lf.preview.hide' : 'lf.preview.show'));
+    prev.setAttribute('aria-expanded', String(open));
+    actions.append(copy, save, prev, status);
+    box.appendChild(actions);
+    const list = mk('ol', 'lf-rules');
+    list.hidden = !open;
+    list.setAttribute('aria-label', T('lf.preview'));
+    for (const r of filter.rules) {
+      const li = mk('li', r.enabled === false ? 'off' : null);
+      const sw = mk('span', 'lf-sw');
+      sw.style.background = r.action === 'recolor' ? LF.hex(r.color) : 'transparent';
+      li.append(sw, mk('span', 'lf-rname', r.name), mk('small', `lf-act a-${r.action}`, T(`lf.act.${r.action}`)));
+      list.appendChild(li);
+    }
+    prev.addEventListener('click', () => {
+      if (lfOpen.has(key)) lfOpen.delete(key); else lfOpen.add(key);
+      list.hidden = !lfOpen.has(key);
+      prev.textContent = T(list.hidden ? 'lf.preview.show' : 'lf.preview.hide');
+      prev.setAttribute('aria-expanded', String(!list.hidden));
+    });
+    box.appendChild(list);
+    return box;
+  }
+
+  // ---- part 1: general generator ----
+  function lfGeneric() {
+    const cls = lf.cls === 'any' ? null : lf.cls;
+    return LF.generic({
+      name: lf.name.trim() || T('lf.defaultName'), cls, uniques: lf.uniques, codex: lf.codex, ga: Number(lf.ga) || 0,
+      seals: lf.seals, charms: lf.charms, hide: lf.hide, ancestralOnly: lf.anc, minPower: Number(lf.power) || 0, hideRest: lf.rest,
+      stats: lf.stats.map((s) => ({ slot: s.slot, ids: s.ids, min: s.min })),
+    }, lfL);
+  }
+
+  function renderLootOut() {
+    const f = lfGeneric();
+    const out = $('#lf-out');
+    out.replaceChildren(mk('h3', null, T('lf.code')));
+    if (!f.rules.length) { out.appendChild(mk('p', 'hint', T('lf.empty'))); return; }
+    out.appendChild(filterBox(f, `${fileSafe(f.name)}.txt`, 'generic'));
+  }
+
+  function renderLootStats() {
+    const cls = lf.cls === 'any' ? null : lf.cls;
+    const wrap = $('#lf-stats');
+    wrap.replaceChildren(...lf.stats.map((s, i) => {
+      const row = mk('div', 'lf-line');
+      const num = mk('span', 'lf-n', String(i + 1));
+      const slot = mk('select', 'select lf-small');
+      slot.setAttribute('aria-label', T('lf.stats.slot'));
+      fillSelect(slot, LF_SLOTS, (v) => T(`lf.slot.${v}`), s.slot);
+      slot.addEventListener('change', () => {
+        s.slot = slot.value;
+        const ok = new Set(LF.affixesFor(cls, s.slot).map((a) => a.id));
+        s.ids = s.ids.filter((id) => ok.has(id));
+        saveLf(); renderLootStats(); renderLootOut();
+      });
+      const minWrap = mk('label', 'lf-inline muted');
+      minWrap.appendChild(document.createTextNode(`${T('lf.stats.min')} `));
+      const min = mk('select', 'select lf-small');
+      fillSelect(min, [1, 2, 3], (v) => String(v), s.min || 1);
+      min.addEventListener('change', () => { s.min = Number(min.value); saveLf(); renderLootOut(); });
+      minWrap.appendChild(min);
+      const del = mk('button', 'btn small ghost lf-del', '✕');
+      del.title = T('lf.stats.remove');
+      del.setAttribute('aria-label', T('lf.stats.remove'));
+      del.addEventListener('click', () => { lf.stats.splice(i, 1); saveLf(); renderLootStats(); renderLootOut(); });
+      const top = mk('div', 'lf-line-top');
+      top.append(num, slot, minWrap, del);
+      row.appendChild(top);
+
+      const chips = mk('div', 'lf-statchips');
+      for (const id of s.ids) {
+        const c = mk('button', 'chip on', `${affixName(id)} ✕`);
+        c.title = T('lf.stats.removeStat', { name: affixName(id) });
+        c.addEventListener('click', () => { s.ids = s.ids.filter((x) => x !== id); saveLf(); renderLootStats(); renderLootOut(); });
+        chips.appendChild(c);
+      }
+      const add = mk('select', 'select lf-add');
+      const opts = LF.affixesFor(cls, s.slot).filter((a) => !s.ids.includes(a.id))
+        .map((a) => [a.id, fr() ? a.fr : a.en]).sort((x, y) => x[1].localeCompare(y[1], loc()));
+      add.appendChild(new Option(T('lf.stats.pick'), ''));
+      for (const [id, name] of opts) add.appendChild(new Option(name, String(id)));
+      add.addEventListener('change', () => {
+        if (!add.value) return;
+        s.ids.push(Number(add.value));
+        saveLf(); renderLootStats(); renderLootOut();
+      });
+      chips.appendChild(add);
+      row.appendChild(chips);
+      if (!s.ids.length) row.appendChild(mk('p', 'hint lf-nomargin', T('lf.stats.none')));
+      return row;
+    }));
+    $('#lf-add').disabled = lf.stats.length >= LF_MAX_LINES;
+  }
+
+  // ---- part 2: S-tier builds, one filter per variant ----
+  const buildName = (b) => b.name[settings.language] || b.name.en;
+  const shortName = (s, room) => {
+    let out = LF.clampName(s);
+    while (LF.utf8(out).length > room) out = out.slice(0, -1);
+    return out.trim();
+  };
+
+  function renderLootBuilds() {
+    const classes = U.CLASSES.filter((c) => lfBuilds.some((b) => b.cls === c));
+    if (!classes.includes(lf.bcls)) lf.bcls = (stClass !== 'all' && classes.includes(stClass)) ? stClass : classes[0];
+    chipRow($('#lf-bclasses'), classes, lf.bcls, (v) => T(`uq.cls.${v}`), (v) => { lf.bcls = v; lf.build = null; saveLf(); renderLootBuilds(); });
+    const list = lfBuilds.filter((b) => b.cls === lf.bcls);
+    if (!list.some((b) => b.id === lf.build)) lf.build = list.length === 1 ? list[0].id : null;
+    const bl = $('#lf-blist');
+    bl.replaceChildren(...(list.length ? list.map((b) => {
+      const btn = mk('button', `lf-bchip${b.id === lf.build ? ' on' : ''}`);
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(b.id === lf.build));
+      btn.appendChild(mk('b', null, buildName(b)));
+      btn.appendChild(mk('small', 'muted', TL.SOURCES[b.src] ? TL.SOURCES[b.src].name : b.src));
+      btn.addEventListener('click', () => { lf.build = b.id; saveLf(); renderLootBuilds(); });
+      return btn;
+    }) : [mk('p', 'hint', T('lf.builds.none'))]));
+
+    const wrap = $('#lf-variants');
+    $('#lf-note').textContent = T('lf.variantsNote', { date: stDate(TL.CHECKED) });
+    const b = stById.get(lf.build);
+    if (!b) { wrap.replaceChildren(mk('p', 'hint', T('lf.builds.pick'))); return; }
+    const data = LF.builds[b.id];
+    const opts = { cls: b.cls, strict: lf.bstrict, ancestral: lf.banc, codex: lf.bcodex, ga: Number(lf.bga) || 0 };
+    const cards = [];
+    const base = shortName(buildName(b), 20);
+    const many = data.variants.length > 1;
+    cards.push(mk('h4', 'lf-vtitle', T('lf.variants', { n: data.variants.length })));
+    data.variants.forEach((v, i) => {
+      const card = mk('article', `lf-var c-${b.cls}${i === data.def ? ' main' : ''}`);
+      const head = mk('div', 'lf-var-head');
+      head.appendChild(mk('b', null, T('lf.variant', { n: i + 1 })));
+      if (i === data.def && many) head.appendChild(mk('span', 'st-multi', T('lf.mainVariant')));
+      card.appendChild(head);
+      if (v.name) card.appendChild(mk('p', 'lf-vname', v.name));
+      const facts = mk('ul', 'lf-facts');
+      if (v.uniques.length) {
+        const li = mk('li');
+        li.appendChild(mk('small', 'muted', `${T('lf.uniquesLabel')} `));
+        li.appendChild(mk('span', 'st-uniq', v.uniques.map(charmName).join(', ')));
+        facts.appendChild(li);
+      }
+      if (v.slots.length) facts.appendChild(mk('li', 'muted', T('lf.slotsLabel', { n: v.slots.length })));
+      if (v.sets.length) facts.appendChild(mk('li', 'muted', T('lf.setsLabel', { n: v.sets.length })));
+      card.appendChild(facts);
+      if (!v.slots.length) card.appendChild(mk('p', 'hint lf-nomargin', T('lf.noVariants')));
+      const name = many ? `${base} ${i + 1}` : base;
+      const f = LF.forBuild(v, Object.assign({ name }, opts), lfL);
+      card.appendChild(filterBox(f, `${fileSafe(b.id)}-${i + 1}.txt`, `${b.id}:${i}`));
+      cards.push(card);
+    });
+    if (data.guide) {
+      let g = null;
+      try { g = LF.decode(data.guide); } catch { g = null; }
+      if (g) {
+        const card = mk('article', `lf-var lf-guide c-${b.cls}`);
+        const head = mk('div', 'lf-var-head');
+        head.appendChild(mk('b', null, T('lf.guideFilter')));
+        card.appendChild(head);
+        card.appendChild(mk('p', 'hint lf-nomargin', T('lf.guideHint', { site: TL.SOURCES[b.src] ? TL.SOURCES[b.src].name : b.src, name: g.name, n: g.rules.length })));
+        card.appendChild(filterBox(g, `${fileSafe(b.id)}-guide.txt`, `${b.id}:guide`, data.guide)); // the author's code, as published
+        cards.push(card);
+      }
+    }
+    wrap.replaceChildren(...cards);
+  }
+
+  let lfWired = false;
+  function renderLoot() {
+    if (!settings) return;
+    if (!lfWired) {
+      lfWired = true;
+      const name = $('#lf-name');
+      name.value = lf.name;
+      name.addEventListener('input', () => { lf.name = name.value; saveLf(); renderLootOut(); });
+      const bind = (id, key, after) => {
+        const el = $(id);
+        if (el.type === 'checkbox') el.checked = !!lf[key]; else el.value = String(lf[key]);
+        el.addEventListener(el.type === 'number' ? 'input' : 'change', () => {
+          lf[key] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Math.max(0, Math.min(999, Number(el.value) || 0)) : el.value;
+          saveLf();
+          after();
+        });
+      };
+      for (const [id, key] of [['#lf-uniques', 'uniques'], ['#lf-codex', 'codex'], ['#lf-seals', 'seals'], ['#lf-charms', 'charms'], ['#lf-ga', 'ga'], ['#lf-hide', 'hide'], ['#lf-anc', 'anc'], ['#lf-power', 'power'], ['#lf-rest', 'rest']]) bind(id, key, renderLootOut);
+      for (const [id, key] of [['#lf-bstrict', 'bstrict'], ['#lf-banc', 'banc'], ['#lf-bcodex', 'bcodex'], ['#lf-bga', 'bga']]) bind(id, key, renderLootBuilds);
+      $('#lf-add').addEventListener('click', () => {
+        if (lf.stats.length >= LF_MAX_LINES) return;
+        lf.stats.push({ slot: 'any', ids: [], min: 2 });
+        saveLf(); renderLootStats(); renderLootOut();
+      });
+    }
+    $('#lf-name').placeholder = T('lf.defaultName');
+    const gaLabel = (v) => (Number(v) ? T('lf.opt.gaN', { n: v }) : T('lf.opt.gaOff'));
+    fillSelect($('#lf-ga'), [0, 1, 2, 3, 4], gaLabel, lf.ga);
+    fillSelect($('#lf-bga'), [0, 1, 2, 3, 4], gaLabel, lf.bga);
+    fillSelect($('#lf-hide'), LF_HIDE, (v) => T(`lf.hide.${v}`), lf.hide);
+    $('#lf-power').value = String(lf.power);
+    chipRow($('#lf-classes'), ['any', ...U.CLASSES], lf.cls, (v) => (v === 'any' ? T('lf.anyClass') : T(`uq.cls.${v}`)),
+      (v) => { lf.cls = v; saveLf(); renderLoot(); });
+    renderLootStats();
+    renderLootOut();
+    renderLootBuilds();
   }
 
   // -------------------------------------------------------------------------------------
