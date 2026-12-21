@@ -34,6 +34,7 @@
   <main>
     <!-- ===================== EVENTS ===================== -->
     <section id="tab-events" class="panel active">
+      <h2 class="sec-head" data-i18n="evs.world">World event tracker</h2>
       <div class="events-layout">
         <div id="cards" class="cards"></div>
         <aside class="timeline card-plain">
@@ -43,10 +44,59 @@
               <button class="chip on" data-f="worldboss" data-i18n="tl.boss">Boss</button>
               <button class="chip on" data-f="helltide" data-i18n="tl.helltide">Helltide</button>
               <button class="chip" data-f="legion" data-i18n="tl.legion">Legion</button>
+              <button class="chip on" data-f="timers" data-i18n="tl.timers">Timers</button>
             </div>
           </div>
           <ol id="timeline" class="tl-list"></ol>
         </aside>
+      </div>
+
+      <h2 class="sec-head" data-i18n="evs.custom">Custom time trackers</h2>
+      <div class="ct card-plain">
+        <p class="hint ct-intro" data-i18n="ct.intro">Track when a vendor restocks, or any countdown of your own.</p>
+        <div class="ct-choices">
+          <button id="ct-new-vendor" class="ct-choice" type="button">
+            <span class="ct-ico" data-icon="vendor"></span>
+            <span><b data-i18n="ct.vendor">Vendor timer</b><small data-i18n="ct.vendorSub"></small></span>
+          </button>
+          <button id="ct-new-custom" class="ct-choice" type="button">
+            <span class="ct-ico" data-icon="custom"></span>
+            <span><b data-i18n="ct.custom">Custom timer</b><small data-i18n="ct.customSub"></small></span>
+          </button>
+        </div>
+
+        <form id="ct-form" class="ct-form" hidden autocomplete="off">
+          <div class="row-between"><h3 id="ct-form-title"></h3></div>
+          <div id="ct-shot-box" class="ct-shot-box" hidden>
+            <img id="ct-shot" alt="" data-i18n-attr="alt:ct.shotAlt" draggable="false" />
+            <div class="ct-found">
+              <p id="ct-read-msg" class="hint"></p>
+              <p class="hint" data-i18n="ct.found"></p>
+              <div id="ct-texts" class="ct-texts"></div>
+            </div>
+          </div>
+          <div class="ct-fields">
+            <label class="ct-field"><span data-i18n="ct.name"></span>
+              <input id="ct-name" class="uq-search" type="text" maxlength="60" /></label>
+            <label class="ct-field"><span><span data-i18n="ct.location"></span> <span class="muted" data-i18n="ct.optional"></span></span>
+              <input id="ct-location" class="uq-search" type="text" maxlength="60" data-i18n-attr="placeholder:ct.locationPh" /></label>
+            <div class="ct-field"><span id="ct-dur-label"></span>
+              <div class="ct-dur">
+                <input id="ct-d" class="uq-search" type="number" min="0" max="30" /><span data-i18n="ct.days"></span>
+                <input id="ct-h" class="uq-search" type="number" min="0" max="23" /><span data-i18n="ct.hours"></span>
+                <input id="ct-m" class="uq-search" type="number" min="0" max="59" /><span data-i18n="ct.minutes"></span>
+              </div></div>
+            <label class="ct-field"><span data-i18n="ct.repeat"></span>
+              <select id="ct-repeat" class="select"></select></label>
+          </div>
+          <div class="row-end ct-actions">
+            <label class="chk"><input id="ct-alert" type="checkbox" checked /> <span data-i18n="ct.alert"></span></label>
+            <span id="ct-msg" class="hint err"></span>
+            <button id="ct-recapture" class="btn small ghost" type="button" data-i18n="ct.recapture" hidden></button>
+            <button id="ct-cancel" class="btn small ghost" type="button" data-i18n="ct.cancel"></button>
+            <button id="ct-save" class="btn primary" type="submit"></button>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -339,7 +389,31 @@
     </div>
   </div>
 
+  <!-- vendor capture: ask the user to open the shop, then screenshot it -->
+  <div id="vt-modal" class="modal" hidden>
+    <div class="modal-box vt-box">
+      <h3 data-i18n="vt.title">Capture a vendor from the game</h3>
+      <ol class="vt-steps">
+        <li data-i18n="vt.step1"></li>
+        <li data-i18n="vt.step2"></li>
+      </ol>
+      <p id="vt-hotkey" class="hint" hidden></p>
+      <div class="row-end">
+        <button id="vt-cancel" class="btn small ghost" data-i18n="ct.cancel">Cancel</button>
+        <button id="vt-capture" class="btn primary" data-i18n="vt.capture">The shop is open: capture</button>
+      </div>
+    </div>
+  </div>
+  <div id="vt-wait" class="modal" hidden>
+    <div class="modal-box small">
+      <h3 id="vt-wait-title"></h3>
+      <p id="vt-wait-hint" class="hint"></p>
+    </div>
+  </div>
+
   <script src="../schedule.js"></script>
+  <script src="../timers.js"></script>
+  <script src="../vendorocr.js"></script>
   <script src="../i18n.js"></script>
   <script src="../uniques.js"></script>
   <script src="../patchnotes.js"></script>

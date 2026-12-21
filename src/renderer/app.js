@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
+/* global D4Schedule, D4I18n, D4Timers, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -11,9 +11,9 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
   let settings = null;
-  const filters = { worldboss: true, helltide: true, legion: false };
+  const filters = { worldboss: true, helltide: true, legion: false, timers: true };
 
-  const COLORS = new Proxy({ worldboss: '#b678ff', helltide: '#ff4d3d', helltide2: '#ff9f43', legion: '#3ec6ff' }, { get: (t, k) => t[k] || '#ff4d3d' });
+  const COLORS = new Proxy({ worldboss: '#b678ff', helltide: '#ff4d3d', helltide2: '#ff9f43', legion: '#3ec6ff', timer: '#e8c15a', custom: '#5ee0b5' }, { get: (t, k) => t[k] || '#ff4d3d' });
   const ICONS = {
     worldboss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7.600 3 4.500 6 4.500 10c0 2.300 1 3.700 2.500 4.800V18a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.200c1.500-1.100 2.500-2.500 2.500-4.800C19.500 6 16.400 3 12 3Z"/><circle cx="9" cy="11" r="1.300" fill="currentColor"/><circle cx="15" cy="11" r="1.300" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>',
     helltide: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.500-1 5-2.500 7C8 11 7 12.500 7 15a5 5 0 0 0 10 0c0-1.700-.700-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/></svg>',
@@ -74,6 +74,7 @@
     }
     applyI18n();
     for (const r of Object.values(cardRefs)) r.nextsKey = null; // re-render times in the new locale
+    timersKey = null;
     lastTimelineSecond = 0;
     showHotkeyErrors(lastHotkeyErrors);
     renderChrono();
@@ -219,6 +220,307 @@
   }
 
   // -------------------------------------------------------------------------------------
+  // custom time trackers: cards in "World event tracker", created in "Custom time trackers"
+  // -------------------------------------------------------------------------------------
+  const TM = D4Timers;
+  const TIMER_ICONS = {
+    vendor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.500a3 3 0 0 1 6 0V8"/><circle cx="12" cy="14" r="1.400" fill="currentColor"/></svg>',
+    custom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg>',
+  };
+  $$('.ct-ico').forEach((el) => { el.innerHTML = TIMER_ICONS[el.dataset.icon]; });
+  const timers = () => settings.timers || [];
+  const saveTimers = (list) => save({ timers: list });
+  let timerRefs = {};
+  let timersKey = null;
+
+  function repeatLabel(ms) {
+    if (!ms) return T('ct.rep.once');
+    if (ms === 7 * TM.DAY) return T('ct.rep.week');
+    if (ms === TM.DAY) return T('ct.rep.day');
+    return T('ct.rep.hours', { n: ms / TM.HOUR });
+  }
+
+  // (Re)build the timer cards when the list of timers or their texts change.
+  function buildTimerCards() {
+    const list = timers();
+    const key = JSON.stringify(list.map((t) => [t.id, t.kind, t.name, t.location, t.repeatMs])) + settings.language;
+    if (key === timersKey) return;
+    timersKey = key;
+    let row = $('#cards .trow');
+    if (!list.length) { if (row) row.remove(); timerRefs = {}; return; }
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'erow trow';
+      $('#cards').appendChild(row);
+    }
+    const n = Math.min(3, list.length);
+    row.style.setProperty('--n', String(n));
+    row.dataset.n = String(n);
+    row.innerHTML = '';
+    timerRefs = {};
+    for (const t of list) {
+      const vendor = t.kind === 'vendor';
+      const el = document.createElement('article');
+      el.className = 'ecard tcard';
+      el.dataset.kind = t.kind;
+      el.innerHTML = `
+        <div class="ehead">
+          <div class="eico">${TIMER_ICONS[t.kind]}</div>
+          <div><div class="etitle"></div><div class="esub"></div></div>
+          <span class="pill"></span>
+        </div>
+        <div class="ecount"><span class="big">--:--</span><span class="cap"></span></div>
+        <div class="bar"><i></i></div>
+        <div class="etimes">
+          <div><span data-i18n="${vendor ? 'tc.restockAt' : 'card.ends'}"></span><b class="v1">--</b></div>
+          <div><span data-i18n="tc.repeats"></span><b class="v2"></b></div>
+        </div>
+        <div class="efoot">
+          <button class="bell" aria-pressed="false" data-i18n-attr="title:tc.bellTitle">${ICONS.bell}</button>
+          <div class="lead"><span class="lw" data-i18n="card.warn"></span>
+            <div class="seg"><button data-m="1">1</button><button data-m="5">5</button><button data-m="10">10</button><button data-m="15">15</button></div>
+            <span class="lw" data-i18n="card.minBefore"></span>
+          </div>
+          <div class="tacts">
+            <button class="btn small ghost t-restart" data-i18n="tc.restart" hidden></button>
+            <button class="btn small ghost t-edit" data-i18n="tc.edit"></button>
+            <button class="btn small ghost t-del" data-i18n="tc.delete"></button>
+          </div>
+        </div>`;
+      applyI18n(el);
+      $('.etitle', el).textContent = t.name;
+      $('.etitle', el).title = t.name;
+      $('.esub', el).textContent = t.location || T(vendor ? 'tc.vendor' : 'tc.custom');
+      $('.v2', el).textContent = repeatLabel(t.repeatMs);
+      row.appendChild(el);
+      const r = {
+        el, pill: $('.pill', el), big: $('.big', el), cap: $('.cap', el), bar: $('.bar i', el), v1: $('.v1', el),
+        bell: $('.bell', el), lead: $('.lead', el), segBtns: $$('.seg button', el), restart: $('.t-restart', el), del: $('.t-del', el),
+      };
+      timerRefs[t.id] = r;
+      const patch = (fields) => saveTimers(timers().map((x) => (x.id === t.id ? { ...x, ...fields } : x)));
+      r.bell.addEventListener('click', () => { const cur = timers().find((x) => x.id === t.id); if (cur) patch({ alert: !cur.alert }); });
+      r.segBtns.forEach((b) => b.addEventListener('click', () => patch({ lead: +b.dataset.m })));
+      r.restart.addEventListener('click', () => { const cur = timers().find((x) => x.id === t.id); if (cur) patch({ endsAt: Date.now() + cur.durationMs }); });
+      $('.t-edit', el).addEventListener('click', () => openTimerForm(t.kind, timers().find((x) => x.id === t.id)));
+      // delete asks once more on the button itself (no pop-up dialog)
+      r.del.addEventListener('click', () => {
+        if (!r.del.classList.contains('armed')) {
+          r.del.classList.add('armed');
+          r.del.textContent = T('tc.confirmDelete');
+          setTimeout(() => { r.del.classList.remove('armed'); r.del.textContent = T('tc.delete'); }, 3000);
+          return;
+        }
+        saveTimers(timers().filter((x) => x.id !== t.id));
+      });
+    }
+    updateTimerControls();
+  }
+
+  function updateTimerControls() {
+    for (const t of timers()) {
+      const r = timerRefs[t.id];
+      if (!r) continue;
+      r.bell.setAttribute('aria-pressed', String(!!t.alert));
+      r.lead.dataset.off = String(!t.alert);
+      r.segBtns.forEach((b) => b.classList.toggle('on', +b.dataset.m === t.lead));
+    }
+  }
+
+  function updateTimerCards(now) {
+    for (const t of timers()) {
+      const r = timerRefs[t.id];
+      if (!r) continue;
+      const vendor = t.kind === 'vendor';
+      const st = TM.status(t, now);
+      const soon = !st.done && st.remaining <= Math.max(1, t.lead || 5) * S.MIN;
+      r.el.classList.toggle('done', st.done);
+      r.el.classList.toggle('active', st.done);
+      r.el.classList.toggle('soon', soon);
+      r.pill.textContent = T(st.done ? (vendor ? 'tc.restocked' : 'tc.done') : soon ? 'tc.soon' : 'tc.running');
+      r.big.textContent = S.formatCountdown(st.remaining);
+      r.cap.textContent = st.done ? '' : T(vendor ? 'tc.untilRestock' : 'tc.remaining');
+      r.bar.style.width = `${st.progress * 100}%`;
+      const end = fmtTime(st.end);
+      if (r.v1.textContent !== end) r.v1.textContent = end;
+      r.restart.hidden = !st.done;
+    }
+  }
+
+  // ---- new / edit form ----
+  const form = { kind: null, editId: null, target: null, capture: null };
+
+  function fillRepeat(value) {
+    const sel = $('#ct-repeat');
+    sel.innerHTML = '';
+    for (const ms of TM.REPEATS) sel.add(new Option(repeatLabel(ms), String(ms)));
+    sel.value = String(value || 0);
+  }
+
+  function setDuration(ms) {
+    const mins = Math.max(0, Math.round((ms || 0) / S.MIN));
+    $('#ct-d').value = Math.floor(mins / 1440) || '';
+    $('#ct-h').value = Math.floor((mins % 1440) / 60) || '';
+    $('#ct-m').value = mins % 60 || '';
+  }
+
+  function readDuration() {
+    const v = (id) => Math.max(0, Math.round(+$(id).value || 0));
+    return ((v('#ct-d') * 24 + v('#ct-h')) * 60 + v('#ct-m')) * S.MIN;
+  }
+
+  function openTimerForm(kind, existing, capture) {
+    form.kind = kind;
+    form.editId = existing ? existing.id : null;
+    form.capture = capture || null;
+    const vendor = kind === 'vendor';
+    $('#ct-new-vendor').classList.toggle('on', vendor);
+    $('#ct-new-custom').classList.toggle('on', !vendor);
+    $('#ct-form-title').textContent = T(existing ? 'ct.edit' : vendor ? 'ct.newVendor' : 'ct.newCustom');
+    $('#ct-save').textContent = T(existing ? 'ct.saveEdit' : 'ct.save');
+    $('#ct-dur-label').textContent = T(vendor ? 'ct.resetsIn' : 'ct.duration');
+    $('#ct-name').placeholder = T(vendor ? 'ct.namePhVendor' : 'ct.namePhCustom');
+    $('#ct-recapture').hidden = !vendor || !!existing;
+    $('#ct-msg').textContent = '';
+    if (existing) {
+      $('#ct-name').value = existing.name;
+      $('#ct-location').value = existing.location;
+      setDuration(Math.max(S.MIN, existing.endsAt - Date.now()));
+      fillRepeat(existing.repeatMs);
+      $('#ct-alert').checked = !!existing.alert;
+    } else if (capture) {
+      $('#ct-name').value = [capture.name, capture.role].filter(Boolean).join(' · ');
+      $('#ct-location').value = capture.location || '';
+      setDuration(capture.resetMs || 0);
+      fillRepeat(0);
+      $('#ct-alert').checked = true;
+    } else {
+      $('#ct-name').value = '';
+      $('#ct-location').value = '';
+      setDuration(vendor ? 0 : 30 * S.MIN);
+      fillRepeat(0);
+      $('#ct-alert').checked = true;
+    }
+    renderCapture();
+    $('#ct-form').hidden = false;
+    $('#ct-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    (capture && capture.name ? $('#ct-location') : $('#ct-name')).focus();
+  }
+
+  function renderCapture() {
+    const c = form.capture;
+    $('#ct-shot-box').hidden = !c || !c.image;
+    if (!c) return;
+    $('#ct-shot').src = c.image || '';
+    const got = [c.name, c.location, c.resetMs].filter((x) => x != null && x !== '').length;
+    $('#ct-read-msg').textContent = c.error || T(got === 3 ? 'ct.readAll' : got ? 'ct.readPartial' : 'ct.readNone');
+    const box = $('#ct-texts');
+    box.innerHTML = '';
+    for (const text of c.texts || []) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.textContent = text;
+      chip.title = text;
+      chip.addEventListener('click', () => {
+        const target = form.target || $('#ct-name');
+        if (target.id === 'ct-name' || target.id === 'ct-location') target.value = text;
+        else { const ms = D4VendorOcr.parseDuration(text); if (ms) setDuration(ms); }
+        target.focus();
+      });
+      box.appendChild(chip);
+    }
+  }
+
+  // remember the field last selected, so a click on a text read from the screen fills it
+  for (const id of ['#ct-name', '#ct-location', '#ct-d', '#ct-h', '#ct-m']) {
+    $(id).addEventListener('focus', (e) => {
+      form.target = e.target;
+      $$('.ct-field input').forEach((i) => i.classList.toggle('active-target', i === e.target));
+    });
+  }
+
+  function closeTimerForm() {
+    $('#ct-form').hidden = true;
+    form.kind = null; form.editId = null; form.capture = null; form.target = null;
+    $$('.ct-choice').forEach((b) => b.classList.remove('on'));
+  }
+
+  $('#ct-new-custom').addEventListener('click', () => openTimerForm('custom'));
+  $('#ct-new-vendor').addEventListener('click', () => openVendorCapture());
+  $('#ct-recapture').addEventListener('click', () => openVendorCapture());
+  $('#ct-cancel').addEventListener('click', closeTimerForm);
+
+  $('#ct-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('#ct-name').value.trim();
+    const durationMs = readDuration();
+    if (!name) { $('#ct-msg').textContent = T('ct.err.name'); $('#ct-name').focus(); return; }
+    if (durationMs < S.MIN) { $('#ct-msg').textContent = T('ct.err.duration'); $('#ct-h').focus(); return; }
+    const fields = {
+      kind: form.kind,
+      name,
+      location: $('#ct-location').value.trim(),
+      repeatMs: +$('#ct-repeat').value,
+      alert: $('#ct-alert').checked,
+    };
+    // a vendor's countdown was read when the screenshot was taken: count from then
+    const from = form.capture && form.capture.at && !form.editId ? form.capture.at : Date.now();
+    let list;
+    if (form.editId) {
+      list = timers().map((x) => (x.id === form.editId ? { ...x, ...fields, durationMs, endsAt: Date.now() + durationMs } : x));
+    } else {
+      if (timers().length >= TM.MAX_TIMERS) { $('#ct-msg').textContent = T('ct.err.max', { n: TM.MAX_TIMERS }); return; }
+      list = [...timers(), TM.create({ ...fields, durationMs, lead: 5 }, from)];
+    }
+    await saveTimers(list);
+    toast(T(form.editId ? 'ct.saved' : 'ct.added'), name, getComputedStyle(document.documentElement).getPropertyValue(form.kind === 'vendor' ? '--c-timer' : '--c-custom').trim());
+    closeTimerForm();
+  });
+
+  // ---- vendor capture: ask the user to open the shop, then screenshot and read it ----
+  async function openVendorCapture() {
+    $('#vt-modal').hidden = false;
+    const key = await api.vendorWait();
+    $('#vt-hotkey').hidden = !key;
+    if (key) $('#vt-hotkey').textContent = T('vt.hotkey', { key });
+  }
+
+  function showVendorResult(res) {
+    $('#vt-wait').hidden = true;
+    $('#vt-modal').hidden = true;
+    if (res.error && !res.image) { toast(T('toast.captureFailed'), res.error, '#ff7b7b'); return; }
+    openTimerForm('vendor', null, res);
+  }
+
+  function showReading() {
+    $('#vt-modal').hidden = true;
+    $('#vt-wait-title').textContent = T('vt.reading');
+    $('#vt-wait-hint').textContent = '';
+    $('#vt-wait').hidden = false;
+  }
+
+  $('#vt-cancel').addEventListener('click', () => { api.vendorCancel(); $('#vt-modal').hidden = true; });
+  $('#vt-capture').addEventListener('click', async () => {
+    $('#vt-modal').hidden = true;
+    $('#vt-wait').hidden = false;
+    $('#vt-wait-hint').textContent = T('vt.waitHint');
+    let s = 5;
+    const title = () => { $('#vt-wait-title').textContent = `${T('calib.capturing')} ${s}…`; };
+    title();
+    const iv = setInterval(() => {
+      s -= 1;
+      if (s > 0) title();
+      else { clearInterval(iv); showReading(); }
+    }, 1000);
+    const res = await api.vendorCapture();
+    clearInterval(iv);
+    showVendorResult(res);
+  });
+  api.onVendorCapturing(showReading);
+  api.onVendorResult(showVendorResult);
+
+  // -------------------------------------------------------------------------------------
   // timeline
   // -------------------------------------------------------------------------------------
   $$('#tl-filters .chip').forEach((chip) => {
@@ -242,12 +544,18 @@
       const ev = S.EVENTS[id];
       for (const t of S.startsWithin(ev, now, 8 * S.HOUR, cfgOf(id).offsetMin)) rows.push({ id, t });
     }
+    if (filters.timers) {
+      for (const tm of timers()) {
+        const end = TM.currentEnd(tm, now);
+        if (end > now && end - now <= 8 * S.HOUR) rows.push({ id: tm.kind === 'vendor' ? 'timer' : 'custom', t: end, name: tm.name });
+      }
+    }
     rows.sort((a, b) => a.t - b.t);
     const list = rows.slice(0, 14);
     $('#timeline').innerHTML = list.length
-      ? list.map(({ id, t }) => `
+      ? list.map(({ id, t, name }) => `
         <li><span class="dot" style="background:${COLORS[id]}"></span>
-          <span class="nm">${escapeHtml(evName(id))}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
+          <span class="nm">${escapeHtml(name || evName(id))}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
       : `<li class="tl-empty">${escapeHtml(T('tl.empty'))}</li>`;
   }
 
@@ -292,7 +600,11 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, 7000);
   }
 
-  api.onAlert((a) => { if (a.kind !== 'update') chime(); toast(a.title, a.body, a.kind === 'update' ? '#43d19e' : COLORS[a.id]); });
+  api.onAlert((a) => {
+    if (a.kind !== 'update') chime();
+    const tm = String(a.id).startsWith('timer:') && timers().find((x) => `timer:${x.id}` === a.id);
+    toast(a.title, a.body, a.kind === 'update' ? '#43d19e' : tm ? COLORS[tm.kind === 'vendor' ? 'timer' : 'custom'] : COLORS[a.id]);
+  });
 
   // -------------------------------------------------------------------------------------
   // Pit chronometer
@@ -570,6 +882,8 @@
     if (settings.language !== appliedLang) applyLanguage();
     $('#s-lang').value = settings.language;
     updateCardControls();
+    buildTimerCards();
+    updateTimerControls();
     $('#s-top').checked = settings.alwaysOnTop;
     $('#s-tray').checked = settings.closeToTray;
     $('#s-12h').checked = settings.hour12;
@@ -1375,6 +1689,7 @@
     const now = Date.now();
     updateClocks(now);
     updateCards(now);
+    updateTimerCards(now);
     updateTimeline(now);
     if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
   }
@@ -1386,6 +1701,7 @@
     $('#upd-current').textContent = `v${ui.current}`;
     if (ui.last) showUpdateResult({ ...ui.last, kind: ui.kind });
     buildCards();
+    buildTimerCards();
     buildOffsets();
     syncControls();
     renderChrono();

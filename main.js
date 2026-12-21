@@ -9,6 +9,9 @@ const S = require('./src/schedule.js');
 const U = require('./src/updater.js');
 const I18n = require('./src/i18n.js');
 const TT = require('./src/tooltips.js');
+const Timers = require('./src/timers.js');
+const VendorOcr = require('./src/vendorocr.js');
+const OCR = require('./src/ocr.js');
 const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
@@ -33,6 +36,7 @@ const DEFAULTS = {
     helltide2: { alert: false, lead: 5, atStart: false, offsetMin: 0 },
     legion: { alert: false, lead: 5, atStart: false, offsetMin: 0 },
   },
+  timers: [], // custom time trackers (vendor restocks, custom countdowns); see src/timers.js
   pit: {
     hotkeysEnabled: true,
     hotkeys: { startPause: 'F6', stop: 'F7', reset: 'F8' },
@@ -194,6 +198,7 @@ function clampSettings() {
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));
   if (!Array.isArray(settings.pit.runs)) settings.pit.runs = [];
   settings.pit.runs = settings.pit.runs.slice(0, 50);
+  settings.timers = Timers.sanitizeAll(settings.timers);
   for (const id of S.ORDER) {
     const e = settings.events[id];
     e.lead = Math.min(60, Math.max(1, Math.round(Number(e.lead) || 5)));
@@ -256,10 +261,40 @@ function alertLoop() {
       }
     }
   }
+  timerAlerts(now);
   if (fired.size > 400) { // keep the set small
     const keep = [...fired].slice(-200);
     fired.clear();
     keep.forEach((k) => fired.add(k));
+  }
+}
+
+// Custom time trackers: a warning `lead` minutes before the end, and one when it ends.
+function timerAlerts(now) {
+  for (const t of settings.timers) {
+    if (!t.alert) continue;
+    const vendor = t.kind === 'vendor';
+    const end = Timers.currentEnd(t, now);
+    const leadKey = `timer:${t.id}:${end}:lead`;
+    if (t.lead > 0 && end > now && now >= end - t.lead * S.MIN && !fired.has(leadKey)) {
+      fired.add(leadKey);
+      const mins = Math.max(1, Math.ceil((end - now) / S.MIN));
+      notify({
+        id: `timer:${t.id}`, kind: 'lead',
+        title: tr(vendor ? 'notify.vendorLeadTitle' : 'notify.timerLeadTitle', { name: t.name, mins }),
+        body: tr(vendor ? 'notify.vendorLeadBody' : 'notify.timerLeadBody', { name: t.name, time: fmtClock(end), place: t.location || '' }),
+      });
+    }
+    const last = Timers.lastEnd(t, now);
+    const endKey = `timer:${t.id}:${last}:end`;
+    if (last != null && now - last < 20 * S.SEC && !fired.has(endKey)) {
+      fired.add(endKey);
+      notify({
+        id: `timer:${t.id}`, kind: 'start',
+        title: tr(vendor ? 'notify.vendorEndTitle' : 'notify.timerEndTitle', { name: t.name }),
+        body: t.location ? tr('notify.timerWhere', { place: t.location }) : tr(vendor ? 'notify.vendorEndBody' : 'notify.timerEndBody'),
+      });
+    }
   }
 }
 
@@ -398,6 +433,74 @@ ipcMain.handle('pit:calibrate:clear', () => {
   settings.pit.preview = null;
   settings.pit.autoDetect = false;
   return applyPatch({});
+});
+
+// ---------------------------------------------------------------------------------------
+// Vendor timer: screenshot the vendor's shop in the game and read its name, zone and restock time
+// ---------------------------------------------------------------------------------------
+const VENDOR_KEY = 'F9'; // while the capture dialog waits, this captures straight from the game
+let vendorWaiting = false;
+
+async function captureVendor() {
+  let img = null;
+  try {
+    const d = screen.getPrimaryDisplay();
+    const scale = d.scaleFactor || 1;
+    let width = Math.round(d.size.width * scale);
+    let height = Math.round(d.size.height * scale);
+    if (width > 2560) { height = Math.round(height * 2560 / width); width = 2560; } // enough for OCR
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
+    const src = sources.find((s) => s.display_id === String(d.id)) || sources[0];
+    if (src && !src.thumbnail.isEmpty()) img = src.thumbnail;
+  } catch (e) { console.error(e); }
+  if (!img) return { error: tr('calib.err.capture') };
+  const { width, height } = img.getSize();
+  const preview = (width > 960 ? img.resize({ width: 960, quality: 'good' }) : img).toDataURL();
+  let lines = [];
+  try {
+    lines = await OCR.readLines(img.toPNG(), path.join(app.getPath('userData'), 'ocr-cache'));
+  } catch (e) {
+    console.error('OCR failed', e);
+    return { error: tr('vt.err.ocr'), image: preview };
+  }
+  const found = VendorOcr.parseScreen(lines, width, height);
+  const texts = [...new Set(lines.map((l) => VendorOcr.clean(l.text)).filter((t) => /\p{L}{3}/u.test(t)))].slice(0, 40);
+  return { ...found, image: preview, texts, at: Date.now() };
+}
+
+function stopVendorWait() {
+  if (!vendorWaiting) return;
+  vendorWaiting = false;
+  globalShortcut.unregister(VENDOR_KEY);
+  applyHotkeys(); // F9 may also be one of the Pit hotkeys
+}
+
+// The dialog is open: offer the in-game hotkey. Returns the key, or null if it can't be registered.
+ipcMain.handle('vendor:wait', () => {
+  stopVendorWait();
+  try {
+    if (globalShortcut.isRegistered(VENDOR_KEY)) globalShortcut.unregister(VENDOR_KEY);
+    const ok = globalShortcut.register(VENDOR_KEY, async () => {
+      stopVendorWait();
+      send('vendor:capturing', {});
+      const res = await captureVendor();
+      showWindow();
+      send('vendor:result', res);
+    });
+    vendorWaiting = ok;
+    return ok ? VENDOR_KEY : null;
+  } catch { return null; }
+});
+ipcMain.handle('vendor:cancel', () => { stopVendorWait(); return true; });
+
+// "Capture" button: minimise, give the user 5 s to bring the game forward, then capture.
+ipcMain.handle('vendor:capture', async () => {
+  stopVendorWait();
+  if (win) win.minimize();
+  await new Promise((r) => setTimeout(r, 5000));
+  const res = await captureVendor();
+  showWindow();
+  return res;
 });
 
 // ---------------------------------------------------------------------------------------
@@ -577,6 +680,6 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(startupUpdateCheck, 8000);
   });
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => { globalShortcut.unregisterAll(); OCR.stop(); });
   app.on('window-all-closed', () => { if (!tray || quitting) app.quit(); });
 }
