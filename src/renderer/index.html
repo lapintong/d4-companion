@@ -208,12 +208,13 @@
         <div class="card-plain pn-head">
           <div class="row-between pn-title">
             <div>
-              <h3 data-i18n="pn.title">Latest patch, in plain words</h3>
+              <h3 id="pn-title">Latest patch, in plain words</h3>
               <p class="pn-ver" id="pn-ver"></p>
             </div>
             <a id="pn-link" class="btn small" target="_blank" rel="noopener noreferrer" data-i18n="pn.link">Read the official patch notes</a>
           </div>
           <ul id="pn-summary" class="pn-summary"></ul>
+          <p id="pn-auto" class="hint" data-i18n="pn.auto" hidden></p>
         </div>
 
         <div class="card-plain">
@@ -402,6 +403,18 @@
         </div>
 
         <div class="card-plain wide">
+          <h3 data-i18n="ref.title">Website data</h3>
+          <p class="hint" data-i18n="ref.hint"></p>
+          <ul id="ref-list" class="ref-list" aria-live="polite"></ul>
+          <div class="upd-row">
+            <button id="btn-ref" class="btn small primary" data-i18n="ref.button">Refresh website data</button>
+            <button id="btn-ref-reset" class="btn small ghost" hidden data-i18n="ref.reset" data-i18n-attr="title:ref.resetHint"></button>
+            <span id="ref-msg" class="hint upd-msg" aria-live="polite"></span>
+          </div>
+          <p class="hint" data-i18n="ref.not"></p>
+        </div>
+
+        <div class="card-plain wide">
           <h3 data-i18n="set.calib">Timer calibration</h3>
           <p class="hint" data-i18n="set.calibHint">Timers are computed from community-researched rules. If an event in game is a few minutes
             off from what you see here, enter the difference in minutes (positive = later) and it will realign.</p>
@@ -416,6 +429,17 @@
             Blizzard can change schedules with a patch, so use the offsets above if they drift. Keep Windows' clock synced.</p>
           <p class="muted" data-i18n="set.disclaimer">Unofficial fan tool. Diablo is a trademark of Blizzard Entertainment.</p>
         </div>
+
+        <details class="card-plain wide thanks">
+          <summary><h3 data-i18n="thx.title">Thank you</h3></summary>
+          <p data-i18n="thx.intro"></p>
+          <h4 data-i18n="thx.sites"></h4>
+          <ul id="thx-sites" class="thx-list"></ul>
+          <h4 data-i18n="thx.code"></h4>
+          <ul id="thx-code" class="thx-list"></ul>
+          <h4 data-i18n="thx.data"></h4>
+          <ul id="thx-data" class="thx-list"></ul>
+        </details>
       </div>
     </section>
   </main>
@@ -483,6 +507,9 @@
   <script src="../mercs.js"></script>
   <script src="../buildstats.js"></script>
   <script src="../capturetargets.js"></script>
+  <script src="../refdata.js"></script>
+  <script src="../refparse.js"></script>
+  <script src="refresh.js"></script>
   <script src="app.js"></script>
   <script src="characters.js"></script>
   <script src="../paragontree.js"></script>

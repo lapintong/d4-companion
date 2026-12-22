@@ -1184,6 +1184,8 @@
     const P = PN.PATCH;
     $('#pn-ver').textContent = T('pn.ver', { version: P.version, date: pnDate(P.date), base: P.base, baseDate: pnDate(P.baseDate) });
     $('#pn-link').href = P.url[settings.language] || P.url.en;
+    $('#pn-auto').hidden = !PN.AUTO; // notes read from Settings are Blizzard's own lines, not the hand-written digest
+    $('#pn-title').textContent = T(PN.AUTO ? 'pn.titleAuto' : 'pn.title');
     $('#pn-summary').replaceChildren(...PN.SUMMARY.map((s) => mk('li', null, pnText(s))));
 
     const picker = $('#pn-classes');
@@ -1251,8 +1253,9 @@
   const stOpen = new Set(Array.isArray(openIds) ? openIds : []); // builds imported (shown in full) in the app
   const saveFavs = () => localStorage.setItem(ST_FAV_KEY, JSON.stringify(stFavs));
   const saveOpen = () => localStorage.setItem(ST_OPEN_KEY, JSON.stringify([...stOpen]));
-  const stById = new Map(TL.BUILDS.map((b) => [b.id, b]));
-  const uniqueFr = new Map(U.ITEMS.map((it) => [it.en.replace(/’/g, "'"), it.fr]));
+  // rebuilt by indexBuilds() when the player refreshes the website data
+  const stById = new Map();
+  const uniqueFr = new Map();
   const isUniqueItem = (en) => uniqueFr.has(en) || !/\bAspect\b/.test(en);
   const fr = () => settings.language === 'fr';
   const gearName = (en) => (fr() ? uniqueFr.get(en) || TL.GEAR_FR[en] || en : en);
@@ -1314,7 +1317,7 @@
   const stDate = (iso) => new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
   // the same build on several sites: same class and same main skill (the first skill named in the title)
-  const SKILL_NAMES = Object.keys(TL.SKILL_FR).sort((a, b) => b.length - a.length);
+  let SKILL_NAMES = [];
   const mainSkill = (b) => {
     let best = null;
     for (const sk of SKILL_NAMES) {
@@ -1324,11 +1327,18 @@
     return `${b.cls}:${best ? best.sk : b.name.en}`;
   };
   const stSites = new Map();
-  for (const b of TL.BUILDS) {
-    const k = mainSkill(b);
-    if (!stSites.has(k)) stSites.set(k, new Set());
-    stSites.get(k).add(b.src);
+  function indexBuilds() {
+    stById.clear(); uniqueFr.clear(); stSites.clear();
+    for (const b of TL.BUILDS) stById.set(b.id, b);
+    for (const it of U.ITEMS) uniqueFr.set(it.en.replace(/’/g, "'"), it.fr);
+    SKILL_NAMES = Object.keys(TL.SKILL_FR).sort((a, b) => b.length - a.length);
+    for (const b of TL.BUILDS) {
+      const k = mainSkill(b);
+      if (!stSites.has(k)) stSites.set(k, new Set());
+      stSites.get(k).add(b.src);
+    }
   }
+  indexBuilds();
 
   function chipRow(el, values, current, label, onPick) {
     if (!el.children.length) {
@@ -1483,7 +1493,7 @@
   const lfL = (key, vars) => T(key, vars); // rule names in the user's language
   const affixName = (id) => { const a = LF.AFFIX.get(id); return a ? (fr() ? a.fr : a.en) : String(id); };
   const lfOpen = new Set(); // filters whose rule list is shown
-  const lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
+  let lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
   const fileSafe = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'filter';
 
   function fillSelect(sel, values, label, current) {
@@ -1746,6 +1756,19 @@
     renderLootOut();
     renderLootBuilds();
   }
+
+  /** The website data changed (Settings): show it everywhere. Favourites, characters and settings are not touched. */
+  function dataRefreshed() {
+    indexBuilds();
+    lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
+    if (lf.build && !stById.has(lf.build)) lf.build = null;
+    statsMemo.clear();
+    renderUniques();
+    renderPatchNotes();
+    renderTiers();
+    renderLoot();
+  }
+  window.D4App.dataRefreshed = dataRefreshed;
 
   // -------------------------------------------------------------------------------------
   // main loop

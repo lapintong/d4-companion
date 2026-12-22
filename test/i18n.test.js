@@ -21,7 +21,7 @@ for (const id of S.ORDER) {
 
 // Every key used by the markup and the code exists.
 const root = path.join(__dirname, '..');
-const sources = ['src/renderer/index.html', 'src/renderer/app.js', 'src/renderer/characters.js', 'src/renderer/chartabs.js', 'src/renderer/gamelook.js', 'src/renderer/overlay.js', 'src/renderer/area.js', 'src/overlay.js', 'main.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+const sources = ['src/renderer/index.html', 'src/renderer/app.js', 'src/renderer/refresh.js', 'src/renderer/characters.js', 'src/renderer/chartabs.js', 'src/renderer/gamelook.js', 'src/renderer/overlay.js', 'src/renderer/area.js', 'src/overlay.js', 'main.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
 const used = new Set();
 for (const m of sources.matchAll(/data-i18n(?:-html)?="([\w.]+)"/g)) used.add(m[1]);
 for (const m of sources.matchAll(/data-i18n-attr="([^"]+)"/g)) m[1].split(',').forEach((p) => used.add(p.split(':')[1]));

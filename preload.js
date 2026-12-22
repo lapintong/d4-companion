@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld('d4', {
   areaCapture: () => ipcRenderer.send('area:capture'),
   areaCancel: () => ipcRenderer.send('area:cancel'),
   uniqueStats: (id, lang) => ipcRenderer.invoke('unique:stats', id, lang),
+  // website data (Settings)
+  refPack: () => ipcRenderer.sendSync('ref:get'),
+  refPage: (url) => ipcRenderer.invoke('ref:page', url),
+  refRendered: (url) => ipcRenderer.invoke('ref:rendered', url),
+  refDone: () => ipcRenderer.invoke('ref:done'),
+  refSave: (pack) => ipcRenderer.invoke('ref:save', pack),
+  refReset: () => ipcRenderer.invoke('ref:reset'),
   onUpdateStatus: on('update:status'),
   onUpdateProgress: on('update:progress'),
   onAlert: on('alert'),

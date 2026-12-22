@@ -1212,8 +1212,9 @@
   /** YouTube link for a build: its guide's video, or a YouTube search for the build. */
   function videoUrl(b) {
     if (b.video) return `https://www.youtube.com/watch?v=${b.video}`;
-    return `https://www.youtube.com/results?search_query=${encodeURIComponent(`diablo 4 season ${SEASON} ${b.name.en} build`)}`;
+    return `https://www.youtube.com/results?search_query=${encodeURIComponent(`diablo 4 season ${api.SEASON} ${b.name.en} build`)}`;
   }
 
-  return { SEASON, CHECKED, SOURCES, SLOTS, BUILDS, GEAR_FR, SKILL_FR, STAT_FR, CHARM_FR, videoUrl };
+  const api = { SEASON, CHECKED, SOURCES, SLOTS, BUILDS, GEAR_FR, SKILL_FR, STAT_FR, CHARM_FR, videoUrl }; // SEASON, CHECKED and the lists change when the player refreshes the data (refdata.js)
+  return api;
 });

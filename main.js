@@ -2,7 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const {
   app, BrowserWindow, ipcMain, Notification, globalShortcut, Tray, Menu,
-  nativeImage, desktopCapturer, screen, nativeTheme, net, shell, clipboard,
+  nativeImage, desktopCapturer, screen, nativeTheme, net, shell, clipboard, session,
 } = require('electron');
 const { spawn } = require('child_process');
 const S = require('./src/schedule.js');
@@ -17,7 +17,11 @@ const TreeCapture = require('./src/treecapture.js');
 const CharStore = require('./src/charstore.js');
 const CharExport = require('./src/charexport.js');
 const Overlay = require('./src/overlay.js');
-const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
+const RefSources = require('./src/refsources.js');
+const RefData = require('./src/refdata.js');
+const { D4B_READ } = require('./src/refparse.js');
+const REF_MODULES = { TL: require('./src/tierlist.js'), L: require('./src/lootfilter-data.js'), PN: require('./src/patchnotes.js'), U: require('./src/uniques.js') };
+let UNIQUE_IDS = new Set(REF_MODULES.U.ITEMS.map((it) => it.id));
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
 const evName = (id) => tr(`ev.${id}.name`);
@@ -171,7 +175,7 @@ function createWindow() {
   win.on('close', (e) => {
     if (!quitting && settings.closeToTray && tray) { e.preventDefault(); win.hide(); }
   });
-  win.on('closed', () => { if (overlay) overlay.close(); });
+  win.on('closed', () => { if (overlay) overlay.close(); if (refWin && !refWin.isDestroyed()) refWin.destroy(); });
 }
 
 function createTray() {
@@ -878,6 +882,95 @@ async function uniqueStats(id, lang) {
   return statsInFlight.get(key);
 }
 ipcMain.handle('unique:stats', (_e, id, lang) => uniqueStats(id, lang));
+
+// ---------------------------------------------------------------------------------------
+// Website data (Settings > Website data): downloads the pages that the renderer reads (src/refparse.js) and keeps the
+// result in its own file. Characters, settings and favourites live elsewhere and are never written from here.
+// ---------------------------------------------------------------------------------------
+const refFile = () => path.join(app.getPath('userData'), 'reference-data.json');
+const REF_MAX = 12 * 1024 * 1024; // no page or data file read here comes close
+let refPack = null; // the checked copy; null = not read yet
+let refWin = null; // hidden window for the pages that only fill in once displayed
+
+const refSession = () => {
+  const s = session.fromPartition('reference-data'); // in memory: no cookie is kept or shared
+  s.setPermissionRequestHandler((_w, _p, done) => done(false));
+  s.on('will-download', (e) => e.preventDefault());
+  s.webRequest.onBeforeRequest((d, done) => done({ cancel: d.webContentsId != null && !/^(?:data|blob):/.test(d.url) && !RefSources.renderHost(d.url) }));
+  refSession.ready = refSession.ready || s;
+  return s;
+};
+const refSes = () => refSession.ready || refSession();
+
+function loadRefPack() {
+  if (refPack) return refPack;
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(refFile(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') console.error('website data not read', e.message); }
+  return useRefPack(raw);
+}
+function useRefPack(raw) {
+  refPack = RefData.clean(raw, REF_MODULES);
+  RefData.apply(refPack, REF_MODULES);
+  UNIQUE_IDS = new Set(REF_MODULES.U.ITEMS.map((it) => it.id));
+  return refPack;
+}
+// D4_REF_DEBUG=<folder> keeps what was read, to check the readers in src/refparse.js
+const refDebug = (url, text) => { if (process.env.D4_REF_DEBUG) fs.writeFileSync(path.join(process.env.D4_REF_DEBUG, url.replace(/^https:\/\//, '').replace(/[^\w.-]+/g, '_')), text); };
+const fromMain = (e) => win && !win.isDestroyed() && e.sender === win.webContents;
+
+ipcMain.on('ref:get', (e) => { e.returnValue = loadRefPack(); });
+ipcMain.handle('ref:page', async (e, url) => {
+  if (!fromMain(e) || !RefSources.allowed(url)) return { error: 'refused' };
+  try {
+    const res = await refSes().fetch(url, { headers: { 'User-Agent': `D4-Companion/${app.getVersion()}` }, cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    if (!res.ok) return { error: `HTTP ${res.status}` };
+    if (!RefSources.allowed(res.url || url)) return { error: 'redirected' };
+    const text = await res.text();
+    refDebug(url, text);
+    return text.length > REF_MAX ? { error: 'too large' } : { text };
+  } catch (err) { console.error('page not read', url, err.message); return { error: 'network' }; }
+});
+ipcMain.handle('ref:rendered', async (e, url) => {
+  if (!fromMain(e) || !RefSources.rendered(url)) return { error: 'refused' };
+  try {
+    if (!refWin || refWin.isDestroyed()) {
+      refWin = new BrowserWindow({ show: false, width: 1400, height: 1000, webPreferences: { session: refSes(), sandbox: true, contextIsolation: true, nodeIntegration: false, images: false, backgroundThrottling: false } });
+      refWin.webContents.setAudioMuted(true);
+      refWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      refWin.webContents.on('will-navigate', (ev, to) => { if (!RefSources.rendered(to)) ev.preventDefault(); });
+    }
+    const w = refWin;
+    let timer;
+    const late = new Promise((_r, no) => { timer = setTimeout(() => no(new Error('timeout')), 60000); });
+    try {
+      const data = await Promise.race([late, (async () => { await w.loadURL(url); return w.webContents.executeJavaScript(D4B_READ); })()]);
+      refDebug(url, JSON.stringify(data));
+      return data ? { data } : { error: 'empty' };
+    } finally { clearTimeout(timer); }
+  } catch (err) {
+    console.error('page not displayed', url, err.message);
+    if (refWin && !refWin.isDestroyed()) refWin.destroy();
+    return { error: 'network' };
+  }
+});
+ipcMain.handle('ref:done', (e) => { if (fromMain(e) && refWin && !refWin.isDestroyed()) refWin.destroy(); return true; });
+ipcMain.handle('ref:save', (e, pack) => {
+  if (!fromMain(e)) return { error: 'refused' };
+  try {
+    const checked = RefData.clean(pack, REF_MODULES);
+    fs.writeFileSync(`${refFile()}.part`, JSON.stringify(checked));
+    fs.renameSync(`${refFile()}.part`, refFile());
+    useRefPack(checked);
+    // item stats shown on hover are read again the next time; the old copy stays for when the PC is offline
+    for (const v of Object.values(loadStatsCache())) v.at = 0;
+    saveStatsCacheSoon();
+    return { pack: refPack };
+  } catch (err) { console.error('website data not saved', err); return { error: 'save' }; }
+});
+ipcMain.handle('ref:reset', (e) => {
+  if (!fromMain(e)) return { error: 'refused' };
+  try { fs.rmSync(refFile(), { force: true }); return { pack: useRefPack(null) }; } catch (err) { console.error(err); return { error: 'save' }; }
+});
 
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => applyPatch(patch));

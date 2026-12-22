@@ -25,7 +25,7 @@
     },
   };
 
-  const KINDS = ['buff', 'nerf', 'rework', 'fix'];
+  const KINDS = ['buff', 'nerf', 'rework', 'fix', 'change']; // change: only in notes sorted by the app (refdata.js)
 
   // the big picture, in plain words
   const SUMMARY = [
