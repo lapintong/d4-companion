@@ -144,7 +144,7 @@ function create(ctx) {
     const x0 = Math.max(d.x, r.x - LINE), y0 = Math.max(d.y, r.y - LINE), x1 = Math.min(d.x + d.width, r.x + r.w + LINE), y1 = Math.min(d.y + d.height, r.y + r.h + LINE);
     const spots = [{ x: x0, y: y0, width: x1 - x0, height: LINE }, { x: x0, y: y1 - LINE, width: x1 - x0, height: LINE }, { x: x0, y: y0, width: LINE, height: y1 - y0 }, { x: x1 - LINE, y: y0, width: LINE, height: y1 - y0 }];
     if (!area.lines.length) area.lines = spots.map(line);
-    area.lines.forEach((l, i) => { l.setBounds(spots[i]); l.showInactive(); });
+    area.lines.forEach((l, i) => { l.setBounds(spots[i]); cut(l, spots[i]); l.showInactive(); });
     area.panel.showInactive();
   }
   function line(spot) {
@@ -153,6 +153,8 @@ function create(ctx) {
     l.setIgnoreMouseEvents(true);
     return l;
   }
+  // Windows refuses a window lower than about 39 pixels: what is too much is cut off
+  function cut(l, { width, height }) { if (process.platform !== 'darwin') l.setShape([{ x: 0, y: 0, width, height }]); }
   const hideArea = () => { for (const w of [area.panel, ...area.lines]) if (alive(w)) w.hide(); };
 
   // "Adjust the area": the frame to drag, over the whole screen, until Done

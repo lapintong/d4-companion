@@ -70,10 +70,11 @@ async function light() {
   fs.writeFileSync(path.join(OUT, `${String(++n).padStart(2, '0')}-screen.png`), src.thumbnail.toPNG());
   const px = src.thumbnail.toBitmap(), W = src.thumbnail.getSize().width, k = W / d.width;
   for (const w of all.filter((x) => !(x instanceof BrowserWindow))) {
-    const b = w.getBounds();
-    if (Math.min(b.width, b.height) > 4) throw new Error('a line is too thick');
-    const i = 4 * (Math.floor((b.y + b.height / 2) * k) * W + Math.floor((b.x + b.width / 2) * k));
-    if (px[i + 2] < 180 || px[i] > 110) throw new Error(`a line is not drawn: ${[...px.subarray(i, i + 3)]}`);
+    // (Windows says it is up to 39 pixels high, but the rest is cut off)
+    const b = w.getBounds(), flat = b.width > b.height;
+    const red = (off) => { const x = flat ? b.x + b.width / 2 : b.x + off, y = flat ? b.y + off : b.y + b.height / 2; if (x >= d.width || y >= d.height) return false; const i = 4 * (Math.floor(y * k) * W + Math.floor(x * k)); return px[i + 2] > 180 && px[i] < 110; };
+    if (!red(1)) throw new Error(`a line is not drawn: ${JSON.stringify(b)}`);
+    if (red(6) || red(20)) throw new Error(`a line is too thick: ${JSON.stringify(b)}`);
   }
 }
 async function adjust(area) {
