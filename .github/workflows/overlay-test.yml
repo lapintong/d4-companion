@@ -1,0 +1,28 @@
+# Runs the capture overlay on real Windows with a real mouse. Start it by hand from the Actions tab.
+name: Test the capture overlay on Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  overlay:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Use a common screen size
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - run: npx electron test/e2e/overlay.js
+        env:
+          E2E_OUT: ${{ github.workspace }}/e2e-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: overlay-test
+          path: e2e-out/*.png
