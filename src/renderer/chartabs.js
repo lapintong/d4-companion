@@ -1138,7 +1138,7 @@
       el('h4', {}, T('sw.damage', { skill: main || T('cx.we.noSkill') })),
       el('div', { class: 'cx-ws' }, big('low', 'low'), big('avg', ''), big('high', 'high')),
       w.used.length ? [el('h4', {}, T('sw.used')), table('four', [T('sw.what'), T('sw.calc'), T('sw.game'), T('sw.effect')], w.used.map((u) => [u.same ? '' : 'top', label(u.name), u.what === 'weapon' && !u.from ? '–' : val(u.from, pctOf[u.what]), val(u.to, pctOf[u.what]), T(u.same ? 'sw.same' : 'sw.fixed')]))] : el('p', { class: 'hint' }, T('sw.noneUsed')),
-      w.used.some((u) => u.what === 'weapon' && !u.same && u.from) ? el('p', { class: 'hint' }, T('sw.weapon')) : null,
+      w.used.some((u) => u.what === 'weapon' && !u.same && u.from && !b.speed) ? el('p', { class: 'hint' }, T('sw.weapon')) : null,
       el('div', { class: 'row-between cx-wrow' }, el('h4', {}, w.flags ? `⚑ ${T(w.flags > 1 ? 'sw.flagsN' : 'sw.flags1', { n: w.flags })}` : `✓ ${T('sw.flags0')}`),
         el('button', { type: 'button', class: `chip${only ? ' on' : ''}`, 'aria-pressed': String(only), on: { click: () => { st.diffOnly = !only; render(); } } }, T('sw.only'))),
       el('p', { class: 'hint' }, T('sw.why')),
@@ -1197,6 +1197,7 @@
     const say = (k, n) => el('span', {}, T(k), n ? el('small', {}, n) : null);
     return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.dm.title')), el('p', { class: 'hint' }, T('cx.dm.hint', { skill: name || T('cx.we.noSkill') })),
       pc ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.dm.noWeapon'))) : null,
+      !pc && !s.speed ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.dm.noSpeed'))) : null,
       el('div', { class: 'cx-ws' }, big(s.all.low, T('cx.dm.low'), T('cx.dm.lowHint'), 'low'), big(s.all.avg, T('cx.dm.avg'), T(s.marked ? 'cx.dm.avgHint' : 'cx.dm.avgHint2', { n: num(s.chance) })), big(s.all.high, T('cx.dm.high'), T('cx.dm.highHint'), 'high')),
       el('div', { class: 'cx-inline' }, field('hit'), field('dot')),
       el('p', { class: 'hint' }, T(st.hit != null || st.dot != null ? 'cx.dm.mine' : s.own ? 'cx.dm.own' : 'cx.dm.none', { skill: name, rank: s.own ? s.own.rank : 1 })),
@@ -1206,7 +1207,7 @@
         ...(s.dot ? [['dot', say('cx.dm.dot', T('cx.dm.dotHint')), v(s.dot.low), v(s.dot.avg), v(s.dot.high)]] : []), ...(s.dot && s.size.hit ? [['total', T('cx.dm.both'), v(s.all.low), v(s.all.avg), v(s.all.high)]] : [])]),
       el('h4', {}, T('cx.dm.from')),
       table('four', ['', ...three], [
-        ['', say('ch.st.weaponDamage', T(s.spread.read ? 'cx.dm.spread' : 'cx.dm.spread2')), ...step('weapon').map(v)],
+        ['', say('cx.dm.weapon', T(s.spread.read ? 'cx.dm.spread' : 'cx.dm.spread2')), ...step('weapon').map(v)],
         ['', T('cx.dm.skill'), ...[0, 1, 2].map(() => `${num(s.size[main])}%`)],
         ['', T(`ch.st.${g.total.main}`), ...step('main').map(x)],
         ['', T('cx.dm.add'), ...step('add').map(x)],

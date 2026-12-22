@@ -230,4 +230,15 @@ assert.equal(S.save({ id, cls: 'rogue' }).skills, undefined); // the tree belong
 assert.deepEqual(S.get(id).shots || {}, {});
 fs.rmSync(root, { recursive: true, force: true });
 
+// the character page's Weapon Damage is per second: one hit is that divided by the weapon's speed
+{
+  const axe = (text) => ({ weapon: { stats: [{ kind: 'base', text, v: [], key: null }] } });
+  const at = (o) => Math.round(B.weaponHit({ stats: { weaponDamage: 4145 }, ...o }).hit);
+  assert.equal(at({ gear: axe('1.20 Attacks per Second (Very Fast)') }), 3454);
+  assert.equal(at({ gear: axe('1,20 attaques par seconde (très rapide)') }), 3454);
+  assert.equal(at({ gear: axe('1.00 Attacks per Second'), sheet: { rows: { 'Weapon Speed': { v: 1.2 } } } }), 3454, 'the stats panel comes first');
+  assert.equal(at({ gear: {} }), 4145);
+  assert.equal(B.weaponHit({ gear: axe('1.20 Attacks per Second') }).hit, 0);
+}
+
 console.log('build stats tests passed');

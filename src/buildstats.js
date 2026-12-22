@@ -435,6 +435,19 @@
     }
     return { low: 0.8, high: 1.2, read: false };
   }
+  /**
+   * Damage of one weapon hit. The character page's Weapon Damage is per second: one hit times the weapon's speed, which
+   * comes from the stats panel (sheetstats.js), or else from the weapons ("1.20 Attacks per Second").
+   * -> { hit, speed: null when it isn't known: the damage per second is then used as it is }
+   */
+  function weaponHit(char) {
+    const page = (char.stats && char.stats.weaponDamage) || 0, fine = (n) => n >= 0.5 && n <= 3;
+    const panel = char.sheet && char.sheet.rows && char.sheet.rows['Weapon Speed'];
+    const speeds = Object.values(char.gear || {}).flatMap((it) => (it && it.stats) || []).filter((s) => s.kind === 'base')
+      .map((s) => String(s.text || '').match(/(\d[.,]\d{1,2})\s*(?:attacks per second|attaques? par seconde)/i)).filter(Boolean).map((m) => Number(m[1].replace(',', '.'))).filter(fine);
+    const speed = panel && fine(panel.v) ? panel.v : speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : null;
+    return { hit: speed ? Math.round(page / speed) : page, speed };
+  }
   /** A skill's own damage in % of the weapon's, [hit, over time], at the rank taken: +10% of it per rank, +5% more every five. */
   function skillHit(char, name) {
     const C = Db.CLASSES[char.cls], nodes = C ? C.tree.nodes : [];
@@ -453,7 +466,7 @@
   function simulate(char, rows, have, opt, skill) {
     const off = (opt && opt.off) || [], sure = !!(opt && opt.sure);
     const own = skillHit(char, skill), size = { hit: opt && opt.hit != null ? opt.hit : own ? own.hit : 100, dot: opt && opt.dot != null ? opt.dot : own ? own.dot : 0 };
-    const weapon = (opt && opt.tune && opt.tune.weapon) || (char.stats && char.stats.weaponDamage) || 0, spread = weaponSpread(char);
+    const weapon = (opt && opt.tune && opt.tune.weapon) || weaponHit(char).hit, spread = weaponSpread(char);
     const kinds = [...new Set(rows.map((r) => damageKind(r.key)).filter(Boolean))];
     const at = ({ crit = false, vul = false, bare = false, dot = false }) => {
       const no = kinds.filter((k) => (!dot && DOT_ONLY.test(k)) || (k !== 'crit' && NAMED.test(k) && (!crit || (/Vulnerable/.test(k) && !vul))) || (bare && ON_TARGET.test(k)));
@@ -486,7 +499,7 @@
     const all = Object.fromEntries(['low', 'avg', 'high'].map((k) => [k, steps[k].total + (dot ? dot[k] : 0)]));
     return {
       all, // the hit and what follows over time
-      unit: weapon ? 'damage' : 'percent', weapon, spread, size, own, chance: round(chance * 100), marked, states: states.map(({ m, ...s }) => s), steps, dot,
+      unit: weapon ? 'damage' : 'percent', weapon, speed: opt && opt.tune && opt.tune.weapon ? 1 : weaponHit(char).speed, spread, size, own, chance: round(chance * 100), marked, states: states.map(({ m, ...s }) => s), steps, dot,
       crit: { base: 1.5, add: round(yes.critAdd), times: round(yes.critTimes), all: yes.crit, avg: avg / no.all },
       vulnerable: { base: 1.2, times: round(find(false, true).m.vulTimes), all: find(false, true).m.factors.vulnerable, gain: find(false, true).m.all / find(false, false).m.all },
     };
@@ -500,7 +513,7 @@
       const m = measure(char, rows, have, opt, s);
       return { src: s, damage: round(all.damage / m.damage), attr: round(all.attr - m.attr), chance: round(all.chance - m.chance), armor: Math.round(all.armor - m.armor), life: Math.round(all.life - m.life) };
     });
-    const weapon = (opt && opt.tune && opt.tune.weapon) || (char.stats && char.stats.weaponDamage);
+    const weapon = (opt && opt.tune && opt.tune.weapon) || weaponHit(char).hit;
     const hit = weapon ? Math.round(weapon * all.damage) : null;
     return { total: { ...all, main: CLASS_MAIN[char.cls] || null, hit }, weights, kinds };
   }
@@ -576,5 +589,5 @@
   }
   const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
 
-  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, mainKey, charmStats, mercStats, mercsStats, globalStats, MAX_LEVEL, levelOf, fullLevel, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, mainKey, charmStats, mercStats, mercsStats, globalStats, MAX_LEVEL, levelOf, fullLevel, simulate, skillHit, weaponSpread, weaponHit, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
 });
