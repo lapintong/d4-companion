@@ -35,13 +35,15 @@
   // ---------------------------------------------------------------------------------------
   // Names: one spelling per stat, item and skill, with its official French name when known
   // ---------------------------------------------------------------------------------------
+  // D4Builds lists the kind of weapon among its stats: "1h Sword: 50% Critical Strike Damage"
+  const WEAPON_TYPE = /^(?:(?:1h|2h|one-handed|two-handed)\s+)?(?:wand|dagger|axe|sword|mace|scythe|flail|staff|quarterstaff|glaive|polearm|bow|crossbow|focus|totem|shield)(?::.*)?$/i;
   const STAT_ALIASES = {
     'ranks to wolf skills': 'Ranks to Werewolf Skills',
     'enemies are petrified for seconds': 'Petrify Duration',
     'mana when a mastery skill is triggered': 'Mana When a Mastery Skill Triggers',
     'maximum mana': 'Maximum Resource', 'maximum fury': 'Maximum Resource', 'maximum spirit': 'Maximum Resource', 'maximum essence': 'Maximum Resource',
     'maximum energy': 'Maximum Resource', 'maximum vigor': 'Maximum Resource', 'maximum faith': 'Maximum Resource', 'maximum wrath': 'Maximum Resource',
-    'max life': 'Maximum Life', 'crit chance': 'Critical Strike Chance', 'critical chance': 'Critical Strike Chance',
+    'max life': 'Maximum Life', 'maximum resources': 'Maximum Resource', 'maximum resolve': 'Maximum Resolve Stacks', 'weapon damage min': 'Weapon Damage', 'traps arm faster': 'Trap Arm Speed', 'traps arm x seconds faster': 'Trap Arm Speed', 'ranks to shadow imbue': 'Ranks to Shadow Imbuement', 'crit chance': 'Critical Strike Chance', 'critical chance': 'Critical Strike Chance',
     'crit damage': 'Critical Strike Damage', 'all resistance': 'Resistance to All Elements', 'all resistances': 'Resistance to All Elements',
     'all damage multipler': 'All Damage Multiplier', 'maximum evade charge': 'Maximum Evade Charges', 'all skills': 'Ranks to All Skills',
   };
@@ -60,6 +62,11 @@
     for (const [en, fr] of Object.entries(TL.CHARM_FR)) put(charms, en, fr);
     for (const [en, fr] of Object.entries(TL.SKILL_FR)) put(skills, en, fr);
     if (I) {
+      // "+#% Lightning Damage", "+#% aux dégâts de foudre"
+      for (const [en, fr] of I.AFFIXES || []) {
+        const e = en.match(/^\+?#%? ([^#]+)$/), g = (fr || '').match(/^\+?#\s?%? (?:de |d[’']|aux |au |à la |à l[’'])?([^#]+)$/);
+        if (e && g && !/^to /i.test(e[1])) put(stats, e[1], capital(g[1]));
+      }
       for (const [en, fr] of I.UNIQUES) { put(items, en, fr); put(charms, en, fr); }
       for (const [en, fr] of I.ASPECTS) put(items, /^of /i.test(en) ? `Aspect ${en}` : `${en} Aspect`, fr && fr !== en ? `Aspect ${fr}` : null);
     }
@@ -77,21 +84,32 @@
       if (hit && hit[1]) { if (!(name in TL[book])) used[book][name] = hit[1]; } else if (!(name in TL[book])) missing.add(name);
       return name;
     };
-    const skill = (en) => look(skills, 'SKILL_FR', en);
+    /** The skill's name: the sites add marks of their own ("Rampage-v2"), a variant ("Counterattack of the Swarm") or call a demon's order "Summon". */
+    const skill = (en) => {
+      const s = tidy(en).replace(/-v\d+$/i, '').replace(/\bVollach\b/, 'Valloch');
+      if (skills.has(norm(s))) return look(skills, 'SKILL_FR', s);
+      const order = s.replace(/^Summon /, 'Command ');
+      if (skills.has(norm(order))) return look(skills, 'SKILL_FR', order);
+      const base = s.split(/ of /)[0];
+      return look(skills, 'SKILL_FR', skills.has(norm(base)) ? base : s);
+    };
     const known = (en) => stats.has(norm(en));
 
     /** The app's name of a stat, or null when the text is not a stat. */
     function stat(text) {
-      let s = tidy(text).replace(/-sealaffix-.*$/i, '').replace(/^[+\-#\s]+/, '').replace(/^\d+[.)]\s*/, '').replace(/\s*\((?:[^()]*\s-\s)?(?:offensive|defensive|resource|weapons?|mobility|utility)\)\s*$/i, '').trim();
-      if (!s || /^(horadric affix|transfigure|weapon type|tempering stat \d*|stat \d*|none|empty|\d+[ -]charm[ -]slots?)$/i.test(s)) return null;
+      let s = tidy(text).replace(/-sealaffix-.*$/i, '').replace(/[ -]talisman$/i, '').replace(/\[guaranteed[^\]]*\]/i, '').replace(/^(?:[+\-#.\s]+|\d+[.)]\s*|(?:x|#|\d+)?%\s*|\d+[ -](?=[a-z]))+/i, '').replace(/\s*\(x\d+\)$/i, '').replace(/\b(imbuement)s\b/i, '$1').replace(/ by [\d.]+ seconds?$/i, '')
+        .replace(/\s*\/\s*(?=.* Multiplier$)/, '/').replace(/\s*\((?:[^()]*\s-\s)?(?:offensive|defensive|resource|weapons?|mobility|utility)\)\s*$/i, '').trim();
+      if (!s || /^(horadric affix|transfigure|weapon type|tempering stat \d*|stat \d*|none|empty|charm[ -]slots?|.*charm[ -]slot[ -]count)$/i.test(s) || WEAPON_TYPE.test(s)) return null;
       let k = norm(s);
       if (STAT_ALIASES[k]) { s = STAT_ALIASES[k]; k = norm(s); }
-      if (/^lucky hit .*restore .*primary resource/.test(k)) s = 'Lucky Hit: Chance to Restore Primary Resource';
+      if (/^lucky hit .*restore .*(?:primary resource|essence|mana|energy|fury|spirit|vigor|faith|wrath)$/.test(k)) s = 'Lucky Hit: Chance to Restore Primary Resource';
       else if (/^(main|primary core|core) stat$/.test(k)) s = 'Main Stat';
       else if (!stats.has(k) && / per second$/.test(k) && known(k.replace(/ per second$/, ' regeneration'))) s = k.replace(/ per second$/, ' regeneration');
       else if (!stats.has(k)) {
         const rank = k.replace(/^(?:ranks? (?:to|of)|to|level of) /, '');
         if (known(`ranks to ${rank}`)) s = `ranks to ${rank}`;
+        else if (known(`ranks to ${rank} skills`)) s = `ranks to ${rank} skills`;
+        else if (known(`ranks to ${rank}s`)) s = `ranks to ${rank}s`; // "Martial Skill"
         else if (skills.has(rank)) {
           const [en, fr] = skills.get(rank);
           s = `Ranks to ${en}`;
@@ -115,7 +133,9 @@
     /** English and French title of a build named "Ball Lightning" for a class; `held`: the entry the app already has. */
     function title(raw, cls, held) {
       const en0 = tidy(raw).replace(/\s*\b(?:endgame|leveling|pushing)?\s*build(?: guide)?\b\s*/i, ' ').replace(/\s*[-–|]\s*$/, '').trim();
-      if (held && norm(held.name.en).includes(norm(en0).replace(` ${cls}`, ''))) return held.name;
+      // the app may already have a better name: "Rampage" for "Abyss Rampage"
+      const short = (n) => norm(n).replace(new RegExp(`\\b${cls}\\b`), '').trim();
+      if (held && (short(held.name.en).includes(short(en0)) || short(en0).includes(short(held.name.en)))) return held.name;
       const Cls = capital(cls);
       const base = tidy(en0.replace(new RegExp(`\\b${cls}\\b`, 'i'), ''));
       const en = `${base} ${Cls}`.trim();
@@ -146,7 +166,7 @@
     const k = norm(raw).replace(/\bslot\b/g, '').trim();
     const off = () => {
       const u = N && N.slotOf(item);
-      if (['focus', 'totem', 'shield'].includes(u)) return u;
+      if (['focus', 'totem', 'shield'].includes(u) && cls !== 'warlock') return u;
       return { druid: 'totem', sorcerer: 'focus', paladin: 'shield' }[cls] || 'offhand';
     };
     if (/^(helm|chest|gloves|pants|boots|amulet|ring)/.test(k)) return k.match(/^(helm|chest|gloves|pants|boots|amulet|ring)/)[1];
@@ -210,7 +230,7 @@
       }
       return { id: String(v.id), title: titles.get(String(v.id)) || '', gear, seal, charms, skills: (((v.assignedSkills || {}).skills) || []).map((x) => x.skill && x.skill.name).filter(Boolean).map(N.skill).slice(0, 6) };
     };
-    const variants = values.map(read);
+    const variants = values.map(read).filter((v) => v.gear.length || v.charms.length); // some guides leave a variant empty
     if (!variants.length) throw new Error('no variant in the guide');
     const def = Math.max(0, variants.findIndex((v) => v.id === String(d.data.previewVariantId)));
     const video = (d.content || []).map((c) => youtubeId(c.data && c.data.videoUrl)).find(Boolean) || null;
@@ -242,19 +262,22 @@
   function d4bBuild(page, entry, N, held) {
     const cls = entry.cls || classOf(page.title);
     if (!cls) throw new Error('class not found');
-    const read = (v) => ({
+    const read = (v) => {
+      const stats = new Map(Object.entries(v.stats).map(([k, rows]) => [norm(k).replace(/ /g, ''), rows]));
+      return {
       title: tidy(v.title),
       gear: v.gear.map(([sl, name]) => {
-        const rows = v.stats[sl.replace(/[^\w]/g, '')] || [];
+        const rows = stats.get(norm(sl).replace(/ /g, '')) || [];
         const main = rows.filter((r) => !r.kind).map((r) => [N.stat(r.text), r.key ? 1 : 0]).filter((r) => r[0]);
         return [slot(sl, cls, name, N), N.gear(name), main.map(([s, key], i) => [s, Math.min(9, i + 1), key]),
           rows.filter((r) => /temper/i.test(r.kind || '') && / - .*\)$/.test(r.text)).map((r) => N.stat(r.text)).filter(Boolean),
           { unique: !/\bAspect\b/.test(name), sets: rows.map((r) => (r.text.match(/^\+1 Set count to (.+)$/) || [])[1]).filter(Boolean) }];
       }).filter((g) => g[0]),
-      seal: v.seal ? [N.charm(v.seal.name), v.seal.stats.map((s) => N.stat(s)).filter(Boolean)] : null,
+      seal: v.seal ? [N.charm(v.seal.name), v.seal.stats.filter((s) => !/:/.test(s)).map((s) => N.stat(s)).filter(Boolean)] : null,
       charms: v.charms.map((c) => [N.charm(c.name), c.stats.filter((s) => !/set count|:/i.test(s)).map((s) => N.stat(s)).filter(Boolean)]),
       skills: v.skills.filter((s) => !/^empty/i.test(s)).map(N.skill).slice(0, 6),
-    });
+      };
+    };
     const variants = page.variants.map(read);
     if (!variants.length || !variants.some((v) => v.gear.length)) throw new Error('no gear on the page');
     return {
@@ -273,13 +296,15 @@
     for (let i = 0; i < 80 && !$$('.builder__stats__group').length; i++) await wait(250);
     if (!$$('.builder__stats__group').length) return null;
     await wait(300);
-    const tip = async (el) => {
+    // name: what the bubble must show; the one of the previous charm can still be there
+    const tip = async (el, name) => {
       if (!el) return null;
       for (const t of ['pointerenter', 'mouseenter', 'mouseover']) el.dispatchEvent(new MouseEvent(t, { bubbles: t === 'mouseover' }));
       let box = null;
-      for (let i = 0; i < 6 && !box; i++) { await wait(80); box = document.querySelector('[data-tippy-root]'); }
-      const out = box ? { name: txt(box.querySelector('h2, [class*="tooltip__name"]')), stats: $$('li:not([class*="mythic"]) [class*="value__text"], li:not([class*="mythic"]) [class*="stat"]', box).map((s) => {
-        const b = s.parentElement.querySelector('[class*="bold"]'); return (b && b !== s ? txt(b) + ' ' : '') + txt(s); }) } : null;
+      const title = (b) => txt(b.querySelector('h2, [class*="tooltip__name"]'));
+      for (let i = 0; i < 12 && !box; i++) { await wait(80); box = $$('[data-tippy-root]').filter((b) => (name ? title(b) === name : title(b))).pop() || null; }
+      const out = box ? { name: title(box), stats: $$('li:not([class*="mythic"]) [class*="value__text"], li:not([class*="mythic"]) [class*="stat"], li.charm__tooltip__value:not([class*="mythic"])', box).filter((s) => s.tagName !== 'LI' || !s.querySelector('[class*="value__text"], [class*="stat"]')).map((s) => {
+        const b = s.tagName === 'LI' ? null : s.parentElement.querySelector('[class*="bold"]'); return (b && b !== s ? txt(b) + ' ' : '') + txt(s); }) } : null;
       for (const t of ['pointerleave', 'mouseleave', 'mouseout']) el.dispatchEvent(new MouseEvent(t, { bubbles: t === 'mouseout' }));
       for (let i = 0; i < 8 && document.querySelector('[data-tippy-root]'); i++) await wait(80);
       return out;
@@ -292,7 +317,7 @@
         v.stats[key] = $$('.builder__stat', g).map((s) => { const k = s.querySelector('.dropdown__button__tempering'); return { text: txt(s), key: !!s.querySelector('.greater__affix__button--filled'), kind: k ? k.alt : '' }; });
       }
       v.seal = document.querySelector('.builder__seal.active') ? await tip(document.querySelector('.builder__seal')) : null;
-      for (const c of $$('.builder__charm.active')) { const name = (c.querySelector('img') || {}).alt; const t = await tip(c); if (name) v.charms.push({ name, stats: t && t.name === name ? t.stats : [] }); }
+      for (const c of $$('.builder__charm.active')) { const name = (c.querySelector('img') || {}).alt; const t = await tip(c, name); if (name) v.charms.push({ name, stats: t && t.name === name ? t.stats : [] }); }
       return v;
     };
     const input = () => (document.querySelector('.builder__variant__input') || {}).value || '';
@@ -399,45 +424,100 @@
     walk(cell, false);
     return out.map((s, i) => [tidy(s), !!bold[i]]).filter((l) => l[0]);
   }
+  const GROUP = /^(?:weapons?|resource|offensive|defensive|mobility|utility)$/i;
+  /** Tempers of a cell: one per line, after the recipe's name or group ("Offensive – Critical Strike Damage"). */
+  function icyTempers(cell, N) {
+    const out = [];
+    for (const [i, [text]] of lines(cell).entries()) {
+      const parts = text.split(/\s*[–—]\s+/).map((p) => p.trim()).filter(Boolean);
+      const grouped = parts.length > 1 || GROUP.test(text.split(':')[0]);
+      if (i && !grouped) break; // the next lines are remarks
+      const t = (parts[1] || parts[0] || '').replace(/^(\w+)\s*:\s*/, (m, g) => (GROUP.test(g) ? '' : m)).split(/\s+or\s+|,|\bafter\b/)[0].replace(/\s*\(.*$/, '');
+      if (/^same as/i.test(t)) return 'same';
+      const st = t && N.stat(t);
+      if (st && !out.includes(st)) out.push(st);
+    }
+    return out.slice(0, 2);
+  }
+  /** Stats of a cell: [name, priority, starred]. "2. Dexterity, Armor" is two stats of the same priority. */
+  function icyStats(cell, N) {
+    const all = lines(cell);
+    const numbered = all.some(([t]) => /^\d+\s*[.)]/.test(t));
+    const out = [];
+    all.forEach(([text, bold], i) => {
+      if (/^[TH]\.\s/.test(text)) return; // transfiguration and Horadric lines
+      const n = Number((text.match(/^(\d+)\s*[.)]/) || [])[1]) || 0;
+      let list = text.replace(/^\d+\s*[.)]\s*/, '');
+      if (!n) {
+        const [head, rest] = list.split(/:\s+/);
+        if (rest && N.isItem(head)) list = rest; // "Eaglehorn: Ranks to Penetrating Shot"
+        else if (numbered || all.length < 2) return;
+      }
+      for (const part of list.split(/,\s+/)) { const st = N.stat(part); if (st && !out.some((o) => o[0] === st)) out.push([st, Math.min(9, n || (numbered ? 1 : i + 1)), bold ? 1 : 0]); }
+    });
+    return out;
+  }
   function icyBuild(doc, entry, N, held, setNames) {
     const { cls } = entry;
     const gear = [];
-    const tempers = {};
-    const heading = (re) => [...doc.querySelectorAll('h2, h3')].find((h) => re.test(h.textContent));
-    const talismanHead = heading(/talisman/i);
+    const charms = [];
+    const addCharms = (e) => { for (const x of e.querySelectorAll('[data-item-type="Charm"]')) { const name = N.charm(tidy(x.textContent)); if (!charms.some((c) => c[0] === name)) charms.push([name, []]); } };
+    const apart = []; // stats and tempers from a table that doesn't name the items
     for (const table of doc.querySelectorAll('table')) {
       const rows = [...table.querySelectorAll('tr')];
       const heads = rows.length ? [...rows[0].children].map((c) => norm(c.textContent)) : [];
-      const col = (re) => heads.findIndex((h) => re.test(h));
-      const statCol = col(/affix(es)?$|stats?( priorit(y|ies))?$/), temperCol = col(/temper/);
+      const temperCol = heads.findIndex((h) => /temper/.test(h));
+      const statCol = heads.findIndex((h, i) => i > 0 && i !== temperCol && /\b(affix(es)?|stats?)\b/.test(h));
       if (!heads.length || !/slot|gear|item/.test(heads[0])) continue;
+      if (gear.length && gear.some((g) => g[2].length)) break; // the first complete setup is the main one
       for (const r of rows.slice(1)) {
         const cells = [...r.children];
         if (cells.length < 2) continue;
-        const first = tidy(cells[0].textContent).split(':')[0];
+        const head = tidy(cells[0].textContent);
+        if (/^(?:unique )?charm\b/i.test(head)) { addCharms(r); continue; }
+        // one row for both rings
+        const twice = /^2\s*x\b/i.test(head) || (/^ring\b(?! ?\d)/i.test(head) && rows.filter((x) => x.children.length && /^\s*ring\b/i.test(x.children[0].textContent)).length === 1);
+        const first = head.replace(/^2\s*x\s*/i, '').split(':')[0];
         const k = slot(first, cls, '', N);
         if (!k) continue;
-        const temper = temperCol > 0 && cells[temperCol] ? tidy(cells[temperCol].textContent) : '';
-        const ts = temper ? temper.split(/\s+or\s+|,|\bafter\b/)[0].replace(/^\+\s*/, '').replace(/^(?:weapon|resource|offensive|defensive|mobility|utility)\s*:\s*/i, '').split(/\s[–—-]\s/).pop().replace(/\s*\(.*$/, '') : '';
-        const t = ts ? N.stat(ts) : null;
-        const item = tips(r).map((s) => tidy(s.textContent)).find((n) => /\bAspect\b/.test(n) || N.isItem(n));
-        if (!item) { if (t) (tempers[k] = tempers[k] || []).push(t); continue; }
-        const stats = statCol > 0 && statCol !== temperCol && cells[statCol] ? lines(cells[statCol]).map(([s, b]) => [s, b]).filter(([s]) => /^\d/.test(s) || lines(cells[statCol]).length > 1) : [];
-        gear.push([slot(first, cls, item, N), N.gear(item), stats.map(([s, b], i) => [N.stat(s), Math.min(9, Number((s.match(/^(\d)/) || [])[1]) || i + 1), b ? 1 : 0]).filter((s) => s[0]), t ? [t] : [], { unique: !/\bAspect\b/.test(item), sets: [] }]);
+        const stats = statCol > 0 && cells[statCol] ? icyStats(cells[statCol], N) : [];
+        let temper = temperCol > 0 && cells[temperCol] ? icyTempers(cells[temperCol], N) : [];
+        if (temper === 'same') temper = (([...gear, ...apart].find((g) => g[0] === k && g[3].length) || [])[3] || []).slice();
+        const items = tips(r).map((x) => tidy(x.textContent)).filter((n) => /\bAspect\b/.test(n) || N.isItem(n));
+        if (!items.length) { apart.push([k, '', stats, temper]); continue; }
+        for (const item of items.slice(0, twice ? 2 : 1)) gear.push([slot(first, cls, item, N), N.gear(item), stats, temper, { unique: !/\bAspect\b/.test(item), sets: [] }]);
       }
-      if (gear.length && !Object.keys(tempers).length && temperCol > 0) break;
     }
-    for (const g of gear) if (!g[3].length && tempers[g[0]]) g[3] = [g[0] === 'ring' ? tempers.ring.shift() : tempers[g[0]][0]].filter(Boolean);
+    for (const g of gear) {
+      const i = apart.findIndex((x) => x[0] === g[0]);
+      if (i < 0) continue;
+      if (!g[2].length) [, , g[2]] = apart[i];
+      if (!g[3].length) [, , , g[3]] = apart[i];
+      if (g[0] === 'ring') apart.splice(i, 1); // "Ring 1", then "Ring 2"
+    }
+    // two helms in the table are two options: one is kept, the unique if there is one
+    const ONE = ['helm', 'chest', 'gloves', 'pants', 'boots', 'amulet'];
+    const worn = gear.filter((g, i) => {
+      const same = gear.filter((x) => x[0] === g[0]);
+      if (ONE.includes(g[0])) return g === (same.find((x) => x[4].unique) || same[0]);
+      return g[0] !== 'ring' || same.indexOf(g) < 2;
+    });
 
-    // the talisman is prose or a small table: named charms, and sets named in the text
-    const charms = [];
+    // the talisman is prose or a small table: named charms, and sets named in a line about a set
     const sets = [];
-    let text = '';
-    for (let n = talismanHead && (talismanHead.nextElementSibling || talismanHead.parentElement.nextElementSibling); n && !/^H[12]$/.test(n.tagName) && !n.querySelector('h2'); n = n.nextElementSibling) {
-      text += ` ${n.textContent}`;
-      for (const s of n.querySelectorAll('[data-item-type="Charm"]')) { const name = N.charm(tidy(s.textContent)); if (!charms.some((c) => c[0] === name)) charms.push([name, []]); }
+    const head = [...doc.querySelectorAll('h2, h3')].find((h) => /talisman/i.test(h.textContent));
+    for (let n = head && (head.nextElementSibling || head.parentElement.nextElementSibling); n && !/^H[123]$/.test(n.tagName) && !n.querySelector('h2, h3'); n = n.nextElementSibling) {
+      addCharms(n);
+      for (const [line] of lines(n)) for (const text of line.split(/[.!?]\s+/)) {
+        if (!/\b(?:[35]|three|five)\b|\bcharm set\b|\bset bonus/i.test(text) || /^for our seal\b/i.test(text)) continue;
+        const said = (setNames || []).map(([name, member]) => [norm(text).indexOf(norm(name)), member]).filter((x) => x[0] >= 0).sort((a, b) => a[0] - b[0]);
+        for (const [, member] of / or /.test(text) ? said.slice(0, 1) : said) { const name = N.charm(member); if (!sets.includes(name)) sets.push(name); }
+      }
     }
-    for (const [name, member] of setNames || []) if (norm(text).includes(norm(name)) && !charms.some((c) => norm(c[0]).endsWith(norm(member).replace(/^\w+ /, '')))) sets.push(N.charm(member));
+    if (charms.length > 6) charms.length = 0; // more than the talisman holds: the guide discusses options
+    // a set is not repeated when its charms are listed one by one
+    const family = (n) => norm(n).replace(/^\w+ /, '');
+    const named = sets.filter((x) => !charms.some((c) => family(c[0]) === family(x)));
     const bar = doc.querySelector('[class*="skillsContainer"]');
     const skills = bar ? [...new Set([...bar.querySelectorAll('.tooltip-spell-name')].map((s) => N.skill(tidy(s.textContent))))].slice(0, 6) : [];
     const meta = icyMeta(doc);
@@ -447,15 +527,17 @@
         id: `icyveins-${entry.slug}`, src: 'icyveins', cls, name: N.title(entry.name, cls, held), author: meta.author, updated: meta.updated,
         url: `https://www.icy-veins.com/d4/guides/${entry.slug}`, video: frame,
       },
-      variants: [{ title: '', gear: gear.slice(0, 16), seal: null, charms: charms.slice(0, 7), sets: sets.slice(0, 2), skills }], def: 0, guide: null,
+      variants: [{ title: '', gear: worn.slice(0, 16), seal: null, charms, sets: named.slice(0, 2), skills }], def: 0, guide: null,
     };
   }
 
+  const GEAR_ORDER = ['helm', 'chest', 'gloves', 'pants', 'boots', 'weapon', 'weapon2h', 'bludgeon', 'slashing', 'ranged', 'dual', 'offhand', 'focus', 'totem', 'shield', 'amulet', 'ring'];
   /** What the Season Tiers tab shows: the guide's main variant. */
   function tierEntry(r) {
     const v = r.variants[r.def] || r.variants[0];
     const talisman = v.seal || v.charms.length || (v.sets || []).length ? { seal: v.seal, charms: v.charms, sets: v.sets || [] } : null;
-    return { ...r.build, gear: v.gear.map((g) => g.slice(0, 4)), talisman, skills: v.skills };
+    const at = (g) => (GEAR_ORDER.indexOf(g[0]) + 1 || 99);
+    return { ...r.build, gear: v.gear.map((g) => g.slice(0, 4)).sort((a, b) => at(a) - at(b)), talisman, skills: v.skills };
   }
 
   // ---------------------------------------------------------------------------------------

@@ -36,6 +36,8 @@ assert.equal(N.stat('vulnerable-damage-multiplier-sealaffix-set-rogue-03-vulnera
 assert.equal(N.stat('1-charm-slot'), null);
 assert.equal(N.stat('maximum-ferocity-stacks'), 'Maximum Ferocity Stacks');
 assert.equal(N.stat('some-unknown-stat'), 'Some Unknown Stat');
+for (const [from, to] of [['Ranks To Imbuements Skills', 'Ranks to Imbuement Skills'], ['Martial Skill', 'Ranks to Martial Skills'], ['Thorns (x4)', 'Thorns'], ['25% Movement Speed', 'Movement Speed'], ['242 Primary Core Stat', 'Main Stat'], ['1h Sword: 50% Critical Strike Damage', null], ['Wand', null], ['Attacks Reduce Evade’s Cooldown by 1.5 Seconds', "Attacks Reduce Evade's Cooldown"]]) assert.equal(N.stat(from), to, from);
+for (const [from, to] of [['Rampage-v2', 'Rampage'], ['Summon Laalish', 'Command Laalish'], ['Summon Vollach', 'Command Valloch'], ['Fireball', 'Fireball']]) assert.equal(N.skill(from), to, from);
 assert.equal(N.temper('worldly-endurance-maximum-life'), 'Maximum Life');
 assert.equal(N.frOf("Hangman's Hand").replace(/’/g, "'"), 'Main du pendu');
 assert.equal(N.gear('Not A Real Item'), 'Not A Real Item');
@@ -87,6 +89,30 @@ const icy = P.icyBuild(doc(`<script type="application/ld+json">{"@type":"Article
 assert.deepEqual(icy.variants[0].gear[0].slice(0, 4), ['helm', 'Harlequin Crest', [['Maximum Life', 1, 1], ['Cooldown Reduction', 2, 0]], ['Maximum Life']]);
 assert.deepEqual([icy.build.updated, icy.build.author], ['2026-12-09', 'Bob']);
 assert.ok(accepted('icyveins', icy));
+
+// the layouts seen in the guides: items and stats in two tables, several stats per line, two options, remarks
+const tip = (n, type) => `<span class="tooltip-spell-name" data-item-type="${type || ''}">${n}</span>`;
+const icyOf = (cls, html, sets) => P.icyBuild(doc(html), { slug: 'x', cls, name: 'X' }, N, null, sets || []).variants[0];
+const apart = icyOf('spiritborn', `<table><tr><th>Gear Slot</th><th>Gems/Runes</th><th>Aspect / Unique</th><th>Legendary Aspect / Unique Power</th></tr>
+  <tr><td>Helm</td><td></td><td>${tip('Harlequin Crest', 'Helm')}</td><td>x</td></tr><tr><td>Ring</td><td></td><td>${tip('Aspect of Infestation')}</td><td>x</td></tr><tr><td>Ring</td><td></td><td>${tip('Aspect of Supremacy')}</td><td>x</td></tr></table>
+  <table><tr><th>Slot</th><th>Targeted Gear Affix</th><th>Tempering Affixes</th></tr><tr><td>Helm</td><td>1. Armor<br><strong>2. Dexterity</strong></td><td>${tip('Worldly Endurance', 'Temper Manual')} – Maximum Resolve</td></tr>
+  <tr><td>Ring 1</td><td>1. Dexterity</td><td>x – Damage over Time</td></tr><tr><td>Ring 2</td><td>1. Maximum Life</td><td>Same as Ring Slot #1</td></tr></table>`);
+assert.deepEqual(apart.gear.map((g) => g.slice(0, 4)), [
+  ['helm', 'Harlequin Crest', [['Armor', 1, 0], ['Dexterity', 2, 1]], ['Maximum Resolve Stacks']],
+  ['ring', 'Aspect of Infestation', [['Dexterity', 1, 0]], ['Damage Over Time']],
+  ['ring', 'Aspect of Supremacy', [['Maximum Life', 1, 0]], ['Damage Over Time']],
+]);
+const mixed = icyOf('necromancer', `<table><tr><th>Slot – Gear / Aspect</th><th>Affixes (ranked by priority)</th><th>Temper</th></tr>
+  <tr><td>Helm<br>${tip('Aspect of Hardened Bones')}</td><td>1. Armor</td><td></td></tr><tr><td>Helm<br>${tip('Heir of Perdition', 'Helm')}</td><td>1. [Guaranteed Modifier] + Ranks to Macabre<br>2. x% Shadow / All Damage Multiplier, Maximum Resources<br>T. Maximum Life<br>H. Something: +3</td><td>Offensive – Critical Strike Damage<br>Offensive – Vulnerable Damage (while low) – Critical Strike Damagever Time</td></tr>
+  <tr><td>2x <b>Ring</b><br>${tip('Splintering Aspect')}<br>${tip('Aspect of Compound Fracture')}<br>${tip('Aspect of Supremacy')}</td><td>1. Attack Speed</td><td>Resource – Lucky Hit: % Chance to restore Essence</td></tr>
+  <tr><td>Unique Charm –<br>${tip('Hellfire Torch', 'Charm')}</td><td></td><td></td></tr></table>
+  <h2>Talisman</h2><p>For our Seal, look for bonuses while Set One is active.</p><p>Use the 5 piece Charm Set Set Two or Set Three.</p><h3>Next</h3><p>5 pieces of Set One</p>`, [['Set One', 'Fer of One'], ['Set Two', 'Fer of Two'], ['Set Three', 'Fer of Three']]);
+assert.deepEqual(mixed.gear.map((g) => g.slice(0, 4)), [
+  ['helm', 'Heir of Perdition', [['Ranks to Macabre Skills', 1, 0], ['Shadow/All Damage Multiplier', 2, 0], ['Maximum Resource', 2, 0]], ['Critical Strike Damage', 'Vulnerable Damage']],
+  ['ring', 'Splintering Aspect', [['Attack Speed', 1, 0]], ['Lucky Hit: Chance to Restore Primary Resource']],
+  ['ring', 'Aspect of Compound Fracture', [['Attack Speed', 1, 0]], ['Lucky Hit: Chance to Restore Primary Resource']],
+]);
+assert.deepEqual([mixed.charms, mixed.sets], [[['Hellfire Torch', []]], ['Fer of Two']]);
 
 // ---- loot filter ids ----
 const ids = P.gameIds({ uniques: [{ name: 'Harlequin Crest', hash: '0x10', internal: 'Helm_Unique' }] }, { talismanSets: [] }, L);
