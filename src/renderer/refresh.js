@@ -73,8 +73,8 @@
       try {
         const doc = await s.load(e);
         const date = s.date(doc);
-        // a guide untouched since the app last read it keeps the entry the app has
-        if (held && date && date < at) keep();
+        // a guide untouched since the app last read it keeps the entry the app has, unless its gear was never read
+        if (held && held.gear.length && date && date < at) keep();
         else {
           const r = s.read(doc, e, ctx.N, held, ctx.ids ? ctx.ids.members : []);
           const entry = P.tierEntry(r);
