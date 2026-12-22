@@ -82,6 +82,18 @@ app.whenReady().then(async () => {
     game.showInactive();
     await sleep(500);
     if (process.platform !== 'win32') { ov.moveTop(); await sleep(500); } // no window manager under Xvfb
+    const tryIt = async (what) => { log('PROBE', what); await click(ov, '.hint'); await sleep(300); };
+    await tryIt('start');
+    await tryIt('again');
+    ov.hide(); await sleep(300); ov.showInactive(); await sleep(500);
+    await tryIt('after hide and showInactive');
+    await tryIt('second click');
+    ov.setAlwaysOnTop(true, 'screen-saver'); await tryIt('topmost again');
+    ov.setFocusable(true); ov.setFocusable(false); await tryIt('focusable toggled');
+    ov.setIgnoreMouseEvents(true); ov.setIgnoreMouseEvents(false); await tryIt('ignore toggled');
+    game.focus(); await sleep(400); await tryIt('game focused');
+    await tryIt('game focused, second');
+    game.minimize(); await sleep(400); await tryIt('game minimized'); game.restore(); await sleep(400);
     for (const [button, key] of [['New capture', false], ['Update capture', true]]) {
       await click(ov, '.ov-big .btn', button);
       await click(ov, '.chip', 'Helm');
