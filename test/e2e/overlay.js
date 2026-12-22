@@ -24,7 +24,7 @@ let ps = null;
 function mouse(cmd, x, y) {
   if (process.platform !== 'win32') { execSync(`xdotool ${{ move: `mousemove ${x} ${y}`, down: 'mousedown 1', up: 'mouseup 1' }[cmd]}`); return; }
   if (!ps) {
-    ps = spawn('powershell', ['-NoProfile', '-Command', '-'], { stdio: ['pipe', 'inherit', 'inherit'] });
+    ps = spawn('powershell', ['-NoProfile', '-Command', '-'], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
     ps.stdin.write(`Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e);'\n[void][W.M]::SetProcessDPIAware()\n`);
   }
   ps.stdin.write(cmd === 'move' ? `[void][W.M]::SetCursorPos(${x}, ${y}); [W.M]::mouse_event(1, 0, 0, 0, 0)\n` : `[W.M]::mouse_event(${cmd === 'down' ? 2 : 4}, 0, 0, 0, 0)\n`);
