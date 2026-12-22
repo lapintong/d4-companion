@@ -514,7 +514,7 @@ ipcMain.handle('vendor:capture', async () => {
 // Characters import: screenshots of the character screen and of each item's tooltip
 // ---------------------------------------------------------------------------------------
 const CHAR_KEY = 'F9';
-const CHAR_KINDS = ['char', 'item', 'charm', 'skills', 'merc', 'season', 'board'];
+const CHAR_KINDS = ['char', 'talisman', 'item', 'charm', 'skills', 'merc', 'season', 'board'];
 const charKind = (k) => (CHAR_KINDS.includes(k) ? k : 'item');
 let charWaiting = null; // one of CHAR_KINDS while the capture key is armed
 let charBusy = false;
@@ -549,6 +549,7 @@ async function captureChar(kind, onShot, rest, which, area, display) {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
     if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which, area) };
     if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache, area)) };
+    if (kind === 'talisman') return { kind, ...GearCapture.readTalisman(shot.img, area) };
     const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache, area) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null, area);
     if (kind !== 'char' && res.item && !rest) lastTip = { item: res.item, at: res.at };
     return { kind, ...res };
@@ -609,19 +610,21 @@ const safely = (fn) => (_e, ...args) => { try { return fn(...args); } catch (e) 
 ipcMain.handle('chars:list', safely(() => chars().list()));
 ipcMain.handle('chars:pictures', safely((id) => chars().pictures(id)));
 // Changes are told to the other window: the overlay and the Characters tab show the same characters.
-const changing = (idOf, fn) => (e, ...args) => {
+// subOf: the subtab where the change shows.
+const changing = (idOf, subOf, fn) => (e, ...args) => {
   const r = safely(fn)(e, ...args);
   if (r && !r.error) {
     const id = idOf(r, args);
-    if (win && !win.isDestroyed() && e.sender !== win.webContents) send('chars:changed', { id });
+    if (win && !win.isDestroyed() && e.sender !== win.webContents) send('chars:changed', { id, sub: subOf(args) });
     if (overlay) overlay.changed(id, r === true, e.sender);
   }
   return r;
 };
-ipcMain.handle('chars:save', changing((c) => c.id, (patch) => chars().save(patch)));
-ipcMain.handle('chars:setItem', changing((c) => c.id, (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
-ipcMain.handle('chars:savePart', changing((c) => c.id, (id, part, value) => chars().savePart(id, part, value)));
-ipcMain.handle('chars:remove', changing((_r, args) => args[0], (id) => chars().remove(id)));
+ipcMain.handle('chars:save', changing((c) => c.id, () => 'chars', (patch) => chars().save(patch)));
+ipcMain.handle('chars:setItem', changing((c) => c.id, (a) => (a[4] === 'charm' ? 'charms' : 'chars'), (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
+ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => (a[1] === 'setExtra' ? 'charms' : a[1]), (id, part, value) => chars().savePart(id, part, value)));
+ipcMain.handle('chars:saveTalisman', changing((c) => c.id, () => 'charms', (id, image) => chars().saveTalisman(id, image)));
+ipcMain.handle('chars:remove', changing((_r, args) => args[0], () => 'chars', (id) => chars().remove(id)));
 ipcMain.handle('chars:sites', () => CharExport.SITES);
 
 overlay = Overlay.create({

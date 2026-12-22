@@ -27,6 +27,9 @@ html:has(> .ov-body), .ov-body { background: transparent !important; height: 100
 .ov-ok { color: var(--ok); font-weight: 600; }
 .ov-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ov-row .btn { flex: 1 1 auto; }
+/* the buttons stay in sight under long details */
+.ov-stay { position: sticky; bottom: -12px; margin: auto -12px -12px; padding: 10px 12px 12px; background: #0d0c12; border-top: 1px solid var(--line); }
+.ov-failed { flex: 1 1 100%; }
 .ov-shot { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line2); background: #000; }
 .ov-level { display: flex; align-items: center; gap: 8px; }
 .ov-level input { flex: 1; min-width: 0; accent-color: var(--accent); }

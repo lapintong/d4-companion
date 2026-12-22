@@ -13,7 +13,7 @@ const char = { cls: 'sorcerer', stats: {}, gear: { helm: { name: 'x' } }, skills
 const ids = (done) => T.targets(char).flatMap((g) => g.items).filter((t) => t.done === done).map((t) => t.id);
 assert.deepEqual(ids(true), ['gear:helm', 'skills', 'board:0', 'charm:seal']);
 assert.ok(ids(false).includes('char') && ids(false).includes('gear:boots') && ids(false).includes('board:4') && ids(false).includes('season'));
-assert.equal(ids(false).length + 4, 1 + 10 + 1 + 5 + 7 + 4 + 1);
+assert.equal(ids(false).length + 4, 1 + 10 + 1 + 5 + 8 + 4 + 1);
 assert.equal(T.nextOf(char, 'gear:helm').id, 'gear:chest');
 assert.equal(T.nextOf(char, 'board:4').id, 'board:1');
 assert.equal(T.nextOf(char, 'skills'), null);
@@ -22,7 +22,7 @@ assert.ok(!T.targets({ gear: {} }).some((g) => g.group === 'paragon'), 'no board
 for (const g of T.targets(char)) for (const lang of ['en', 'fr']) assert.ok(I.STRINGS[lang][`ov.g.${g.group}`]);
 
 // the usual areas stay on the screen, whatever its shape
-for (const kind of ['char', 'item', 'charm', 'skills', 'board', 'merc', 'season']) for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9, 32 / 9]) {
+for (const kind of ['char', 'item', 'charm', 'talisman', 'skills', 'board', 'merc', 'season']) for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9, 32 / 9]) {
   const a = T.area(kind, aspect);
   assert.ok(a.x >= 0 && a.y >= 0 && a.w > 0.1 && a.h > 0.1 && a.x + a.w <= 1.0001 && a.y + a.h <= 1.0001, `${kind} ${aspect}`);
 }
@@ -46,5 +46,13 @@ const w = 640, h = 360, px = Buffer.alloc(w * h * 4, 255);
 for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (x * 7 + y * 13) % 50 < 12 ? 230 : 25; px.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); }
 const all = Trees.readTree(px, w, h, tree, 'skills'), half = Trees.readTree(px, w, h, tree, 'skills', { x: 0, y: 0, w: 0.5, h: 1 });
 if (all) { assert.ok(half.seen.length < all.seen.length); assert.ok(half.seen.every((i) => all.seen.includes(i))); }
+
+// charms sit where they were captured on the talisman, the others fill the places left
+const Charms = require('../src/charmread.js');
+const free = Charms.places({});
+assert.equal(new Set(Object.values(free).map(String)).size, 7);
+const put = Charms.places({ charm1: { point: { x: free.charm3[0] + 0.02, y: free.charm3[1] } }, charm2: {} });
+assert.deepEqual(put.charm1, free.charm3);
+assert.equal(new Set(Object.values(put).map(String)).size, 7);
 
 console.log('capture target tests passed');

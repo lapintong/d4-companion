@@ -73,5 +73,23 @@
     }).sort((a, b) => b.count - a.count);
   }
 
-  return { SLOTS, LIST, identify, isCharmHead, splitSet, activeSets, likeness, letters };
+  // Where the pieces are on the picture of the talisman page (shares of its width and height): six charms around the seal
+  const CENTRE = [0.501, 0.562];
+  const RING = [[0.501, 0.34], [0.686, 0.451], [0.686, 0.674], [0.501, 0.785], [0.316, 0.674], [0.316, 0.451]];
+  /** { slot: [x, y] }. A charm goes where the mouse was when it was captured; the others take the places left, clockwise. */
+  function places(charms) {
+    const out = { seal: CENTRE }, free = [...RING];
+    const mine = SLOTS.slice(1);
+    for (const s of mine) {
+      const p = charms && charms[s] && charms[s].point;
+      if (!p || p.x == null || p.y == null) continue;
+      const far = (q) => Math.hypot(p.x - q[0], p.y - q[1]);
+      const best = [...free].sort((a, b) => far(a) - far(b))[0];
+      if (best && far(best) < 0.12) { out[s] = best; free.splice(free.indexOf(best), 1); }
+    }
+    for (const s of mine) if (!out[s]) out[s] = free.shift();
+    return out;
+  }
+
+  return { SLOTS, places, LIST, identify, isCharmHead, splitSet, activeSets, likeness, letters };
 });

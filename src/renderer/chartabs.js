@@ -394,10 +394,10 @@
     const slot = st.slot;
     const name = (s) => T(`cx.c.${s}`);
     const nameOf = (it) => (it.ref ? it.ref[lang()] || it.ref.en : it.name) || T('cx.c.unnamed');
-    const start = (s) => { st.slot = s; st.res = null; st.edit = null; st.rest = false; st.open = true; render(); };
+    const start = (s) => { st.picOpen = false; st.slot = s; st.res = null; st.edit = null; st.rest = false; st.open = true; render(); };
     const got = (res) => {
       if (st.rest && st.res && st.res.item && res.item) st.res = { ...st.res, item: D4Targets.mergeCharm(st.res.item, res.item) };
-      else st.res = { item: res.item, image: res.image };
+      else st.res = { item: res.item && { ...res.item, point: res.panel || (mine[slot] && mine[slot].point) || null }, image: res.image };
       st.rest = false; st.miss = !res.item; st.edit = null;
       render();
     };
@@ -411,9 +411,42 @@
       if (next && item && st.open) st.slot = next;
       render();
     };
+    const pics = D4Chars.pics().charms || (D4Chars.pics().charms = {});
+    const page = D4Chars.pics().talisman;
+    const firstPic = !page && !st.noPic && !st.open; // the picture of the whole talisman comes first
+    const talismanCard = () => captureCard({ title: T('cx.ta.title'), steps: [T('cx.ta.1'), T('cx.ta.2')], kind: 'talisman', go: T('cx.ta.go'), hint: T('cx.ta.wait'),
+      done: async (res) => {
+        const c = await api.charsSaveTalisman(char.id, res.image);
+        if (!c || c.error) { toast(T('ch.err.save'), '', '#ff7b7b'); return; }
+        char = c; D4Chars.setChar(c);
+        D4Chars.pics().talisman = res.image;
+        st.picOpen = false;
+        toast(T('cx.ta.got'), '', '#43d19e');
+        render();
+      },
+      cancel: () => { st.noPic = true; st.picOpen = false; render(); } });
+    const fix = (s) => { st.slot = s; st.res = null; st.edit = mine[s]; st.image = pics[s]; st.fixing = true; render(); };
     const chips = el('div', { class: 'ch-progress' }, Charms.SLOTS.map((s) => el('button', { type: 'button', class: `chip${s === slot && (st.open || st.res || st.edit) ? ' on' : ''}${mine[s] ? ' done' : ''}`, on: { click: () => start(s) } }, `${mine[s] ? '✓ ' : ''}${name(s)}`)));
     const out = [el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.title')), el('p', { class: 'hint' }, T('cx.ch.hint')), chips)];
     const body = (it) => [el('div', { class: 'ch-name' }, nameOf(it)), el('div', { class: 'uq-pop-type' }, [T(it.type === 'seal' ? 'cx.c.seal' : it.set != null ? 'cx.ch.set' : 'cx.ch.charm'), it.itemPower ? `${num(it.itemPower)} ${T('ch.ed.power').toLowerCase()}` : ''].filter(Boolean).join(' · ')), ...it.stats.map((s) => D4Chars.statRow(s, true)), it.power ? statText('ch-power', it.power.text) : null];
+    // the talisman, with each piece's details under the mouse, as on the character page
+    if (page || Object.keys(mine).length) {
+      const at = Charms.places(mine);
+      const doll = el('div', { class: `ch-doll cx-talisman${page ? '' : ' none'}` }, page ? el('img', { src: page, alt: T('cx.ch.title'), draggable: false }) : el('p', { class: 'hint' }, T('cx.ta.none')));
+      for (const s of Charms.SLOTS) {
+        const it = mine[s];
+        const b = el('button', { type: 'button', class: `ch-spot${it ? ` has r-${s === 'seal' ? 'unique' : it.set != null ? 'set' : 'rare'}` : ''}`, 'aria-label': `${name(s)}${it ? `: ${nameOf(it)}` : ''}`, on: { click: () => { pop.hidden = true; if (it) fix(s); else start(s); } } }, it ? '' : '+');
+        b.style.left = `${at[s][0] * 100}%`;
+        b.style.top = `${at[s][1] * 100}%`;
+        tip(b, () => [el('div', { class: 'uq-pop-label' }, name(s)), ...(it ? body(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))])]);
+        doll.append(b);
+      }
+      const sets = B.charmStats(mine, char.setExtra).sets;
+      out.push(el('div', { class: 'card-plain' }, el('div', { class: 'ch-sheet' }, doll, el('div', { class: 'ch-side' },
+        el('h3', {}, T('cx.ta.worn')), el('dl', { class: 'ch-dl' }, Charms.SLOTS.map((s) => [el('dt', {}, name(s)), el('dd', {}, mine[s] ? nameOf(mine[s]) : '–')]), sets.map((s) => [el('dt', {}, L(Db.SETS[s.set].n)), el('dd', {}, T('cx.ch.count', { n: s.count }))])),
+        el('p', { class: 'hint' }, T('cx.ta.hover')),
+        btn('small ghost', T(page ? 'cx.ta.again' : 'cx.ta.take'), () => { Object.assign(st, { picOpen: true, res: null, edit: null }); render(); })))));
+    }
     if (st.edit) out.push(charmEdit(st.edit, name(slot), st.image, () => { st.edit = null; st.fixing = false; render(); }, (it) => keep(it, st.res && st.res.image)));
     else if (st.res && st.res.item) {
       const it = st.res.item;
@@ -423,17 +456,17 @@
         el('div', { class: 'ch-check two' }, st.res.image ? el('img', { class: 'ch-tipshot', src: st.res.image, alt: '' }) : null, el('div', { class: 'ch-item r-rare' }, body(it))),
         el('div', { class: 'row-end' }, el('b', { class: 'ch-ask' }, T('ch.confirm')), btn('small ghost', T('ch.again'), () => start(slot)), btn('small', T('ch.fix'), () => { st.edit = it; st.image = st.res.image; render(); }), btn('primary', T('cx.ch.ok'), () => keep(it, st.res.image)))));
       if (st.rest) out.push(card(true));
-    } else if (st.open || !Object.keys(mine).length) out.push(card(false));
+    } else if (firstPic || st.picOpen) out.push(talismanCard());
+    else if (st.open || !Object.keys(mine).length) out.push(card(false));
     function card(rest) {
       return captureCard({ title: T('ch.now', { slot: name(slot) }), steps: [T('cx.ch.1'), T(slot === 'seal' ? 'cx.ch.2seal' : 'cx.ch.2', { slot: name(slot) }), T('cx.ch.3')], kind: 'charm', rest, done: got, go: T(rest ? 'ch.rest' : 'ch.itemGo', { slot: name(slot) }), hint: T('ch.waitItem', { slot: name(slot) }),
         cancel: () => { st.open = false; st.rest = false; st.miss = false; render(); },
         extra: st.miss ? el('div', { class: 'cx-miss' }, el('p', { class: 'ch-warn' }, T('ch.notRead')), btn('small', T('ch.byHand'), () => { st.edit = blankCharm(slot); st.image = st.res && st.res.image; st.miss = false; render(); })) : el('div', {}, btn('small ghost', T('ch.byHand'), () => { st.edit = blankCharm(slot); st.image = null; render(); })) });
     }
-    const pics = D4Chars.pics().charms || (D4Chars.pics().charms = {});
     const got1 = Charms.SLOTS.filter((s) => mine[s]);
     if (got1.length) {
       out.push(el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.mine')), el('div', { class: 'ch-gear' }, got1.map((s) => el('div', { class: `ch-card r-${s === 'seal' ? 'unique' : 'rare'}` }, el('div', { class: 'uq-pop-label' }, name(s)), body(mine[s]),
-        el('div', { class: 'ch-cardact' }, btn('small ghost', T('ch.fix'), () => { st.slot = s; st.res = null; st.edit = mine[s]; st.image = pics[s]; st.fixing = true; render(); }), btn('small ghost', T('ch.again'), () => start(s)), btn('small ghost', T('ch.ed.remove'), () => { st.slot = s; keep(null); })))))));
+        el('div', { class: 'ch-cardact' }, btn('small ghost', T('ch.fix'), () => fix(s)), btn('small ghost', T('ch.again'), () => start(s)), btn('small ghost', T('ch.ed.remove'), () => { st.slot = s; keep(null); })))))));
     }
     const stats = B.charmStats(mine, char.setExtra);
     if (stats.sets.length) out.push(el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.sets')), el('p', { class: 'hint' }, T('cx.ch.setsHint')), stats.sets.map((s) => {
@@ -519,6 +552,7 @@
   // ---- wiring ----
   document.addEventListener('d4:language', render);
   D4Chars.tabs = tabs;
+  D4Chars.go = (id) => { if (SUBS.includes(id) && id !== sub) go(id); };
   let shown = null;
   document.addEventListener('d4:char', () => {
     const c = D4Chars.char();

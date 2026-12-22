@@ -87,15 +87,25 @@ function parseCharacter(lines, width) {
 }
 const nameIn = (t) => (t.match(/[\p{Lu}\p{N}]{3,}/gu) || []).filter((w) => /\p{L}{3}/u.test(w));
 
+const areaOf = (img, a) => { const { width, height } = img.getSize(); return cropTo(img, a.x * width, a.y * height, (a.x + a.w) * width, (a.y + a.h) * height).img; };
+/** Is most of the character panel inside the area? */
+function holdsPanel(img, area) {
+  if (!area) return true;
+  const b = panelBox(img), { width, height } = img.getSize();
+  const over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (b1 - b0);
+  return over(area.x * width, (area.x + area.w) * width, b.x, b.x + b.w) * over(area.y * height, (area.y + area.h) * height, b.y, b.y + b.h) >= 0.6;
+}
+/** The talisman page is a picture only: it has no text to read, its pieces are read one by one. */
+function readTalisman(img, area = null) {
+  if (!holdsPanel(img, area)) return { found: false, image: jpeg(areaOf(img, area), 900) };
+  const b = panelBox(img);
+  return { found: true, image: jpeg(cropTo(img, b.x, b.y, b.x + b.w, b.y + b.h).img, 900) };
+}
+
 /** area: the part of the screen the player framed, as shares of it. The panel is always read at its usual place. */
 async function readCharacter(img, cache, area = null) {
   const b = panelBox(img);
-  if (area) {
-    const { width, height } = img.getSize();
-    const over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (b1 - b0);
-    const seen = over(area.x * width, (area.x + area.w) * width, b.x, b.x + b.w) * over(area.y * height, (area.y + area.h) * height, b.y, b.y + b.h);
-    if (seen < 0.6) return { name: '', title: '', stats: {}, found: false, image: jpeg(cropTo(img, area.x * width, area.y * height, (area.x + area.w) * width, (area.y + area.h) * height).img, 900) };
-  }
+  if (!holdsPanel(img, area)) return { name: '', title: '', stats: {}, found: false, image: jpeg(areaOf(img, area), 900) };
   const panel = cropTo(img, b.x, b.y, b.x + b.w, b.y + b.h).img;
   debug('panel', panel);
   const W = panel.getSize().width;
@@ -297,4 +307,4 @@ function slotPoint(cursor, width, H) {
   return { x: clamp((cursor.x - (width - PANEL.w * H)) / (PANEL.w * H), 0, 1), y: clamp(cursor.y / (PANEL.h * H), 0, 1) };
 }
 
-module.exports = { readCharacter, readItem, parseCharacter, windowEnd, PANEL };
+module.exports = { readCharacter, readTalisman, readItem, parseCharacter, windowEnd, PANEL };

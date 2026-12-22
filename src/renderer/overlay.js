@@ -40,7 +40,7 @@
     if (t.kind === 'board') { const b = (char.paragon || [])[t.slot]; const d = b && boardOf(b.id); return `${T('cx.pa.board', { n: t.slot + 1 })}${d ? ` · ${L(d.n)}` : ''}`; }
     if (t.kind === 'merc') return L(Db.MERCS[t.which].n);
     if (t.kind === 'season') return L(Db.SEASON.name);
-    return T(t.kind === 'char' ? 'ov.char' : 'ov.skills');
+    return T({ char: 'ov.char', talisman: 'ov.talisman' }[t.kind] || 'ov.skills');
   }
   const treeOf = (t) => (t.kind === 'skills' ? Db.CLASSES[t.which].tree : t.kind === 'merc' ? Db.MERCS[t.which].tree : Db.SEASON.tree);
 
@@ -101,18 +101,22 @@
     const again = () => pick(t);
     const quit = () => { said = null; show({ name: 'home' }); };
     if (!found) {
-      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'cx.pa.miss' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
+      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', talisman: 'ov.missTalisman', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'cx.pa.miss' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
         res.image ? el('img', { class: 'ov-shot', src: res.image, alt: '' }) : null,
         el('div', { class: 'ov-row' }, btn('primary', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
     }
-    const { body, save } = ({ item: itemView, charm: itemView, char: charView, board: boardView }[t.kind] || treeView)();
-    return [el('b', {}, view.slot !== t.slot ? T(`ch.s.${view.slot}`) : nameOf(t)), body, el('div', { class: 'ov-row' }, btn('primary', T('ch.save'), save), btn('', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
+    const { body, save } = ({ item: itemView, charm: itemView, char: charView, talisman: talismanView, board: boardView }[t.kind] || treeView)();
+    return [el('b', {}, view.slot !== t.slot ? T(`ch.s.${view.slot}`) : nameOf(t)), body, el('div', { class: 'ov-row ov-stay' }, btn('primary', T('ch.save'), save), btn('', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
   }
 
   async function keep(saved, more) {
     const { target: t } = view;
-    const c = await saved;
-    if (!c || c.error) { main.prepend(el('p', { class: 'ch-warn' }, T('ch.err.save'))); return; }
+    const c = await saved.catch(() => null);
+    if (!c || c.error) {
+      const row = $('.ov-stay');
+      if (row && !$('.ov-failed')) row.prepend(el('p', { class: 'ch-warn ov-failed' }, T('ch.err.save')));
+      return;
+    }
     char = c;
     const done = view.slot !== t.slot ? T(`ch.s.${view.slot}`) : nameOf(t);
     said = { text: `✓ ${T('ov.saved', { name: done })}${more ? ` ${more}` : ''}` };
@@ -143,7 +147,7 @@
         it.stats.map(lineOf), it.power ? el('p', { class: 'ch-power' }, it.power.text) : null),
       el('p', { class: 'hint' }, T('ov.fixLater')),
     ];
-    const old = charm ? null : char.gear[view.slot];
+    const old = (charm ? char.charms || {} : char.gear)[view.slot];
     const save = () => keep(api.charsSetItem(char.id, view.slot, { ...it, point: res.panel || (old && old.point) || null, at: Date.now() }, res.image || undefined, charm ? 'charm' : 'item'));
     return { body, save };
   }
@@ -158,6 +162,11 @@
       save: () => keep(api.charsSave({ id: char.id, title: res.title || undefined, stats: { ...char.stats, ...res.stats }, image: res.image })),
     };
   }
+
+  const talismanView = () => ({
+    body: [el('img', { class: 'ov-shot', src: view.res.image, alt: '' }), el('p', { class: 'hint' }, T('ov.talismanHint'))],
+    save: () => keep(api.charsSaveTalisman(char.id, view.res.image)),
+  });
 
   function treeView() {
     const { target: t, res } = view;

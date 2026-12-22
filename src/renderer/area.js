@@ -81,7 +81,7 @@
   function words() {
     document.documentElement.lang = lang;
     $('#ar-title').textContent = info.label;
-    $('#ar-how').textContent = info.rest ? T('ar.rest') : T(info.hover ? 'ar.hover' : info.kind === 'skills' ? 'ar.tree' : info.kind === 'board' ? 'ar.board' : 'ar.page');
+    $('#ar-how').textContent = info.rest ? T('ar.rest') : T(info.hover ? 'ar.hover' : info.kind === 'skills' ? 'ar.tree' : info.kind === 'talisman' ? 'ar.talisman' : info.kind === 'board' ? 'ar.board' : 'ar.page');
     $('#ar-key').textContent = info.key ? T(info.hover ? 'ar.keyHover' : 'ar.key', { key: info.key }) : '';
     $('#ar-move').textContent = `✥ ${T('ar.move')}`;
     go.textContent = T('ar.go');

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('d4', {
   charsSave: (patch) => ipcRenderer.invoke('chars:save', patch),
   charsSetItem: (id, slot, item, image, kind) => ipcRenderer.invoke('chars:setItem', id, slot, item, image, kind),
   charsSavePart: (id, part, value) => ipcRenderer.invoke('chars:savePart', id, part, value),
+  charsSaveTalisman: (id, image) => ipcRenderer.invoke('chars:saveTalisman', id, image),
   charsRemove: (id) => ipcRenderer.invoke('chars:remove', id),
   charsWait: (kind, backToGame, note, rest, which) => ipcRenderer.invoke('chars:wait', kind, backToGame, note, rest, which),
   charsCancel: () => ipcRenderer.invoke('chars:cancel'),

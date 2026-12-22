@@ -641,6 +641,8 @@ input[type="range"] { accent-color: var(--accent); }
 .ch-spot.has { border: 2px solid transparent; background: none; }
 .ch-doll.none .ch-spot.has { border-color: var(--r); background: color-mix(in srgb, var(--r) 18%, transparent); }
 .ch-spot:hover, .ch-spot:focus-visible { outline: none; border: 2px solid var(--r, #fff); box-shadow: 0 0 16px -2px var(--r, #fff); }
+.cx-talisman .ch-spot { width: 14%; height: 15.5%; border-radius: 26%; }
+.r-set { --r: #3ddc4a; }
 .ch-dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; margin: 12px 0 0; font-size: 14px; max-width: 320px; }
 .ch-dl dt { color: var(--muted); } .ch-dl dd { margin: 0; text-align: right; font-weight: 600; color: #ffe9a8; font-variant-numeric: tabular-nums; }
 .ch-gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }

@@ -27,6 +27,7 @@ function create(ctx) {
   let charId = null;
   let target = null; // what is being captured: { id, kind, slot, which, rest, label }
   let folded = false;
+  let away = false; // out of the screen while the selector is open, see park()
   let watch = null; // follows the mouse while the selector is open
   let taking = false;
 
@@ -59,13 +60,23 @@ function create(ctx) {
     const home = screen.getPrimaryDisplay().workArea;
     return { ...(seen ? at : { x: home.x + 24, y: home.y + 120 }), ...size };
   }
-  const refit = () => { if (alive(win)) win.setBounds(place()); };
+  // Out of every screen. The overlay must never be hidden: on Windows, a window that can't be focused stops
+  // receiving mouse presses once it has been hidden and shown again.
+  function park(on) {
+    away = on;
+    if (!alive(win)) return;
+    if (!on) { refit(); return; }
+    const left = Math.min(...screen.getAllDisplays().map((d) => d.bounds.x));
+    win.setBounds({ ...place(), x: left - 4000 });
+  }
+  const refit = () => { if (alive(win) && !away) win.setBounds(place()); };
 
   function open(id) {
     if (!ctx.character(id)) return false;
     charId = id;
-    if (alive(win)) { closeArea(); tell(win, 'overlay:char', { id }); win.showInactive(); state(); return true; }
+    if (alive(win)) { closeArea(); tell(win, 'overlay:char', { id }); state(); return true; }
     folded = false;
+    away = false;
     win = make('overlay.html', place());
     const mine = win;
     win.once('ready-to-show', () => { if (alive(mine)) mine.showInactive(); });
@@ -78,7 +89,7 @@ function create(ctx) {
   // the window follows the mouse until the button is released
   let grab = null;
   function drag(what) {
-    if (!alive(win)) return;
+    if (!alive(win) || away) return;
     const m = screen.getCursorScreenPoint();
     if (what === 'move' || what === 'size') { grab = { what, m, b: win.getBounds() }; return; }
     if (!grab) return;
@@ -102,7 +113,7 @@ function create(ctx) {
     // the app's own window must not be in the picture
     const main = ctx.mainWindow();
     if (alive(main) && main.isVisible() && !main.isMinimized() && screen.getDisplayMatching(main.getBounds()).id === display.id) main.minimize();
-    win.hide();
+    park(true);
     area = make('area.html', display.bounds);
     const mine = area;
     mine.display = display;
@@ -147,7 +158,7 @@ function create(ctx) {
     if (alive(w)) w.destroy();
     if (globalShortcut.isRegistered(ctx.key)) globalShortcut.unregister(ctx.key);
     ctx.hotkeys();
-    if (alive(win)) win.showInactive();
+    park(false);
   }
 
   async function take(r) {

@@ -428,16 +428,17 @@
     overlayFor = id;
     for (const e of document.querySelectorAll('[data-overlay]')) e.firstChild.checked = e.dataset.overlay === id;
   });
-  // the overlay saved something
-  api.onCharsChanged(async ({ id }) => {
+  // the overlay saved something: show it, in its own subtab
+  api.onCharsChanged(async ({ id, sub }) => {
     await refresh();
+    if (mode === 'view' && char && char.id !== id) await openChar(id);
     if (!char || char.id !== id) return;
     const c = list.find((x) => x.id === id);
     if (!c) return;
     char = c;
     const p = await api.charsPictures(id);
     if (p && !p.error && char.id === id) pics = p;
-    if (mode === 'view') show('view');
+    if (mode === 'view') { show('view'); D4Chars.go(sub); }
   });
   function viewChar() {
     const missing = slots().filter((s) => !char.gear[s]);

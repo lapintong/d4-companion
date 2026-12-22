@@ -83,7 +83,7 @@ function open(root) {
       for (const slot of Object.keys(c.gear)) items[slot] = picture(id, `item-${slot}`);
       const charms = {};
       for (const slot of Object.keys(c.charms || {})) charms[slot] = picture(id, `charm-${slot}`);
-      return { portrait: picture(id, 'portrait'), items, charms };
+      return { portrait: picture(id, 'portrait'), talisman: picture(id, 'talisman'), items, charms };
     },
     file: (id, name) => path.join(dirOf(id), `${name}.jpg`),
     /** Creates (no id) or updates a character's name, class, stats and picture. Its gear is left alone. */
@@ -111,6 +111,15 @@ function open(root) {
       const c = read(id);
       if (value === null) delete c[part]; else c[part] = PARTS[part](value);
       c.updated = Date.now();
+      return write(c);
+    },
+    /** The picture of the talisman page; `talisman` in the character says when it was taken. */
+    saveTalisman(id, image) {
+      const bytes = imgBytes(image);
+      if (!bytes) throw new Error('bad picture');
+      const c = read(id);
+      fs.writeFileSync(path.join(dirOf(id), 'talisman.jpg'), bytes);
+      c.talisman = c.updated = Date.now();
       return write(c);
     },
     /** kind: 'item' (gear) or 'charm' (talisman) */
