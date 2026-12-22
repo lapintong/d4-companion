@@ -253,9 +253,9 @@
   }
   const HUE = { n: ['#6e6a68', '#33302f'], m: ['#5b8ee6', '#1d315c'], r: ['#e8c41c', '#57480a'], l: ['#f0812a', '#5a2508'], s: ['#ff5a1f', '#3c100c'], g: ['#8d9393', '#25292a'] };
   /** def: treedb's board; b: { rot, on }; range: cells reached by the glyph. U: size of a cell. */
-  function board(def, b, range, icons, U, french) {
+  function board(def, b, range, icons, U, french, scale = 2) {
     const N = B.N, S = N * U;
-    const [c, g] = sheet(S, S, 2);
+    const [c, g] = sheet(S, S, scale);
     ground(g, S, S, 'rgba(12,11,11,.45)');
     const on = new Set(b.on), place = {}, at = {};
     for (const [k, id] of Object.entries(def.cells)) { const t = B.turned(Number(k), b.rot); at[t] = { k: Number(k), id, on: on.has(Number(k)) }; place[k] = [((t % N) + 0.5) * U, (Math.floor(t / N) + 0.5) * U]; }

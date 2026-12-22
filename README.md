@@ -49,6 +49,8 @@ installs it for you. With the portable version, it opens the download page.
   Damage Calc or AusCraft Theorycraft.
 - **Paragon boards and glyphs**: each board is turned and filled from its screenshot and can only be used once. Choose the glyph in the
   board and change its level at any time. Global Stats shows how much gear, skills, Paragon, talisman, mercenary and season each weigh.
+- **Full Paragon tree and skill tree**: once your 5 boards, or the 3 parts of your skill tree, are captured, a button puts them together
+  into one interactive tree. Zoom, move around, add or remove points, turn or move boards, undo: the recap and Global Stats follow.
 - **Drawn like in the game**: the skill tree, Paragon boards, mercenaries and seasonal board look as they do in Diablo IV. The icons
   come from your own screenshots, so a skill without its icon has not been captured yet. Every screenshot is kept, and each
   subtab shows what is done, what is missing and what to capture next.
@@ -137,6 +139,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
 - **Plateaux de Parangon et glyphes** : chaque plateau est pivoté et rempli d'après sa capture et ne peut servir qu'une fois. Choisissez le
   glyphe dans le plateau et changez son niveau à tout moment. Statistiques globales montre ce que pèsent l'équipement, les compétences,
   le Parangon, le talisman, le mercenaire et la saison.
+- **Arbre de Parangon et arbre de compétences complets** : une fois vos 5 plateaux, ou les 3 parties de votre arbre de compétences, capturés,
+  un bouton les réunit en un arbre interactif. Zoomez, déplacez-vous, ajoutez ou retirez des points, pivotez ou déplacez des plateaux,
+  annulez : le récapitulatif et les statistiques globales suivent.
 - **Dessiné comme en jeu** : l'arbre de compétences, les plateaux de Parangon, les mercenaires et le plateau saisonnier ont le même aspect
   que dans Diablo IV. Les icônes viennent de vos propres captures : une compétence sans icône n'a donc pas encore été capturée. Chaque
   capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.

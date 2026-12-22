@@ -72,6 +72,9 @@ const PARTS = {
     id: word(b.id), rot: whole(b.rot, 3) || 0, on: indexes(b.on, 440), glyphOk: !!b.glyphOk,
     glyph: b.glyph && word(b.glyph.id) ? { id: word(b.glyph.id), level: whole(b.glyph.level, 200) || 1 } : null,
   } : null))),
+  skillTree: cleanTree, // the skill tree as it was captured
+  // where each Paragon board sits in the whole tree, in boards
+  paragonTree: (t) => ({ pos: Array.from({ length: 5 }, (_x, i) => { const p = ((t && t.pos) || [])[i]; return Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && Math.abs(n) <= 9) ? [...p] : null; }) }),
   setExtra(e) {
     const out = {};
     for (const [k, v] of Object.entries(e || {}).slice(0, 60)) if (/^\d{1,3}$/.test(k) && Number.isInteger(Number(v)) && Math.abs(v) <= 5) out[k] = Number(v);
@@ -156,7 +159,7 @@ function open(root) {
       if (patch.title !== undefined) c.title = str(patch.title, 60);
       if (patch.cls !== undefined) {
         if (c.cls && c.cls !== patch.cls) { // they belong to the class
-          delete c.skills; delete c.paragon;
+          delete c.skills; delete c.paragon; delete c.paragonTree; delete c.skillTree;
           for (const key of ['skills', 0, 1, 2, 3, 4]) keepShot(c, { key: key === 'skills' ? key : `board-${key}`, clear: true });
         }
         c.cls = str(patch.cls, 16);
@@ -183,6 +186,7 @@ function open(root) {
       const list = Array.from({ length: 5 }, (_x, i) => (c.paragon || [])[i] || null);
       [list[a], list[b]] = [list[b], list[a]];
       c.paragon = PARTS.paragon(list);
+      delete c.paragonTree; // it is put together again
       if (a !== b) swapShots(c, a, b);
       c.updated = Date.now();
       return write(c);

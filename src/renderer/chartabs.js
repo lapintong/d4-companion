@@ -1,4 +1,4 @@
-/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Tiers, D4Uniques */
+/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Paragon, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -10,6 +10,7 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const box = $('#cx-main'), pop = $('#ch-pop'), sheet = $('#ch-main'), panel = $('#tab-chars');
   const SUBS = ['chars', 'skills', 'paragon', 'charms', 'mercs', 'season', 'global'];
+  const Tree = D4Paragon;
   const SRC_TAB = { gear: 'chars', skills: 'skills', paragon: 'paragon', charms: 'charms', merc: 'mercs', season: 'season' };
   const GROUPS = ['core', 'offense', 'defense', 'skills', 'other'];
   const fr = () => lang() === 'fr';
@@ -50,6 +51,7 @@
     char = D4Chars.char();
     const views = { skills: viewSkills, paragon: viewParagon, charms: viewCharms, mercs: viewMercs, season: viewSeason, global: viewGlobal };
     const y = panel.scrollTop;
+    pop.hidden = true; // what was under the mouse is drawn again
     box.replaceChildren(el('div', { class: 'card-plain' }, D4Chars.head()), ...views[sub]().flat().filter(Boolean));
     panel.scrollTop = y;
     keyLines();
@@ -185,7 +187,7 @@
   }
   const nodeText = (n, rank) => L(n.ranks ? n.ranks[Math.max(0, Math.min(rank, n.ranks.length) - 1)] : n.d);
   /** opt: { kind, kx, ky: screen units per game unit, up: y goes up, size, shots, pics, change(picks) } */
-  function treeView(tree, picks, opt) {
+  function treeDrawing(tree, picks, opt) {
     const { kx, ky } = opt;
     const P = tree.nodes.map((n) => [n.x * kx, n.y * ky * (opt.up ? -1 : 1)]);
     const pad = 80 * opt.size;
@@ -199,7 +201,7 @@
       const rank = picks[i] || 0;
       const shape = n.t === 'skill' ? svg('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r }) : big.has(i) || (opt.kind === 'season' && n.m === 3) ? svg('rect', { x: x - r * 0.72, y: y - r * 0.72, width: r * 1.44, height: r * 1.44, transform: `rotate(45 ${x} ${y})` }) : svg('circle', { cx: x, cy: y, r });
       const g = svg('g', { class: `cx-n t-${n.t}${rank ? ' on' : ''}`, tabindex: 0, role: 'button', 'aria-pressed': String(!!rank), 'aria-label': `${L(n.n)}${n.m > 1 ? ` ${rank}/${n.m}` : ''}` }, shape);
-      const set = (to) => {
+      const set = opt.set ? (to) => opt.set(i, to) : (to) => {
         const next = { ...picks };
         if (to > 0) { next[i] = Math.min(to, n.t === 'skill' ? 60 : n.m); if (n.g !== undefined) tree.nodes.forEach((o, k) => { if (k !== i && o.g === n.g) delete next[k]; }); } else delete next[i];
         opt.change(next);
@@ -210,29 +212,43 @@
       tip(g, () => {
         const of = n.t === 'mod' && tree.nodes.find((o) => o.t === 'skill' && o.p === n.p);
         return [el('div', { class: 'uq-pop-label' }, of ? L(of.n) : T(`cx.kind.${n.t}`)), el('div', { class: 'ch-name' }, L(n.n)), n.m > 1 ? el('div', { class: 'uq-pop-type' }, T('cx.rank', { n: rank, max: n.m })) : null, ...lines(nodeText(n, rank || 1))];
-      });
+      }, 'r-rare');
       return g;
     });
     const s = svg('svg', { viewBox: `${x0} ${y0} ${w} ${h}`, class: 'cx-tree' }, nodes);
     const draw = el('div', { class: `cx-draw${opt.fit ? ' fit' : ''}` });
+    draw.append(s);
+    const old = opt.st && opt.st.cv; // the last drawing stays until the new one is ready
+    if (old) draw.prepend(old);
+    Look.open(opt.shots, opt.pics).then((shots) => {
+      const cv = Look.tree(tree, P.map(([x, y]) => [x - x0, y - y0]), picks, { kind: opt.kind, w, h, unit: opt.size, shots, big, names: (n) => L(n.n) });
+      if (old && old.parentNode === draw) old.replaceWith(cv); else draw.prepend(cv);
+      if (opt.st) opt.st.cv = cv;
+    });
+    return { draw, w, h, P: P.map(([x, y]) => [x - x0, y - y0]) };
+  }
+  function treeView(tree, picks, opt) {
+    const { draw, w, h, P } = treeDrawing(tree, picks, opt);
     draw.style.width = `${w}px`;
     draw.style.aspectRatio = `${w} / ${h}`;
-    draw.append(s);
-    Look.open(opt.shots, opt.pics).then((shots) => draw.prepend(Look.tree(tree, P.map(([x, y]) => [x - x0, y - y0]), picks, { kind: opt.kind, w, h, unit: opt.size, shots, big, names: (n) => L(n.n) })));
     const view = el('div', { class: 'cx-treebox' });
     view.append(draw);
     const first = Object.keys(picks).map(Number).filter((i) => P[i]);
     setTimeout(() => {
       if (opt.at) { view.scrollTop = opt.at[0]; view.scrollLeft = opt.at[1]; } else {
-        const cy = first.length ? Math.min(...first.map((i) => P[i][1])) - y0 - 80 : -y0 - view.clientHeight / 2;
+        const cy = first.length ? Math.min(...first.map((i) => P[i][1])) - 80 : (h - view.clientHeight) / 2;
         view.scrollTop = cy;
-        const cx = first.length ? first.reduce((t, i) => t + P[i][0], 0) / first.length - x0 : w / 2;
+        const cx = first.length ? first.reduce((t, i) => t + P[i][0], 0) / first.length : w / 2;
         view.scrollLeft = cx - view.clientWidth / 2;
       }
     }, 0);
     view.addEventListener('scroll', () => opt.scrolled && opt.scrolled([view.scrollTop, view.scrollLeft]));
     return view;
   }
+
+  // once everything is captured: the button that makes the big tree, then the choice between it and the captures
+  const readyCard = (title, hint, go, click) => el('div', { class: 'card-plain cx-gen' }, el('div', {}, el('h3', {}, T(title)), el('p', { class: 'hint' }, T(hint))), btn('primary', T(go), click));
+  const tabsOf = (st, ...names) => el('div', { class: 'cx-inline cx-ptabs' }, names.map((k, i) => el('button', { type: 'button', class: `chip${st.open === !i ? ' on' : ''}`, 'aria-pressed': String(st.open === !i), on: { click: () => { st.open = !i; render(); } } }, T(k))));
 
   /** A tree subtab: capture first when it is empty, then the simulator and what it gives. */
   function treePart({ id, tree, saved, kind, which, store, view, text }) { // id: also the key of its pictures
@@ -242,7 +258,10 @@
     const empty = !Object.keys(cur.picks).length;
     const tall = kind === 'skills';
     const put = async (picks, seen, more, shot) => {
-      if (!(await store({ for: sigOf(tree), picks, seen: seen || cur.seen }, shot))) return;
+      const value = { for: sigOf(tree), picks, seen: seen || cur.seen };
+      if (!(await store(value, shot))) return;
+      if (shot && !shot.clear && char.skillTree && tall) await save('skillTree', value); // what "back to my captures" goes back to
+      if (shot && shot.clear && char.skillTree && tall) await save('skillTree', null);
       Object.assign(st, { open: false }, more || {});
       render();
     };
@@ -263,6 +282,12 @@
     const next = parts.find((x) => !x.done);
     const shots = shotsOf(id), pics = picsOf(id);
     out.push(guide(text.title, parts.map((x) => ({ name: T(`cx.gu.${x.id}`), done: x.done, part: x.seen, on: !!next && x === next, pics: pics.filter((src, i) => src && x.nodes.filter((k) => shots[i].seen.includes(k)).length > x.nodes.length * 0.15), click: null })), T(tall ? 'cx.gu.hintTall' : 'cx.gu.hint')));
+    if (tall && !next && !old) {
+      const big = (st.big = st.big || { open: !!char.skillTree, undo: [], redo: [] });
+      if (char.skillTree) out.push(tabsOf(big, 'cx.st.tab', 'cx.st.captures'));
+      else out.push(readyCard('cx.st.ready', 'cx.st.readyHint', 'cx.st.go', async () => { if (await save('skillTree', { for: sigOf(tree), picks: cur.picks, seen: cur.seen })) { Object.assign(big, { open: true, undo: [], redo: [], view: null }); render(); } }));
+      if (char.skillTree && big.open) { out.push(skillTreeCard(tree, cur, big, view, (p) => put(p), shots, pics)); return { nodes: out, picks: cur.picks }; }
+    }
     if (((empty && !cur.seen.length && !st.hand) || st.open) && next) {
       out.push(captureCard({ title: tall ? T('cx.gu.next', { part: T(`cx.gu.${next.id}`) }) : null, steps: tall ? [T(`cx.gu.do.${next.id}`), T('cx.sk.2'), ...(next.id === 'bottom' ? [] : [T('cx.sk.3')])] : text.steps, kind, which, done: got, go: text.go, hint: text.hint, cancel: () => { st.open = false; st.hand = true; st.miss = null; render(); },
         extra: st.miss ? el('div', { class: 'cx-miss' }, el('p', { class: 'ch-warn' }, text.miss), el('img', { class: 'ch-tipshot', src: st.miss, alt: '' })) : null }));
@@ -318,6 +343,13 @@
   }
 
   // ---- Paragon ----
+  const NODE_CLS = { m: 'r-magic', r: 'r-rare', l: 'r-legendary' };
+  function nodeTip(n, at) {
+    const need = n.q ? n.q.map(([a, base, per]) => `${num(base + per * at)} ${T(`ch.st.${a}`)}`).join(' + ') : '';
+    const stat = ([i, v]) => R.fill(L(Db.STATS[i]), [v], lang());
+    return [el('div', { class: 'uq-pop-label' }, T(`cx.pa.k.${n.r}`)), n.n ? el('div', { class: 'ch-name' }, L(n.n)) : null, ...(n.a || []).map((a) => statText('ch-stat', stat(a))), ...(n.d ? lines(L(n.d)) : []),
+      n.b ? statText('ch-stat', `${T('cx.pa.bonus', { need })} ${n.b.map((i) => stat(n.a[i])).join(', ')}`) : null];
+  }
   function boardView(def, b, bar, glyphLevel, change) {
     const U = 40, N = B.N;
     const range = glyphLevel ? B.inRange(def, glyphLevel) : new Set();
@@ -334,12 +366,7 @@
       const pickGlyph = () => { const s = document.getElementById('cx-glyph'); s.focus(); try { s.showPicker(); } catch { /* it has the focus */ } };
       g.addEventListener('click', () => (n.r === 's' && on.has(c) ? pickGlyph() : flip()));
       g.addEventListener('contextmenu', (e) => { e.preventDefault(); if (n.r === 's' && on.has(c)) flip(); });
-      tip(g, () => {
-        const need = n.q ? n.q.map(([a, base, per]) => `${num(base + per * b.at)} ${T(`ch.st.${a}`)}`).join(' + ') : '';
-        const stat = ([i, v]) => R.fill(L(Db.STATS[i]), [v], lang());
-        return [el('div', { class: 'uq-pop-label' }, T(`cx.pa.k.${n.r}`)), n.n ? el('div', { class: 'ch-name' }, L(n.n)) : null, ...(n.a || []).map((a) => statText('ch-stat', stat(a))), ...(n.d ? lines(L(n.d)) : []),
-          n.b ? statText('ch-stat', `${T('cx.pa.bonus', { need })} ${n.b.map((i) => stat(n.a[i])).join(', ')}`) : null];
-      });
+      tip(g, () => nodeTip(n, b.at), NODE_CLS[n.r]);
       s.append(g);
     }
     const draw = el('div', { class: 'cx-draw fit' }, s);
@@ -385,7 +412,18 @@
       Object.assign(st, { miss: null, open: false, noFit: false, twice: slot !== at ? { at, slot, name } : null });
       render();
     };
-    const goTo = (i) => { Object.assign(st, { at: i, open: false, miss: null, noFit: false, twice: null }); render(); };
+    // the whole tree, once the five boards are known
+    const complete = all.every((x) => x && x.glyphOk);
+    const tr = (st.tree = st.tree || { open: !!char.paragonTree, undo: [], redo: [], cv: new Map() });
+    const inTree = complete && !!char.paragonTree && tr.open;
+    const generate = async () => {
+      const made = Tree.arrange(char.cls, all);
+      if (!made) { toast(T('cx.pt.fail'), '', '#ff7b7b'); return; }
+      if (!(await save('paragonTree', { pos: made.pos }))) return;
+      Object.assign(tr, { open: true, unsure: made.unsure, undo: [], redo: [], view: null, sel: null, moving: false });
+      render();
+    };
+    const goTo = (i) => { Object.assign(st, { at: i, open: false, miss: null, noFit: false, twice: null }); tr.focus = i; tr.sel = i; tr.moving = false; render(); };
     const steps = all.map((x, i) => {
       const d = x && C.boards.find((y) => y.id === x.id);
       return { name: `${T('cx.pa.board', { n: i + 1 })}${d ? ` · ${L(d.n)}` : ''}`, done: !!(x && x.glyphOk), part: x && !x.glyphOk ? 0.5 : 0, note: true, on: i === at, pics: picsOf(`board-${i}`).filter(Boolean), click: () => goTo(i) };
@@ -414,6 +452,13 @@
       Object.assign(st, { twice: null, open: false });
       render();
     };
+    if (complete) {
+      out.push(char.paragonTree ? tabsOf(tr, 'cx.pt.tab', 'cx.pt.boards') : readyCard('cx.pt.ready', 'cx.pt.readyHint', 'cx.pt.go', generate));
+    }
+    if (inTree) {
+      const stats = B.paragonStats(char.cls, all, B.attributes(char));
+      return [...out, treeCard(C, all, stats, tr, generate), glyphList(C, all, stats), recapCard(T('cx.pa.recap', { n: stats.points }), stats, T('cx.pa.none'), T(Object.keys(char.stats || {}).length ? 'cx.pa.recapHint' : 'cx.pa.recapHint2'))];
+    }
     if (st.twice && st.twice.at === at && all[st.twice.slot]) out.push(el('div', { class: 'card-plain ch-warn' }, el('span', {}, T('cx.pa.twice', { name: st.twice.name, n: st.twice.slot + 1 })), btn('small', T('cx.pa.move', { n: at + 1 }), move)));
     if (st.noFit) out.push(el('div', { class: 'card-plain ch-warn' }, el('span', {}, T('cx.pa.noFit'))));
     if (!b || st.open) {
@@ -438,6 +483,255 @@
     out.push(glyphList(C, all, stats));
     out.push(recapCard(T('cx.pa.recap', { n: stats.points }), stats, T('cx.pa.none'), T(Object.keys(char.stats || {}).length ? 'cx.pa.recapHint' : 'cx.pa.recapHint2')));
     return out;
+  }
+
+  // ---- a big tree to look around in: drag, wheel, keys, full window ----
+  const tool = (text, title, click, off) => btn('small ghost', text, click, { title, 'aria-label': title, disabled: !!off });
+  /** st: { view, full, undo, redo } is kept from one drawing to the next. world, of W x H, is moved inside port. */
+  function viewer(st, port, world, W, H, opt) {
+    const show = () => { world.style.transform = `translate(${st.view.x}px,${st.view.y}px) scale(${st.view.k})`; };
+    const size = () => [port.clientWidth || 1000, port.clientHeight || 640];
+    const fit = (l, t, w, h) => { const [pw, ph] = size(), k = Math.min(1.6, (pw - 30) / w, (ph - 30) / h); st.view = { k, x: (pw - w * k) / 2 - l * k, y: (ph - h * k) / 2 - t * k }; show(); };
+    const whole = () => { const e = opt.edge || 0; fit(-e, -e, W + 2 * e, H + 2 * e); };
+    const zoom = (f, cx, cy) => {
+      const [pw, ph] = size(), v = st.view, k = Math.min(2.5, Math.max(0.08, v.k * f)), px = cx ?? pw / 2, py = cy ?? ph / 2;
+      st.view = { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
+      show();
+    };
+    const full = (on) => { st.full = on; st.view = null; render(); };
+    port.addEventListener('wheel', (e) => { e.preventDefault(); const r = port.getBoundingClientRect(); zoom(Math.exp(-e.deltaY / 500), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    let drag = null, dragged = false;
+    port.addEventListener('pointerdown', (e) => { dragged = false; if (e.button < 2) drag = { x: e.clientX, y: e.clientY, vx: st.view.x, vy: st.view.y }; });
+    port.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!dragged) { if (Math.hypot(dx, dy) < 5) return; dragged = true; port.setPointerCapture(e.pointerId); port.classList.add('drag'); }
+      st.view = { ...st.view, x: drag.vx + dx, y: drag.vy + dy };
+      show();
+    });
+    const drop = () => { drag = null; port.classList.remove('drag'); };
+    port.addEventListener('pointerup', drop);
+    port.addEventListener('pointercancel', drop);
+    // the end of a drag isn't a click
+    port.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
+    port.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key], ctrl = e.ctrlKey && e.key.toLowerCase();
+      if (step) { st.view = { ...st.view, x: st.view.x + step[0], y: st.view.y + step[1] }; show(); } else if (e.key === '0') whole();
+      else if (e.target === port && (e.key === '+' || e.key === '=')) zoom(1.25); else if (e.target === port && e.key === '-') zoom(0.8);
+      else if (ctrl === 'z') opt.undo(); else if (ctrl === 'y') opt.redo(); else if (e.key === 'Escape' && st.full) full(false); else return;
+      e.preventDefault();
+    });
+    return {
+      fit, whole, zoom,
+      tools: () => [tool('−', T('cx.pt.out'), () => zoom(0.8)), tool('+', T('cx.pt.in'), () => zoom(1.25)), tool(T('cx.pt.fit'), T('cx.pt.fit'), whole), tool(T(st.full ? 'cx.pt.small' : 'cx.pt.big'), T(st.full ? 'cx.pt.small' : 'cx.pt.big'), () => full(!st.full)),
+        el('i', {}), tool('↶', T('cx.pt.undo'), opt.undo, !st.undo.length), tool('↷', T('cx.pt.redo'), opt.redo, !st.redo.length)],
+      /** The size is only known once it is on the page. first: where to look the first time. */
+      start(then, first) {
+        if (st.view) show(); else world.style.visibility = 'hidden';
+        requestAnimationFrame(() => {
+          if (!st.view) { if (first) first(); else whole(); }
+          world.style.visibility = '';
+          if (then) then();
+          if (st.full && !port.contains(document.activeElement)) port.focus({ preventScroll: true });
+        });
+      },
+    };
+  }
+
+  // ---- the whole skill tree ----
+  function skillTreeCard(tree, cur, st, view, apply, shots, pics) {
+    const nodes = tree.nodes;
+    const travel = (from, to) => { const p = from.pop(); if (p) { to.push(cur.picks); apply(p); } };
+    const change = (next) => { st.undo.push(cur.picks); st.redo = []; if (st.undo.length > 60) st.undo.shift(); apply(next); };
+    const skillOf = (n) => nodes.findIndex((o) => o.t === 'skill' && o.p === n.p);
+    /** Gives a node a rank: a choice needs its skill, only one choice of a group is kept, and a skill leaves with its choices. */
+    const set = (i, to) => {
+      const n = nodes[i], next = { ...cur.picks };
+      if (to > 0) {
+        next[i] = Math.min(to, n.t === 'skill' ? 60 : n.m || 1);
+        if (n.g !== undefined) nodes.forEach((o, k) => { if (k !== i && o.g === n.g) delete next[k]; });
+        const k = n.t === 'mod' ? skillOf(n) : -1;
+        if (k >= 0 && !next[k]) next[k] = 1;
+      } else { delete next[i]; if (n.t === 'skill') nodes.forEach((o, k) => { if (o.t === 'mod' && o.p === n.p) delete next[k]; }); }
+      st.sel = i;
+      change(next);
+    };
+    const { draw, w, h, P } = treeDrawing(tree, cur.picks, { ...view, kind: 'skills', shots, pics, st, set });
+    draw.className = 'cx-world cx-draw';
+    draw.style.width = `${w}px`;
+    draw.style.height = `${h}px`;
+    const port = el('div', { class: 'cx-port', tabIndex: 0, 'aria-label': T('cx.st.title') }, draw);
+    const v = viewer(st, port, draw, w, h, { undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo) });
+    const mine = Object.keys(cur.picks).map(Number).filter((i) => P[i]);
+    v.start(null, () => {
+      if (!mine.length) { v.whole(); return; }
+      const xs = mine.map((i) => P[i][0]), ys = mine.map((i) => P[i][1]), e = 130;
+      v.fit(Math.min(...xs) - e, Math.min(...ys) - e, Math.max(...xs) - Math.min(...xs) + 2 * e, Math.max(...ys) - Math.min(...ys) + 2 * e);
+    });
+    // the chosen node, with its rank
+    const i = st.sel, n = i !== undefined && nodes[i] && nodes[i].n ? nodes[i] : null;
+    const bar = el('div', { class: 'cx-glyphbar' });
+    if (!n) bar.append(el('p', { class: 'hint' }, T('cx.st.pick')));
+    else {
+      const rank = cur.picks[i] || 0, most = n.t === 'skill' ? 60 : n.m || 1, of = n.t === 'mod' ? nodes[skillOf(n)] : null;
+      const input = el('input', { class: 'uq-search cx-num', type: 'number', min: 0, max: most, value: rank, 'aria-label': T('cx.st.rank') });
+      input.addEventListener('change', () => set(i, Math.min(most, Math.max(0, Math.floor(Number(input.value)) || 0))));
+      bar.append(el('div', { class: 'cx-inline' }, el('b', {}, of ? `${L(of.n)} · ${L(n.n)}` : L(n.n)),
+        most > 1 ? [el('span', {}, T('cx.st.rank')), btn('small ghost', '−', () => set(i, rank - 1), { disabled: !rank, 'aria-label': '−1' }), input, btn('small ghost', '+', () => set(i, rank + 1), { disabled: rank >= most, 'aria-label': '+1' })]
+          : btn('small', T(rank ? 'cx.st.off' : 'cx.st.on'), () => set(i, rank ? 0 : 1))), el('div', { class: 'cx-glyphtext' }, lines(nodeText(n, rank || 1))));
+    }
+    const caught = char.skillTree && char.skillTree.for === cur.for ? char.skillTree.picks : null;
+    return el('div', { class: `card-plain cx-tree5${st.full ? ' full' : ''}` },
+      el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, T('cx.st.title')), el('p', { class: 'hint' }, T('cx.st.hint'))), el('b', { class: 'cx-pts' }, T('cx.pt.points', { n: B.treeStats(tree, cur.picks).points }))),
+      el('div', { class: 'cx-tools' }, v.tools(), caught ? tool(T('cx.pt.capture'), T('cx.st.captureHint'), () => change({ ...caught })) : null), port, bar);
+  }
+
+  // ---- the five boards as one tree ----
+  const CELL = 40, BOARD = CELL * B.N; // size of a node and of a board in the tree, before zooming
+  function treeCard(C, all, stats, tr, generate) {
+    const cls = char.cls;
+    let pos = char.paragonTree.pos;
+    if (!Tree.valid(cls, all, pos)) { const made = Tree.arrange(cls, all); if (made) { pos = made.pos; tr.unsure = made.unsure; } }
+    if (!Tree.valid(cls, all, pos)) return el('div', { class: 'card-plain ch-warn' }, el('span', {}, T('cx.pt.fail')));
+    const sel = tr.sel ?? 0, b = all[sel];
+    const start = Tree.startOf(cls, all);
+    // every change can be taken back; the boards are the same as in the board by board view
+    const apply = async (boards, places = pos, back) => {
+      const old = { boards: all, pos };
+      if (boards !== all && !(await save('paragon', boards))) return;
+      if (places !== char.paragonTree.pos && !(await save('paragonTree', { pos: places }))) return;
+      if (back) back.push(old); else { tr.undo.push(old); tr.redo = []; if (tr.undo.length > 60) tr.undo.shift(); }
+      tr.moving = false;
+      render();
+    };
+    const edit = (patch, i = sel) => apply(all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+    const travel = (from, to) => { const s = from.pop(); if (s) apply(s.boards, s.pos, to); };
+
+    // --- the picture ---
+    const x0 = Math.min(...pos.map((p) => p[0])), y0 = Math.min(...pos.map((p) => p[1]));
+    const W = (Math.max(...pos.map((p) => p[0])) - x0 + 1) * BOARD, H = (Math.max(...pos.map((p) => p[1])) - y0 + 1) * BOARD;
+    const spot = (p) => [(p[0] - x0) * BOARD, (p[1] - y0) * BOARD];
+    const world = el('div', { class: 'cx-world' });
+    const port = el('div', { class: `cx-port${tr.moving ? ' moving' : ''}`, tabIndex: 0, 'aria-label': T('cx.pt.title') }, world);
+    const cells = new Map();
+    const drawn = new Set();
+    const kept = [0, 1, 2, 3, 4].map((i) => `board-${i}`);
+    const shots = Look.open(kept.flatMap(shotsOf), kept.flatMap(picsOf));
+    all.forEach((x, i) => {
+      const def = C.boards.find((d) => d.id === x.id), [left, top] = spot(pos[i]);
+      const s = svg('svg', { viewBox: `0 0 ${BOARD} ${BOARD}`, class: 'cx-board' });
+      const on = new Set(x.on);
+      if (start >= 0 && Tree.at(start)[0] === i) on.add(Tree.at(start)[1]);
+      for (const [k, node] of Object.entries(def.cells)) {
+        const c = Number(k), n = Db.NODES[node], t = B.turned(c, x.rot);
+        const g = svg('g', { class: `cx-cell r-${n.r}${on.has(c) ? ' on' : ''}`, role: 'button', tabindex: -1, 'aria-pressed': String(on.has(c)), 'aria-label': n.n ? L(n.n) : T(`cx.pa.k.${n.r}`) }, svg('circle', { cx: ((t % B.N) + 0.5) * CELL, cy: (Math.floor(t / B.N) + 0.5) * CELL, r: CELL * 0.42 }));
+        g.dataset.n = Tree.id(i, c);
+        cells.set(Tree.id(i, c), g);
+        tip(g, () => nodeTip(n, i), NODE_CLS[n.r]);
+        s.append(g);
+      }
+      const box = el('div', { class: `cx-tboard${i === sel ? ' sel' : ''}` }, s, el('button', { type: 'button', class: 'cx-tname', on: { click: () => { tr.sel = i; tr.moving = false; render(); } } }, `${i + 1} · ${L(def.n)}`));
+      box.style.cssText = `left:${left}px;top:${top}px;width:${BOARD}px;height:${BOARD}px`;
+      const socket = B.socketOf(def), level = x.glyph && on.has(socket) ? x.glyph.level : 0;
+      if (level) {
+        const t = B.turned(socket, x.rot), tag = el('div', { class: 'cx-gtag' }, `${L(C.glyphs.find((q) => q.id === x.glyph.id).n)} ${level}`);
+        tag.style.left = `${(((t % B.N) + 0.5) / B.N) * 100}%`;
+        tag.style.top = `${((Math.floor(t / B.N) + 1) / B.N) * 100}%`;
+        box.append(tag);
+      }
+      world.append(box);
+      // a board is only drawn again when it changes
+      const key = JSON.stringify([x.id, x.rot, [...on], level, fr(), kept.flatMap(shotsOf).map((q) => [q.n, q.at])]);
+      drawn.add(key);
+      if (tr.cv.has(key)) box.prepend(tr.cv.get(key));
+      else shots.then((list) => { const cv = Look.board(def, { ...x, on: [...on] }, level ? B.inRange(def, level) : new Set(), Look.boardIcons(cls, list), CELL, fr(), 1.25); tr.cv.set(key, cv); box.prepend(cv); });
+    });
+    for (const k of tr.cv.keys()) if (!drawn.has(k)) tr.cv.delete(k);
+    // passages between boards
+    all.forEach((x, i) => [1, 2].forEach((side) => {
+      const [dx, dy] = Tree.SIDES[side], k = pos.findIndex((p) => p[0] === pos[i][0] + dx && p[1] === pos[i][1] + dy);
+      if (k < 0 || Tree.gate(cls, x, side) < 0 || Tree.gate(cls, all[k], (side + 2) % 4) < 0) return;
+      const [l, t] = spot(pos[i]), open = Tree.opened(cls, x, side) && Tree.opened(cls, all[k], (side + 2) % 4);
+      const link = el('i', { class: `cx-link${open ? ' on' : ''}${dy ? ' down' : ''}` });
+      link.style.left = `${l + (dx ? BOARD : BOARD / 2)}px`;
+      link.style.top = `${t + (dy ? BOARD : BOARD / 2)}px`;
+      world.append(link);
+    }));
+    if (tr.moving) for (const o of Tree.spots(cls, all, pos, sel)) {
+      const g = el('button', { type: 'button', class: `cx-ghost${o.swap === null ? '' : ' swap'}`, on: { click: () => apply(all, o.pos) } }, o.swap === null ? T('cx.pt.here') : T('cx.pt.swap', { n: o.swap + 1 }));
+      const [l, t] = spot(o.p);
+      g.style.cssText = `left:${l}px;top:${t}px;width:${BOARD}px;height:${BOARD}px`;
+      world.append(g);
+    }
+
+    const v = viewer(tr, port, world, W, H, { edge: tr.moving ? BOARD : 0, undo: () => travel(tr.undo, tr.redo), redo: () => travel(tr.redo, tr.undo) });
+
+    // --- buy and take off ---
+    const nodeOf = (e) => { const g = e.target.closest && e.target.closest('.cx-cell'); return g ? Number(g.dataset.n) : null; };
+    const flip = (n) => { tr.sel = Tree.at(n)[0]; apply(Tree.toggle(cls, all, pos, n)); };
+    port.addEventListener('click', (e) => {
+      const n = nodeOf(e);
+      if (n === null || tr.moving) return;
+      const [i, c] = Tree.at(n), x = all[i];
+      if (x.on.includes(c) && B.socketOf(C.boards.find((d) => d.id === x.id)) === c) { // the glyph is chosen above the tree
+        tr.sel = i; render();
+        const s = document.getElementById('cx-glyph');
+        if (s) { s.focus(); try { s.showPicker(); } catch { /* it has the focus */ } }
+        return;
+      }
+      if (n !== start) flip(n);
+    });
+    port.addEventListener('contextmenu', (e) => { e.preventDefault(); const n = nodeOf(e); if (n !== null && !tr.moving && all[Tree.at(n)[0]].on.includes(Tree.at(n)[1])) flip(n); });
+    // the way to a node lights up before it is bought
+    const cost = el('span', { class: 'hint' });
+    let hot = [];
+    port.addEventListener('pointerover', (e) => {
+      const n = nodeOf(e);
+      hot.forEach((k) => cells.get(k).classList.remove('way'));
+      hot = n === null || tr.moving || n === start || all[Tree.at(n)[0]].on.includes(Tree.at(n)[1]) ? [] : Tree.way(cls, all, pos, n);
+      hot.forEach((k) => cells.get(k).classList.add('way'));
+      cost.textContent = hot.length ? T('cx.pt.cost', { n: hot.length }) : '';
+    });
+
+    // --- tools ---
+    const def = C.boards.find((d) => d.id === b.id), socket = B.socketOf(def);
+    const others = new Set(all.filter((_x, i) => i !== sel).map((x) => x.id));
+    const first = start >= 0 && Tree.at(start)[0] === sel;
+    const pick = el('select', { class: 'select', 'aria-label': T('cx.pt.board'), on: { change: () => swapBoard(pick.value) } }, C.boards.filter((x) => !others.has(x.id)).map((x) => el('option', { value: x.id }, L(x.n))));
+    pick.value = b.id;
+    const refuse = () => { toast(T('cx.pt.cut'), '', '#ffb454'); pick.value = b.id; };
+    // a change that would cut a board off from the others is only made with a layout that holds
+    const change = (patch) => {
+      const next = all.map((x, i) => (i === sel ? { ...x, ...patch } : x));
+      if (Tree.valid(cls, next, pos)) { apply(next); return; }
+      const made = Tree.arrange(cls, next);
+      if (made) { toast(T('cx.pt.again2')); apply(next, made.pos); } else refuse();
+    };
+    const swapBoard = (id) => change({ id, rot: 0, on: [], glyph: null, glyphOk: true });
+    const open = socket >= 0 && b.on.includes(socket);
+    const info = stats.boards.find((x) => x.at === sel);
+    const setGlyph = (glyph) => {
+      const base = glyph && !open ? Tree.toggle(cls, all, pos, Tree.id(sel, socket)) : all;
+      apply(base.map((x, i) => (i === sel ? { ...x, glyph, glyphOk: true } : x)));
+    };
+    const lost = Tree.loose(cls, all, pos);
+    lost.forEach((n) => cells.get(n) && cells.get(n).classList.add('loose'));
+    // as captured: nodes and rotation of each board whose screenshot is still here
+    const caught = all.map((x, i) => { const s = shotsOf(`board-${i}`).slice(-1)[0]; return s && s.map && s.map.board === x.id && s.map.on.length ? { ...x, rot: s.map.rot, on: s.map.on } : x; });
+    const toCapture = () => { const made = Tree.valid(cls, caught, pos) ? { pos } : Tree.arrange(cls, caught); if (made) apply(caught, made.pos); else refuse(); };
+
+    const card = el('div', { class: `card-plain cx-tree5${tr.full ? ' full' : ''}` },
+      el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, T('cx.pt.title')), el('p', { class: 'hint' }, T('cx.pt.hint'))), el('b', { class: 'cx-pts' }, T('cx.pt.points', { n: stats.points }))),
+      tr.unsure ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.pt.unsure')), btn('small ghost', 'OK', () => { tr.unsure = false; render(); })) : null,
+      lost.length ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.pt.loose', { n: lost.length }))) : null,
+      el('div', { class: 'cx-tools' }, v.tools(),
+        caught.some((x, i) => x !== all[i]) ? tool(T('cx.pt.capture'), T('cx.pt.captureHint'), toCapture) : null, tool(T('cx.pt.again'), T('cx.pt.againHint'), generate), cost),
+      el('div', { class: 'cx-tools' }, el('b', {}, T('cx.pa.board', { n: sel + 1 })), pick, tool(`⟲ ${T('cx.pa.turn')}`, T('cx.pt.left'), () => change({ rot: (b.rot + 3) % 4 }), first), tool(`⟳ ${T('cx.pa.turn')}`, T('cx.pt.right'), () => change({ rot: (b.rot + 1) % 4 }), first),
+        tool(T(tr.moving ? 'ch.cancel' : 'cx.pt.move'), T('cx.pt.moveHint'), () => { tr.moving = !tr.moving; if (tr.moving) tr.view = null; render(); }, first),
+        tool(T('cx.pt.empty'), T('cx.pt.emptyHint'), () => edit({ on: first ? [Tree.at(start)[1]] : [] })), tr.moving ? el('span', { class: 'hint' }, T('cx.pt.moveHint')) : null),
+      port, socket >= 0 ? glyphBar(C, b, open, info, setGlyph) : null);
+    v.start(() => { if (tr.focus !== undefined) { const [l, t] = spot(pos[tr.focus]); delete tr.focus; v.fit(l, t, BOARD, BOARD); } });
+    return card;
   }
 
   // Every glyph at once: raising one in the game is a matter of changing its level here

@@ -132,6 +132,9 @@ assert.deepEqual(S.savePart(id, 'paragon', [null, { id: def.id, rot: 2, on: [1, 
 const twin = S.savePart(id, 'paragon', [{ id: 'a', on: [], glyph: { id: 'g', level: 3 } }, { id: 'a', on: [] }, { id: 'b', on: [], glyph: { id: 'g', level: 9 }, glyphOk: true }]).paragon;
 assert.deepEqual([twin[1], twin[2].glyph, twin[2].glyphOk], [null, null, false], 'a board and a glyph are used once');
 assert.deepEqual(S.swapBoards(id, 0, 3).paragon.map((b) => b && b.id), [null, null, 'b', 'a', null]);
+assert.deepEqual(S.savePart(id, 'paragonTree', { pos: [[0, 0], [0, -1], [99, 0], 'x'] }).paragonTree, { pos: [[0, 0], [0, -1], null, null, null] });
+assert.deepEqual(S.savePart(id, 'skillTree', { for: 'x', picks: { 3: 2 }, seen: [3] }).skillTree.picks, { 3: 2 });
+assert.equal(S.swapBoards(id, 0, 3).paragonTree, undefined); // joined again when asked
 const kept = S.setItem(id, 'charm1', two.charm1, null, 'charm').charms.charm1;
 assert.deepEqual([kept.charm, kept.set, kept.ref.kind], [true, set, 'charm']);
 assert.throws(() => S.savePart(id, 'gear', {}));
