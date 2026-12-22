@@ -66,6 +66,8 @@ installs it for you. With the portable version, it opens the download page.
   update (a piece of gear, a charm, the skill tree, a Paragon board, a mercenary...), adjust the frame on the screen, then Capture
   or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
 - **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class.
+- **Website data refresh**: **Settings > Website data** reads the latest S-tier builds, boss drops and official patch notes again, without
+  waiting for a new version. Your characters, favourites and settings are never changed, and one click brings back the data the app came with.
 
 The app is in English and French (**Settings > General > Language**), in dark or light mode (**Settings > General >
 Appearance**). It has been tried mostly with the English game client,
@@ -104,8 +106,8 @@ The app does not predict which boss or which zone. If a timer is off in your gam
 ### Your data
 
 Settings, run history and characters stay on your PC, in `%APPDATA%\D4 Companion`. Screenshots are read on your PC.
-The app goes online to check for updates on GitHub, to download unique stats from Wowhead, and when you open a link or
-export a character.
+The app goes online to check for updates on GitHub, to download unique stats from Wowhead, to read the reference websites when you ask for
+a refresh, and when you open a link or export a character.
 
 ## Français
 
@@ -168,6 +170,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Sa taille et sa transparence se règlent. Le jeu
   doit être en mode fenêtré ou fenêtré sans bordure.
 - **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe.
+- **Mise à jour des données des sites** : **Paramètres > Données des sites** relit les derniers builds de tier S, les butins des boss et les
+  notes de patch officielles, sans attendre une nouvelle version. Vos personnages, vos favoris et vos paramètres ne changent jamais, et
+  un clic suffit pour retrouver les données fournies avec l'application.
 
 L'application est en français et en anglais (**Paramètres > Général > Langue**), en mode sombre ou clair (**Paramètres >
 Général > Apparence**). Elle a surtout été essayée avec le jeu en
@@ -208,7 +213,7 @@ L'application ne prédit ni le boss ni la zone. Si un minuteur est décalé dans
 
 Les paramètres, l'historique des courses et les personnages restent sur votre PC, dans `%APPDATA%\D4 Companion`. Les captures
 d'écran sont lues sur votre PC. L'application se connecte à Internet pour chercher les mises à jour sur GitHub, télécharger
-les statistiques des uniques depuis Wowhead, et quand vous ouvrez un lien ou exportez un personnage.
+les statistiques des uniques depuis Wowhead, relire les sites de référence quand vous le demandez, et quand vous ouvrez un lien ou exportez un personnage.
 
 ## Development / Développement
 

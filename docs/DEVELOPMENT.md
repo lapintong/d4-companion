@@ -50,19 +50,26 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Look of the trees and boards | `src/renderer/gamelook.js` draws them on a canvas; icons are cut from the player's screenshots (`shot-<key>-<n>.jpg` in the character's folder, what each one shows is in `shots` of `character.json`, see `keepShot` in `src/charstore.js`). Never ship the game's icons |
 | Capture overlay test | `test/e2e/overlay.js`: real mouse, on Windows through the "Test the capture overlay on Windows" workflow (Actions tab). Run it after any change to `src/overlay.js`. It also fails when something large or see-through stays over the game |
 | Capture overlay | `src/overlay.js` (windows, dragging, area selector, F9), `src/renderer/overlay.*` and `src/renderer/area.*` (pages), `src/capturetargets.js` (what can be captured, usual areas, merging; also used by the Characters tab) |
+| Refresh website data (Settings) | `src/renderer/refresh.js` (runs it, shows the result, thank-you section), `src/refparse.js` (readers for each site), `src/refsources.js` (the only addresses it may open), `src/refdata.js` (checks the saved copy, puts it in place of the shipped data). The copy is `reference-data.json` in the user data folder |
+| Refresh test | `npx electron test/e2e/refresh.js <data folder> [pages folder]`: presses the real button on the live sites, checks that characters and settings are unchanged, writes `result.json` |
 | Updates | `src/updater.js` |
 
 Event anchors, in UTC: World Boss 2026-10-24 14:30, Legion 2026-10-24 19:55, Helltide on the hour, Nahantu / Skovos Helltide at
 :30 every other hour (17:30, 19:30…, inferred).
 
 Set `D4_OCR_DEBUG=<folder>` to save the image crops that text recognition works on.
+Set `D4_REF_DEBUG=<folder>` to save the pages that the website data refresh reads.
 
 User data is in `%APPDATA%\D4 Companion`: `settings.json`, `unique-stats.json` (Wowhead stats, refreshed weekly) and
 `characters/`. Settings from the older "D4 Event Tracker" name are carried over on first launch.
 
 ## Refresh each season or patch
 
-- `src/uniques.js`: boss loot tables and EN/FR names.
+Players can refresh builds, unique drops and patch notes themselves (**Settings > Website data**). Data older than what the app
+ships is ignored, so a new version still wins. Refreshed patch notes are Blizzard's lines sorted by the app; the hand-written
+summary only comes with a new version. Everything else below needs a new version.
+
+- `src/uniques.js`: boss loot tables (from D4Builds, same reader as the refresh) and EN/FR names.
 - `src/tierlist.js`, then `src/lootfilter-data.js`: S-tier builds and their variants. Maxroll does not allow apps to read its
   pages, so the app only links to its tier list.
 - `src/patchnotes.js`: the latest patch, in English and French.

@@ -7,7 +7,7 @@
  * names in `fr` are copied from the French edition so they match the game.
  * Update this file when a new patch ships.
  *
- * Each class change: cls (a class id from D4Uniques.CLASSES), kind (buff | nerf | rework | fix,
+ * Each class change: cls (a class id from D4Uniques.CLASSES), kind (buff | nerf | rework | fix | change,
  * an i18n key under pn.kind.), patch, and en / fr text.
  */
 (function (root, factory) {

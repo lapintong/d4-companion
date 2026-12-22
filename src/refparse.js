@@ -539,7 +539,8 @@
     return best;
   }
   const ownText = (li) => { const c = li.cloneNode(true); c.querySelectorAll('ul, ol').forEach((u) => u.remove()); return tidy(c.textContent); };
-  /** Article -> [{ version, date, items: [{ path: [h2, h3, h4], text }] }], newest first */
+  /** Article -> [{ version, date, items: [{ path: [h2, h3, h4], about, own, group, parent }] }], newest first.
+   *  about: what the line is about (the skill or item named above the list, then the line that introduces a sub-list). */
   function notesOutline(doc) {
     const body = doc.querySelector('section.blog');
     if (!body) throw new Error('no article body');
@@ -549,13 +550,24 @@
       const version = (head.match(/\b(\d+\.\d+(?:\.\d+)?)/) || [])[1];
       if (!version) continue;
       const path = ['', '', ''];
-      const items = [];
-      for (const e of p.querySelectorAll('h2, h3, h4, li')) {
-        if (e.tagName !== 'LI') { const i = Number(e.tagName[1]) - 2; path[i] = tidy(e.textContent); path.fill('', i + 1); continue; }
-        const lead = ownText(e);
-        // a line that only introduces a sub-list is joined to each of its sub-lines
-        const up = e.parentElement && e.parentElement.closest('li');
-        items.push({ path: [...path], text: up ? `${ownText(up).replace(/[:.]\s*$/, '')}: ${lead}` : lead, parent: !!e.querySelector('li') });
+      const items = [], groups = [];
+      let subject = '';
+      for (const e of p.querySelectorAll('h2, h3, h4, p, li')) {
+        if (e.tagName === 'P') {
+          if (e.closest('li')) continue;
+          const t = tidy(e.textContent);
+          const list = e.nextElementSibling && /^[UO]L$/.test(e.nextElementSibling.tagName);
+          subject = list && t.length <= 60 && !/[.!?]$/.test(t) ? t.replace(/\s*:$/, '') : '';
+          continue;
+        }
+        if (e.tagName !== 'LI') { const i = Number(e.tagName[1]) - 2; path[i] = tidy(e.textContent); path.fill('', i + 1); subject = ''; continue; }
+        const own = ownText(e);
+        const about = [];
+        for (let up = e.parentElement && e.parentElement.closest('li'); up; up = up.parentElement && up.parentElement.closest('li')) about.unshift(ownText(up).replace(/\s*[:.]\s*$/, ''));
+        if (subject) about.unshift(subject);
+        if (!groups.includes(e.parentElement)) groups.push(e.parentElement);
+        const lead = about.filter(Boolean).join(', ');
+        items.push({ path: [...path], about: lead, own, group: groups.indexOf(e.parentElement), parent: !!e.querySelector('li') });
       }
       out.push({ version, date: dayFromText(head), items });
     }
@@ -580,19 +592,23 @@
       const q = fr.find((x) => x.version === p.version);
       if (!q || q.items.length !== p.items.length) throw new Error('the French notes do not match the English ones yet');
       const others = new Map();
+      // "Before: ..." then "Now: ..." are two lines of one change
+      const isNow = (i) => i > 0 && !!p.items[i] && p.items[i].group === p.items[i - 1].group && /^before\b/i.test(p.items[i - 1].own) && /^(now|after)\b/i.test(p.items[i].own);
       p.items.forEach((it, i) => {
-        if (it.parent || !it.text || !q.items[i].text) return;
-        const row = { patch: p.version, en: it.text.slice(0, 600), fr: q.items[i].text.slice(0, 700) };
+        if (it.parent || !it.own || !q.items[i].own || isNow(i)) return;
+        const both = isNow(i + 1);
+        const full = (list, colon) => (list[i].about ? list[i].about + colon : '') + list[i].own + (both ? ` → ${list[i + 1].own}` : '');
+        const row = { patch: p.version, en: full(p.items, ': ').slice(0, 600), fr: full(q.items, ' : ').slice(0, 700) };
         const cls = it.path.map((h) => (norm(h) && Object.keys(CLASSES).find((c) => norm(h) === c)) || null).find(Boolean);
-        if (cls) { classes.push({ cls, kind: kindOf(it.text, it.path.join(' ')), ...row }); return; }
+        if (cls) { classes.push({ cls, kind: both ? 'change' : kindOf(it.own, it.path.join(' ')), ...row }); return; }
         const where = it.path.filter(Boolean).join(' ');
-        const area = /bug fix/i.test(where) ? null : (AREAS.find(([, re]) => re.test(where)) || AREAS.find(([, re]) => re.test(it.text)) || [])[0];
+        const area = /bug fix/i.test(where) ? null : (AREAS.find(([, re]) => re.test(where)) || AREAS.find(([, re]) => re.test(`${it.about} ${it.own}`)) || [])[0];
         if (area) { crafting.push({ area, ...row }); return; }
         const k = q.items[i].path.filter(Boolean).pop() || '';
         others.set(it.path.filter(Boolean).pop() || '', k);
       });
       const titles = [...others].filter(([a, b]) => a && b);
-      const n = p.items.filter((it) => !it.parent).length;
+      const n = p.items.filter((it, i) => !it.parent && !isNow(i)).length;
       summary.push({
         en: `Patch ${p.version}: ${n} changes in the official notes.${titles.length ? ` Other sections: ${titles.map((t) => t[0]).join(', ')}.` : ''}`,
         fr: `Patch ${p.version} : ${n} changements dans les notes officielles.${titles.length ? ` Autres sections : ${titles.map((t) => t[1]).join(', ')}.` : ''}`,

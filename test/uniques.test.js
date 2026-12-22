@@ -32,7 +32,8 @@ for (const b of Object.keys(U.BOSSES)) if (b !== 'belial') assert.ok(U.ITEMS.som
 const find = (en) => U.ITEMS.find((it) => it.en === en);
 assert.equal(find("Tyrael's Might").fr, 'Puissance de Tyraël');
 assert.ok(find("Tyrael's Might").mythic);
-assert.deepEqual(find('Scourge of Duriel').bosses, ['duriel', 'harbinger']);
+assert.deepEqual(find('Scourge of Duriel').bosses, ['duriel']);
+assert.equal(find("Hangman's Hand").fr, 'Main du pendu');
 assert.equal(find('Scourge of Duriel').cls, 'warlock');
 
 console.log(`uniques tests passed (${U.ITEMS.length} items)`);
