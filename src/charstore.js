@@ -40,7 +40,7 @@ function cleanTree(t) {
   return { for: str(t.for, 24), picks, seen: indexes(t.seen, 999) };
 }
 // Kept screenshots of the trees and boards: what they show, and where it is on them. The simulators take icons from them.
-const SHOT_KEY = /^(skills|season|board-[0-4]|merc-\w{1,40})$/;
+const SHOT_KEY = /^(skills|stats|season|board-[0-4]|merc-\w{1,40})$/;
 const MAX_SHOTS = 8;
 function cleanMap(m) {
   const out = {};
@@ -64,7 +64,16 @@ function cleanCharms(list) {
   for (const s of ['seal', 'charm1', 'charm2', 'charm3', 'charm4', 'charm5', 'charm6']) { const it = list && cleanItem(list[s]); if (it) out[s] = it; }
   return out;
 }
+// The game's stats panel (sheetstats.js): { row's name: { v, pct, sec } }
+function cleanSheet(s) {
+  const rows = {};
+  for (const [k, r] of Object.entries((s && s.rows) || {}).slice(0, 150)) {
+    if (/^[\p{L}][\p{L}\p{M}'’ -]{2,59}$/u.test(k) && k !== 'constructor' && r && num(r.v) !== null && ['core', 'resist', 'offense', 'defense', 'utility'].includes(r.sec)) rows[k] = { v: num(r.v), pct: !!r.pct, sec: r.sec };
+  }
+  return { at: num(s && s.at) || Date.now(), rows };
+}
 const PARTS = {
+  sheet: cleanSheet,
   skills: cleanTree,
   season: cleanTree,
   mercs(m) {
@@ -141,8 +150,8 @@ function open(root) {
   }
 
   // The trees and boards belong to the class: they wait, with their pictures, until the character takes that class again.
-  const OF_CLASS = ['skills', 'skillTree', 'paragon', 'paragonTree'];
-  const CLASS_SHOTS = ['skills', 'board-0', 'board-1', 'board-2', 'board-3', 'board-4'];
+  const OF_CLASS = ['sheet', 'skills', 'skillTree', 'paragon', 'paragonTree'];
+  const CLASS_SHOTS = ['stats', 'skills', 'board-0', 'board-1', 'board-2', 'board-3', 'board-4'];
   const moveShots = (id, list, key, from, to) => { for (const s of list) { const f = path.join(dirOf(id), `${from}${key}-${s.n}.jpg`); if (fs.existsSync(f)) fs.renameSync(f, path.join(dirOf(id), `${to}${key}-${s.n}.jpg`)); } };
   function setAside(c, cls) {
     const out = { shots: {} };
@@ -204,6 +213,8 @@ function open(root) {
       const c = read(id);
       if (value === null) delete c[part]; else c[part] = PARTS[part](value);
       if (shot) keepShot(c, shot);
+      // a picture of the panel that shows the level
+      if (part === 'sheet' && value && shot && (shot.seen || []).includes(0) && c.sheet.rows.Level && whole(c.sheet.rows.Level.v, 70)) c.level = c.sheet.rows.Level.v;
       c.updated = Date.now();
       return write(c);
     },

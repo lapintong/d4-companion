@@ -1,4 +1,4 @@
-/* global D4App, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Paragon, D4Tiers, D4Uniques */
+/* global D4App, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Sheet, D4Paragon, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -38,7 +38,7 @@
   const tabs = () => el('nav', { class: 'cx-tabs', role: 'tablist' }, SUBS.map((s) => el('button', { type: 'button', role: 'tab', class: `cx-tab${s === sub ? ' on' : ''}`, 'aria-selected': String(s === sub), on: { click: () => go(s) } }, T(`cx.tab.${s}`), badge(s))));
   // how much of each subtab has been captured
   function badge(s) {
-    const c = D4Chars.char(), of = { chars: ['char', 'gear'], skills: ['skills'], paragon: ['paragon'], charms: ['charms'], mercs: ['mercs'], season: ['season'] }[s];
+    const c = D4Chars.char(), of = { chars: ['char', 'stats', 'gear'], skills: ['skills'], paragon: ['paragon'], charms: ['charms'], mercs: ['mercs'], season: ['season'] }[s];
     if (!c || !of) return null;
     const p = Targets.progress(c);
     const [n, all] = of.filter((k) => p[k]).reduce((a, k) => [a[0] + p[k][0], a[1] + p[k][1]], [0, 0]);
@@ -1094,7 +1094,8 @@
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.title')), el('p', { class: 'hint' }, T('cx.gl.hint')),
         el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T(low && !['chars', 'skills'].includes(s) ? 'cx.lv.out' : 'cx.gl.missing'))))),
         low ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.lv.note', { n: B.levelOf(char), max: B.MAX_LEVEL }))) : null,
-        sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
+        weightedGo(st), sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
+      weightedCard(st),
       damageCard(g, st),
       // two columns side by side in a wide window, one card under the other otherwise
       el('div', { class: 'cx-cols' },
@@ -1103,6 +1104,50 @@
         el('div', {}, compareCard(st),
           el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.sum')), el('p', { class: 'hint' }, T('cx.gl.sumHint')), rows.length ? rowsBox(rows) : el('p', { class: 'hint' }, T('cx.recapNone'))))),
       g.effects.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.cond')), el('p', { class: 'hint' }, T('cx.gl.condHint')), effectsBox(g.effects, { fold: true })) : null];
+  }
+
+  // ---- the report that corrects these results with the game's own stats panel ----
+  const weightedKey = () => `cx-weighted-${char.id}`;
+  const captured = () => D4Sheet.parts(char.sheet).some((p) => p.n);
+  function weightedGo() {
+    const ok = captured();
+    const make = () => { localStorage.setItem(weightedKey(), '1'); render(); const e = $('#cx-weighted'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    return el('div', { class: 'row-end cx-wgo' }, el('p', { class: 'hint' }, T(ok ? 'sw.goHint' : 'sw.noSheet')),
+      ok ? null : btn('small', T('ss.go'), () => { go('chars'); D4Chars.captureStats(); }), btn('primary', T('sw.go'), make, { disabled: !ok }));
+  }
+  function weightedCard(st) {
+    if (!localStorage.getItem(weightedKey()) || !captured()) return null;
+    const w = D4Sheet.report(char, char.sheet, st), a = w.after.sim, b = w.before.sim;
+    const val = (n, pct) => (n === null ? '–' : `${num(B.round(n))}${pct ? '%' : ''}`);
+    const dmg = (s, n) => (s.unit === 'percent' ? `${num(Math.round(n))}%` : num(Math.round(n)));
+    const signed = (n, pct) => `${n > 0 ? '+' : ''}${val(n, pct)}`;
+    const big = (k, cls) => el('div', { class: `cx-w ${cls}` }, el('b', {}, dmg(a, a.all[k])), el('span', {}, T(`cx.dm.${k}`)),
+      el('small', {}, a.unit === b.unit && b.all[k] ? T('sw.was', { v: dmg(b, b.all[k]), d: a.all[k] >= 2 * b.all[k] ? `x${num(Math.round((a.all[k] / b.all[k]) * 10) / 10)}` : signed(Math.round((a.all[k] / b.all[k] - 1) * 100), true) }) : T('sw.wasPc', { v: dmg(b, b.all[k]) })));
+    const parts = D4Sheet.parts(char.sheet), missing = parts.filter((p) => !p.done);
+    const low = !B.fullLevel(char), empty = B.SOURCES.filter((s) => !w.before.src[s] && !(low && !['gear', 'skills'].includes(s)));
+    const label = (n) => D4Sheet.label(n, lang());
+    const table = (cls, head, rows) => el('div', { class: `cx-dt ${cls}` }, el('div', { class: 'head' }, head.map((h) => el('span', {}, h))), rows.map(([c, ...cells]) => el('div', { class: c }, cells.map((y) => el('span', {}, y)))));
+    const pctOf = { chance: true, crit: true, vul: true, element: true };
+    const flag = (r) => el('span', { class: 'cx-flag', title: T(r.level ? 'sw.f.level' : `sw.f.${r.flag}`) }, `⚑ ${signed(r.diff, r.pct)}`);
+    const only = !!st.diffOnly, shown = w.rows.filter((r) => !only || r.flag);
+    const main = w.skill && L(w.skills.find((n) => n[0] === w.skill) || w.skill);
+    return el('div', { class: 'card-plain cx-weighted', id: 'cx-weighted' },
+      el('div', { class: 'row-between' }, el('h3', {}, T('sw.title')), btn('small ghost', T('sw.hide'), () => { localStorage.removeItem(weightedKey()); render(); })),
+      el('p', { class: 'hint' }, T('sw.hint')),
+      missing.length ? el('div', { class: 'ch-warn' }, el('span', {}, T('sw.partial', { list: missing.map((p) => T(`ss.s.${p.id}`)).join(', ') }))) : null,
+      el('h4', {}, T('sw.damage', { skill: main || T('cx.we.noSkill') })),
+      el('div', { class: 'cx-ws' }, big('low', 'low'), big('avg', ''), big('high', 'high')),
+      w.used.length ? [el('h4', {}, T('sw.used')), table('four', [T('sw.what'), T('sw.calc'), T('sw.game'), T('sw.effect')], w.used.map((u) => [u.same ? '' : 'top', label(u.name), u.what === 'weapon' && !u.from ? '–' : val(u.from, pctOf[u.what]), val(u.to, pctOf[u.what]), T(u.same ? 'sw.same' : 'sw.fixed')]))] : el('p', { class: 'hint' }, T('sw.noneUsed')),
+      w.used.some((u) => u.what === 'weapon' && !u.same && u.from) ? el('p', { class: 'hint' }, T('sw.weapon')) : null,
+      el('div', { class: 'row-between cx-wrow' }, el('h4', {}, w.flags ? `⚑ ${T(w.flags > 1 ? 'sw.flagsN' : 'sw.flags1', { n: w.flags })}` : `✓ ${T('sw.flags0')}`),
+        el('button', { type: 'button', class: `chip${only ? ' on' : ''}`, 'aria-pressed': String(only), on: { click: () => { st.diffOnly = !only; render(); } } }, T('sw.only'))),
+      el('p', { class: 'hint' }, T('sw.why')),
+      empty.length ? el('p', { class: 'hint' }, T('sw.empty', { list: empty.map((s) => T(`cx.tab.${SRC_TAB[s]}`)).join(', ') })) : null,
+      el('div', { class: 'ss-tables' }, D4Sheet.SECTIONS.map((s) => {
+        const mine = shown.filter((r) => r.sec === s);
+        return mine.length ? el('section', {}, el('h4', {}, T(`ss.s.${s}`)), table('four', [T('sw.what'), T('sw.game'), T('sw.calc'), T('sw.diff')], mine.map((r) => [r.flag ? 'top' : '', label(r.name), val(r.v, r.pct), val(r.calc, r.pct), r.flag ? flag(r) : r.calc === null ? T('sw.gameOnly') : '✓']))) : null;
+      })),
+      el('p', { class: 'hint' }, T('sw.limits')));
   }
 
   // kinds of damage that don't apply to the player's attack, remembered for each character

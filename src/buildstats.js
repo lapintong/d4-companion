@@ -390,14 +390,17 @@
    *   damage = (1 + main attribute) x (1 + sum of "+") x (1 + sum of items' "x" of all damage and of its element)
    *            x every other "x" x critical strikes on average x Vulnerable
    */
+  // opt.tune: values read on the game's stats panel, which replace the calculated ones: attr, chance (%), crit and vul (whole
+  // multipliers), weapon (damage); mult multiplies what is left.
   function measure(char, rows, have, opt, without) {
+    const tune = (opt && opt.tune) || {};
     const off = new Set((opt && opt.off) || []);
     const partsOf = (r) => r.parts.filter((p) => p.src !== without && !(opt && opt.sure && p.when));
     const total = (...keys) => rows.filter((r) => keys.includes(plus(r.key)) && !r.rest.length).reduce((s, r) => s + partsOf(r).reduce((x, p) => x + p.v, 0), 0);
     const main = CLASS_MAIN[char.cls];
     // the page's attribute counts every subtab: without one of them, its share goes
     const lost = without ? rows.filter((r) => r.key === mainKey(main) || plus(r.key) === plus(mainKey(main))).reduce((s, r) => s + r.parts.filter((p) => p.src === without).reduce((x, p) => x + p.v, 0), 0) : 0;
-    const attr = main ? Math.max(0, have[main] - lost) : 0;
+    const attr = main ? Math.max(0, (tune.attr ?? have[main]) - lost) : 0;
     let add = 0, critAdd = 0, bucket = 0, times = 1, critTimes = 1, vulTimes = 1;
     const vulnerable = !off.has('Vulnerable');
     for (const r of rows) {
@@ -411,9 +414,9 @@
       else if (ELEMENTS.test(kind)) { bucket += items; times *= own; } else times *= own * (1 + items / 100);
     }
     const A = 1 + add / 100;
-    const chance = Math.min(100, total('#% Critical Strike Chance'));
-    const crit = ((A + critAdd / 100) / A) * 1.5 * critTimes;
-    const factors = { main: 1 + (attr * (PER_10[char.cls] || 0)) / 1000, add: A, mult: (1 + bucket / 100) * times, crit: 1 + (chance / 100) * (crit - 1), vulnerable: vulnerable ? 1.2 * vulTimes : 1 };
+    const chance = tune.chance ?? Math.min(100, total('#% Critical Strike Chance'));
+    const crit = tune.crit ?? ((A + critAdd / 100) / A) * 1.5 * critTimes;
+    const factors = { main: 1 + (attr * (PER_10[char.cls] || 0)) / 1000, add: A, mult: (1 + bucket / 100) * times * (tune.mult ?? 1), crit: 1 + (chance / 100) * (crit - 1), vulnerable: vulnerable ? tune.vul ?? 1.2 * vulTimes : 1 };
     return {
       factors, damage: Object.values(factors).reduce((a, b) => a * b, 1), attr, chance, crit, critAdd, critTimes, vulTimes,
       armor: total('# Armor') * (1 + total('#% Total Armor', '#% Armor') / 100), life: total('# Maximum Life') * (1 + total('#% Maximum Life') / 100),
@@ -450,11 +453,11 @@
   function simulate(char, rows, have, opt, skill) {
     const off = (opt && opt.off) || [], sure = !!(opt && opt.sure);
     const own = skillHit(char, skill), size = { hit: opt && opt.hit != null ? opt.hit : own ? own.hit : 100, dot: opt && opt.dot != null ? opt.dot : own ? own.dot : 0 };
-    const weapon = (char.stats && char.stats.weaponDamage) || 0, spread = weaponSpread(char);
+    const weapon = (opt && opt.tune && opt.tune.weapon) || (char.stats && char.stats.weaponDamage) || 0, spread = weaponSpread(char);
     const kinds = [...new Set(rows.map((r) => damageKind(r.key)).filter(Boolean))];
     const at = ({ crit = false, vul = false, bare = false, dot = false }) => {
       const no = kinds.filter((k) => (!dot && DOT_ONLY.test(k)) || (k !== 'crit' && NAMED.test(k) && (!crit || (/Vulnerable/.test(k) && !vul))) || (bare && ON_TARGET.test(k)));
-      const m = measure(char, rows, have, { sure: bare || sure, off: [...off.filter((k) => k !== 'Vulnerable'), ...no, ...(vul ? [] : ['Vulnerable'])] });
+      const m = measure(char, rows, have, { tune: opt && opt.tune, sure: bare || sure, off: [...off.filter((k) => k !== 'Vulnerable'), ...no, ...(vul ? [] : ['Vulnerable'])] });
       const f = { main: m.factors.main, add: m.factors.add, mult: m.factors.mult, crit: crit ? m.crit : 1, vulnerable: m.factors.vulnerable };
       return { ...m, f, all: Object.values(f).reduce((a, b) => a * b, 1) };
     };
@@ -497,7 +500,8 @@
       const m = measure(char, rows, have, opt, s);
       return { src: s, damage: round(all.damage / m.damage), attr: round(all.attr - m.attr), chance: round(all.chance - m.chance), armor: Math.round(all.armor - m.armor), life: Math.round(all.life - m.life) };
     });
-    const hit = char.stats && char.stats.weaponDamage ? Math.round(char.stats.weaponDamage * all.damage) : null;
+    const weapon = (opt && opt.tune && opt.tune.weapon) || (char.stats && char.stats.weaponDamage);
+    const hit = weapon ? Math.round(weapon * all.damage) : null;
     return { total: { ...all, main: CLASS_MAIN[char.cls] || null, hit }, weights, kinds };
   }
 

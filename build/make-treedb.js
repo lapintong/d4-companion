@@ -233,7 +233,8 @@ function tree(kit) {
       if (Array.isArray(d) && d !== all[0] && d.length === max && !all.every((t) => t === all[0])) return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), ranks: d, m: max };
     } else d = trText(text(raw, powerEnv(power)), 'skill text', frText);
     const w = !passive && /^(?!Mercenary|NPC)/i.test(power) && p ? HITS[power] || hitsOf(raw, p, powerEnv(power)) : null;
-    return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), d, m: max, ...(w ? { w } : {}) };
+    const e = w && p.eDamageType >= 0 ? DAMAGE[p.eDamageType] : null; // what its damage is made of
+    return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), d, m: max, ...(w ? { w } : {}), ...(e ? { e } : {}) };
   });
   return { nodes, links: k.arConnections.map((c) => [c.nIndexNodeA, c.nIndexNodeB]) };
 }

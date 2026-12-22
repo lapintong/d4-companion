@@ -1,8 +1,8 @@
-/* global D4App, D4Targets, D4ItemRead, D4ItemDb, D4Uniques */
+/* global D4App, D4Targets, D4Sheet, D4Build, D4ItemRead, D4ItemDb, D4Uniques */
 // Characters import tab: guided capture of a character and its gear, character view, totals and export.
 (() => {
   'use strict';
-  const R = D4ItemRead;
+  const R = D4ItemRead, Sheet = D4Sheet;
   const api = window.d4;
   const { T, toast, chime, statText, lang, openTab } = D4App;
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -96,7 +96,7 @@
     if (!c) return;
     api.charsCancel();
     char = c;
-    draft = null; result = null; merging = false; lastExport = null;
+    draft = null; result = null; merging = false; lastExport = null; fixing = false;
     const p = await api.charsPictures(id);
     pics = p && !p.error ? p : { portrait: null, items: {}, charms: {} };
     show('view');
@@ -113,7 +113,7 @@
   }
 
   function render() {
-    const views = { char: viewCapture, charForm: viewCharForm, item: viewItem, result: viewResult, edit: viewEdit, view: viewChar };
+    const views = { char: viewCapture, charForm: viewCharForm, item: viewItem, result: viewResult, edit: viewEdit, stats: viewStats, view: viewChar };
     main.replaceChildren(...(views[mode] ? [views[mode]()].flat() : []));
   }
 
@@ -127,7 +127,7 @@
 
   const wait = { box: $('#vt-wait'), title: $('#vt-wait-title'), hint: $('#vt-wait-hint') };
   async function captureIn5(kind) {
-    onResult(await countdown(kind === 'char' ? T('ch.waitChar') : T('ch.waitItem', { slot: slotName(slot) }), () => api.charsCapture(kind, merging)));
+    onResult(await countdown(kind === 'char' ? T('ch.waitChar') : kind === 'stats' ? T('ss.wait') : T('ch.waitItem', { slot: slotName(slot) }), () => api.charsCapture(kind, merging)));
   }
   async function countdown(hint, capture) {
     wait.box.hidden = false;
@@ -141,13 +141,14 @@
   function reading() { wait.box.hidden = false; wait.title.textContent = T('ch.reading'); wait.hint.textContent = ''; }
 
   function onResult(res) {
-    if (!res || !['char', 'item'].includes(res.kind)) return; // the other subtabs handle their own captures
+    if (!res || !['char', 'item', 'stats'].includes(res.kind)) return; // the other subtabs handle their own captures
     wait.box.hidden = true;
     openTab('chars');
     // the capture was cancelled or its step closed meanwhile
-    if ((res.kind === 'char' && mode !== 'char') || (res.kind === 'item' && mode !== 'item')) return;
+    if ((res.kind === 'char' && mode !== 'char') || (res.kind === 'item' && mode !== 'item') || (res.kind === 'stats' && mode !== 'stats')) return;
     if (failed(res)) { arm(res.kind); return; }
     chime();
+    if (res.kind === 'stats') { keepStats(res); return; }
     if (res.kind === 'char') {
       draft = { ...draft, name: res.name || (draft && draft.name) || '', title: res.title, stats: { ...(draft && draft.stats), ...res.stats }, image: res.image, read: res.found };
       if (!draft.cls) draft.cls = '';
@@ -407,6 +408,66 @@
         btn('primary', T('ch.ed.ok'), apply)));
   }
 
+  // ---- the game's stats panel: captured part by part, then shown as a report ----
+  let lastStats = null; // what the last picture gave: { n, found, image }
+  async function keepStats(res) {
+    if (res.found) {
+      const c = await api.charsSavePart(char.id, 'sheet', Sheet.merge(char.sheet, res), { key: 'stats', image: res.image, seen: res.seen });
+      if (!savedOk(c)) { arm('stats'); return; }
+      char = c;
+      list = list.map((x) => (x.id === c.id ? c : x));
+      const p = await api.charsPictures(c.id);
+      if (p && !p.error) pics = p;
+    }
+    lastStats = { found: res.found, n: Object.keys(res.rows).length, image: res.image };
+    renderList();
+    show(res.found && Sheet.parts(char.sheet).every((p) => p.done) ? 'view' : 'stats');
+    if (mode === 'view') { toast(T('ss.done'), T('ss.doneSub'), '#43d19e'); const e = $('#ch-sheet-report'); if (e) e.scrollIntoView({ block: 'start' }); }
+  }
+  const statValue = (r) => `${nf(r.v)}${r.pct ? '%' : ''}`;
+  const statsProgress = (parts) => el('div', { class: 'ch-progress' }, parts.map((p) => el('span', { class: `chip${p.done ? ' done' : ''}`, title: p.missing.map((n) => Sheet.label(n, lang())).join(', ') }, `${p.done ? '✓' : p.n ? '◐' : '○'} ${T(`ss.s.${p.id}`)}`)));
+  function viewStats() {
+    arm('stats');
+    const parts = Sheet.parts(char.sheet), left = parts.filter((p) => !p.done), l = lastStats;
+    return el('div', { class: 'card-plain ch-step' }, el('h3', {}, T('ss.title')), statsProgress(parts),
+      l ? el('p', { class: l.found ? 'ch-now' : 'ch-warn' }, l.found ? `✓ ${T('ss.read', { n: l.n })}` : T('ss.miss')) : null,
+      l && l.found && left.length ? el('p', { class: 'hint' }, T('ss.left', { list: left.flatMap((p) => p.missing).map((n) => Sheet.label(n, lang())).join(', ') })) : null,
+      l && !l.found && l.image ? el('img', { class: 'ch-tipshot', src: l.image, alt: '' }) : null,
+      el('ol', { class: 'vt-steps' }, el('li', {}, T('ss.step1')), el('li', {}, T('ss.step2')), el('li', {}, T('ss.step3'))),
+      el('p', { class: 'hint', 'data-ch-key': 'ch.hotkey', hidden: true }),
+      el('div', { class: 'row-end' }, btn('small ghost', T('ch.finish'), () => { lastStats = null; openChar(char.id); }), btn('primary', T(l && l.found ? 'ss.next' : 'ss.go'), () => captureIn5('stats'))));
+  }
+  let fixing = false; // the report's values are being corrected
+  function statsReport() {
+    const sheet = char.sheet, parts = Sheet.parts(sheet), n = parts.reduce((s, p) => s + p.n, 0), left = parts.some((p) => !p.done);
+    const go = () => { lastStats = null; fixing = false; show('stats'); };
+    const card = (...kids) => el('div', { class: 'card-plain', id: 'ch-sheet-report' }, el('h3', {}, T('ss.title')), kids);
+    if (!n) return card(el('p', { class: 'hint' }, T('ss.none')), el('div', { class: 'row-end' }, btn('primary', T('ss.go'), go)));
+    const store = async (rows, shot) => {
+      const c = await api.charsSavePart(char.id, 'sheet', rows && { at: sheet.at, rows }, shot);
+      if (!savedOk(c)) return;
+      char = c;
+      list = list.map((x) => (x.id === c.id ? c : x));
+      render();
+      document.dispatchEvent(new CustomEvent('d4:char', { detail: 'sheet' }));
+    };
+    const cell = (r) => {
+      if (!fixing) return statValue(r);
+      const e = el('input', { class: 'uq-search cx-num', type: 'number', step: 'any', min: 0, value: r.v, 'aria-label': Sheet.label(r.name, lang()), on: { change: () => { const v = Number(e.value); if (e.value !== '' && Number.isFinite(v) && v >= 0) store({ ...sheet.rows, [r.name]: { ...sheet.rows[r.name], v } }); else e.value = r.v; } } });
+      return e;
+    };
+    let sure = false;
+    const again = btn('small ghost', T('ss.reset'), () => {
+      if (!sure) { sure = true; again.textContent = T('ss.resetSure'); setTimeout(() => { sure = false; again.textContent = T('ss.reset'); }, 4000); return; }
+      fixing = false;
+      store(null, { key: 'stats', clear: true });
+    });
+    return card(el('p', { class: 'hint' }, T('ss.hint', { date: new Date(sheet.at).toLocaleString(lang() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })),
+      left ? [statsProgress(parts), el('p', { class: 'hint' }, T('ss.left', { list: parts.flatMap((p) => p.missing).map((x) => Sheet.label(x, lang())).join(', ') }))] : null,
+      el('div', { class: 'ss-report' }, parts.filter((p) => p.n).map((p) => el('section', {}, el('h4', {}, T(`ss.s.${p.id}`)), el('dl', { class: 'ch-dl' }, Sheet.rowsOf(sheet, p.id).map((r) => [el('dt', {}, Sheet.label(r.name, lang())), el('dd', {}, cell(r))]))))),
+      el('div', { class: 'row-end' }, again, btn('small ghost', T(fixing ? 'ss.fixed' : 'ch.fix'), () => { fixing = !fixing; render(); }), btn(left ? 'small primary' : 'small', T(left ? 'ss.rest' : 'ch.again'), go)));
+  }
+
   // ---- the character: picture with its gear, recap, totals, export ----
   /** The character's class: every subtab adapts to it. What was captured for another class waits until it is chosen again. */
   function classPicker() {
@@ -483,6 +544,7 @@
           btn('small ghost', T('ch.view.editChar'), () => { draft = { id: char.id, name: char.name, title: char.title, cls: char.cls, stats: { ...char.stats }, image: pics.portrait, read: true }; show('charForm'); }),
           missing.length ? btn('small primary', T('ch.view.continue'), () => startGear(missing[0])) : null),
         el('div', { class: 'ch-sheet' }, doll(), el('div', { class: 'ch-side' }, sheetStats(), el('p', { class: 'hint' }, T('ch.view.hover'))))),
+      statsReport(),
       el('div', { class: 'card-plain' }, el('h3', {}, T('ch.gear')), el('div', { class: 'ch-gear' }, slots().map(gearCard))),
       el('div', { class: 'card-plain' }, el('h3', {}, T('ch.recap')), el('p', { class: 'hint' }, T('ch.recapHint')), recap()),
       exportBox(),
@@ -586,7 +648,8 @@
     pics: () => pics,
     classPicker,
     setChar: (c) => { char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
-    rearm: () => { if (mode === 'view') render(); else if (mode === 'char' || mode === 'item') { armedFor = null; render(); } },
+    rearm: () => { if (mode === 'view') render(); else if (['char', 'item', 'stats'].includes(mode)) { armedFor = null; render(); } },
+    captureStats: () => { lastStats = null; fixing = false; show('stats'); },
   };
 
   // ---- wiring ----
@@ -597,7 +660,7 @@
     pop.hidden = true;
     if (t.dataset.tab !== 'chars') api.charsCancel();
     else if (main.hidden) return; // another subtab is open
-    else if (mode === 'char' || (mode === 'item' && armedFor !== slot)) arm(mode);
+    else if (mode === 'char' || mode === 'stats' || (mode === 'item' && armedFor !== slot)) arm(mode);
   }));
   document.addEventListener('d4:language', () => { renderList(); if (mode !== 'edit' && mode !== 'charForm') render(); });
   (async () => { sites = await api.charsSites(); await refresh(); if (list.length && !mode) openChar(list[0].id); })();

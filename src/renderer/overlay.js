@@ -1,4 +1,4 @@
-/* global D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Targets */
+/* global D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Sheet, D4Targets */
 // Capture overlay: stays above the game, asks what to capture, shows what was read and saves it to its character.
 (() => {
   'use strict';
@@ -40,6 +40,7 @@
     if (t.kind === 'board') { const b = (char.paragon || [])[t.slot]; const d = b && boardOf(b.id); return `${T('cx.pa.board', { n: t.slot + 1 })}${d ? ` · ${L(d.n)}` : ''}`; }
     if (t.kind === 'merc') return L(Db.MERCS[t.which].n);
     if (t.kind === 'season') return L(Db.SEASON.name);
+    if (t.kind === 'stats') return t.missing && t.some ? `${T('ss.title')} (${T(`ss.s.${t.missing}`)})` : T('ss.title');
     if (t.kind === 'skills' && t.missing && t.some) return `${T('ov.skills')} (${T(`cx.gu.${t.missing}`)})`;
     return T({ char: 'ov.char', talisman: 'ov.talisman' }[t.kind] || 'ov.skills');
   }
@@ -102,11 +103,11 @@
     const again = () => pick(t);
     const quit = () => { said = null; show({ name: 'home' }); };
     if (!found) {
-      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', talisman: 'ov.missTalisman', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'ov.missBoard' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
+      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', stats: 'ss.miss', talisman: 'ov.missTalisman', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'ov.missBoard' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
         res.image ? el('img', { class: 'ov-shot', src: res.image, alt: '' }) : null,
         el('div', { class: 'ov-row' }, btn('primary', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
     }
-    const { body, save } = ({ item: itemView, charm: itemView, char: charView, talisman: talismanView, board: boardView }[t.kind] || treeView)();
+    const { body, save } = ({ item: itemView, charm: itemView, char: charView, stats: statsView, talisman: talismanView, board: boardView }[t.kind] || treeView)();
     return [el('b', {}, view.slot !== t.slot ? T(`ch.s.${view.slot}`) : nameOf(t)), body, el('div', { class: 'ov-row ov-stay' }, btn('primary', T('ch.save'), save), btn('', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
   }
 
@@ -161,6 +162,14 @@
       body: [other ? warn(T('ov.otherName', { found: res.name, name: char.name })) : null,
         el('dl', { class: 'ov-dl' }, rows.map(([k, v]) => [el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, nf(v))])), el('p', { class: 'hint' }, T('ov.fixLater'))],
       save: () => keep(api.charsSave({ id: char.id, title: res.title || undefined, stats: { ...char.stats, ...res.stats }, image: res.image })),
+    };
+  }
+
+  function statsView() {
+    const { res } = view, now = D4Sheet.merge(char.sheet, res), left = D4Sheet.parts(now).flatMap((p) => p.missing);
+    return {
+      body: [D4Sheet.SECTIONS.map((s) => { const rows = D4Sheet.rowsOf(res, s); return rows.length ? [el('h4', {}, T(`ss.s.${s}`)), el('dl', { class: 'ov-dl' }, rows.map((r) => [el('dt', {}, D4Sheet.label(r.name, lang)), el('dd', {}, `${nf(r.v)}${r.pct ? '%' : ''}`)]))] : null; }), el('p', { class: 'hint' }, T('ov.fixLater'))],
+      save: () => keep(api.charsSavePart(char.id, 'sheet', now, { key: 'stats', image: res.image, seen: res.seen }), left.length ? T('ss.scroll') : ''),
     };
   }
 

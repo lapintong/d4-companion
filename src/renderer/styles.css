@@ -869,6 +869,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .cx-compare > .row-end { flex-wrap: wrap; }
 .cx-compare .cx-fold { border-top: 1px solid var(--line); padding: 4px 0; } .cx-compare .cx-fold[open] { padding-bottom: 14px; }
 .cx-flag { margin-left: 8px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); white-space: nowrap; }
+.ss-report { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 32px; }
+.ss-report .ch-dl { max-width: none; } .ss-report .cx-num { width: 110px; }
+.ss-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 0 32px; align-items: start; }
+.cx-weighted .cx-dt .cx-flag { margin-left: 0; }
+.cx-wgo .hint { flex: 1; margin: 0; } .cx-wrow { margin-top: 14px; }
 .cx-flags { margin: 14px 0; } .cx-flags h4 { margin-bottom: 2px; }
 .cx-flaglist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
 .cx-fl { display: grid; gap: 2px; align-content: start; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 12.5px; }

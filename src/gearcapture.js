@@ -309,4 +309,4 @@ function slotPoint(cursor, width, H) {
   return { x: clamp((cursor.x - (width - PANEL.w * H)) / (PANEL.w * H), 0, 1), y: clamp(cursor.y / (PANEL.h * H), 0, 1) };
 }
 
-module.exports = { readCharacter, readTalisman, readItem, parseCharacter, windowEnd, PANEL };
+module.exports = { readCharacter, readTalisman, readItem, parseCharacter, windowEnd, PANEL, cropTo, ink, jpeg, areaOf, debug };

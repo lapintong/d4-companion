@@ -15,6 +15,7 @@ const OCR = require('./src/ocr.js');
 const GearCapture = require('./src/gearcapture.js');
 const TreeCapture = require('./src/treecapture.js');
 const CharStore = require('./src/charstore.js');
+const SheetCapture = require('./src/sheetcapture.js');
 const CharExport = require('./src/charexport.js');
 const Overlay = require('./src/overlay.js');
 const RefSources = require('./src/refsources.js');
@@ -539,7 +540,7 @@ ipcMain.handle('vendor:capture', async () => {
 // Characters import: screenshots of the character screen and of each item's tooltip
 // ---------------------------------------------------------------------------------------
 const CHAR_KEY = 'F9';
-const CHAR_KINDS = ['char', 'talisman', 'item', 'charm', 'skills', 'merc', 'season', 'board'];
+const CHAR_KINDS = ['char', 'stats', 'talisman', 'item', 'charm', 'skills', 'merc', 'season', 'board'];
 const charKind = (k) => (CHAR_KINDS.includes(k) ? k : 'item');
 let charWaiting = null; // one of CHAR_KINDS while the capture key is armed
 let charBusy = false;
@@ -574,6 +575,7 @@ async function captureChar(kind, onShot, rest, which, area, display) {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
     if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which, area) };
     if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache, area)) };
+    if (kind === 'stats') return { kind, ...(await SheetCapture.readSheet(shot.img, cache, area)) };
     if (kind === 'talisman') return { kind, ...GearCapture.readTalisman(shot.img, area) };
     const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache, area) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null, area);
     if (kind !== 'char' && res.item && !rest) lastTip = { item: res.item, at: res.at };
@@ -647,7 +649,7 @@ const changing = (idOf, subOf, fn) => (e, ...args) => {
 };
 ipcMain.handle('chars:save', changing((c) => c.id, () => 'chars', (patch) => chars().save(patch)));
 ipcMain.handle('chars:setItem', changing((c) => c.id, (a) => (a[4] === 'charm' ? 'charms' : 'chars'), (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
-ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => ({ setExtra: 'charms', talismanSim: 'charms', paragonTree: 'paragon', skillTree: 'skills', mercTrees: 'mercs' }[a[1]] || a[1]), (id, part, value, shot) => chars().savePart(id, part, value, shot)));
+ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => ({ sheet: 'chars', setExtra: 'charms', talismanSim: 'charms', paragonTree: 'paragon', skillTree: 'skills', mercTrees: 'mercs' }[a[1]] || a[1]), (id, part, value, shot) => chars().savePart(id, part, value, shot)));
 ipcMain.handle('chars:swapBoards', changing((c) => c.id, () => 'paragon', (id, a, b) => chars().swapBoards(id, a, b)));
 // The kept picture of a board, read again as the board the player says it is
 ipcMain.handle('chars:readBoard', (_e, id, slot, board) => {

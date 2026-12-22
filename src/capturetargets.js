@@ -3,9 +3,9 @@
  * picture is joined to what was already known. Used by the capture overlay and by the Characters tab.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemread.js'), require('./charmread.js'), require('./buildstats.js'));
-  else root.D4Targets = factory(root.D4TreeDb, root.D4ItemRead, root.D4Charms, root.D4Build);
-})(typeof self !== 'undefined' ? self : this, function (Db, R, Charms, B) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemread.js'), require('./charmread.js'), require('./buildstats.js'), require('./sheetstats.js'));
+  else root.D4Targets = factory(root.D4TreeDb, root.D4ItemRead, root.D4Charms, root.D4Build, root.D4Sheet);
+})(typeof self !== 'undefined' ? self : this, function (Db, R, Charms, B, Sheet) {
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const picked = (saved, tree) => Object.keys(B.picksOf(saved, tree)).length > 0;
 
@@ -32,9 +32,15 @@
   const seenOf = (saved, tree) => (saved && saved.for === B.sigOf(tree) ? saved.seen : []);
   const skillParts = (char) => parts(Db.CLASSES[char.cls].tree, seenOf(char.skills, Db.CLASSES[char.cls].tree), true);
 
+  // the stats panel scrolls: it is complete once every part of it was seen
+  function statsTarget(char) {
+    const parts = Sheet.parts(char.sheet), left = parts.find((p) => !p.done);
+    return { kind: 'stats', id: 'stats', slot: null, which: null, done: !left, some: parts.some((p) => p.n), missing: left ? left.id : null };
+  }
+
   /**
    * Everything that can be captured for this character: [{ group, items: [{ id, kind, slot, which, done }] }]
-   *  id: 'char', 'gear:<slot>', 'talisman', 'skills', 'board:<0-4>', 'charm:<slot>', 'merc:<id>' or 'season'
+   *  id: 'char', 'stats', 'gear:<slot>', 'talisman', 'skills', 'board:<0-4>', 'charm:<slot>', 'merc:<id>' or 'season'
    *  kind: what the reader has to look for; which: the class or mercenary it belongs to; done: already captured
    */
   function targets(char) {
@@ -42,6 +48,7 @@
     const one = (kind, id, slot, which, done) => ({ kind, id, slot, which, done: !!done });
     return [
       { group: 'char', items: [one('char', 'char', null, null, Object.keys(char.stats || {}).length)] },
+      { group: 'stats', items: [statsTarget(char)] },
       { group: 'gear', items: R.slotsFor(char.cls).map((s) => one('item', `gear:${s}`, s, null, has(char.gear, s))) },
       { group: 'skills', items: cls ? [one('skills', 'skills', null, char.cls, picked(char.skills, cls.tree) && !skillParts(char).some((p) => !p.done))].map((t) => ({ ...t, some: picked(char.skills, cls.tree), missing: (skillParts(char).find((p) => !p.done) || {}).id || null })) : [] },
       { group: 'paragon', items: cls ? [0, 1, 2, 3, 4].map((i) => one('board', `board:${i}`, i, char.cls, (char.paragon || [])[i])) : [] },
@@ -76,6 +83,7 @@
     const right = (w, y, h) => { const s = Math.min(1, w / aspect); return { x: 1 - s, y, w: s, h }; };
     const middle = (w, y, h) => { const s = Math.min(1, w / aspect); return { x: (1 - s) / 2, y, w: s, h }; };
     if (kind === 'char' || kind === 'talisman') return right(0.642, 0, 0.62);
+    if (kind === 'stats') return right(1.1, 0, 1); // the panel is beside the character page
     if (kind === 'item' || kind === 'charm') return right(1.12, 0, 1); // the details open on the left of the piece
     if (kind === 'merc' || kind === 'season') return right(0.645, 0, 1);
     if (kind === 'board') return middle(0.92, 0.05, 0.9);

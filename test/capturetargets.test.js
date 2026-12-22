@@ -13,7 +13,7 @@ const char = { cls: 'sorcerer', stats: {}, gear: { helm: { name: 'x' } }, skills
 const ids = (done) => T.targets(char).flatMap((g) => g.items).filter((t) => t.done === done).map((t) => t.id);
 assert.deepEqual(ids(true), ['gear:helm', 'board:0', 'charm:seal']);
 assert.ok(ids(false).includes('char') && ids(false).includes('gear:boots') && ids(false).includes('board:4') && ids(false).includes('season'));
-assert.equal(ids(false).length + 3, 1 + 10 + 1 + 5 + 8 + 4 + 1);
+assert.equal(ids(false).length + 3, 1 + 1 + 10 + 1 + 5 + 8 + 4 + 1);
 assert.equal(T.nextOf(char, 'gear:helm').id, 'gear:chest');
 assert.equal(T.nextOf(char, 'board:4').id, 'board:1');
 assert.equal(T.nextOf(char, 'skills').id, 'skills', 'the rest of the tree comes before anything else');
@@ -21,11 +21,12 @@ assert.deepEqual(T.progress(char).skills, [0, 3]);
 assert.deepEqual(T.parts(tree, tree.nodes.map((_n, i) => i), true).map((p) => [p.id, p.done]), [['top', true], ['middle', true], ['bottom', true]]);
 assert.equal(T.nextOf({ ...char, skills: { for: sig, picks: { 3: 1 }, seen: tree.nodes.map((_n, i) => i) } }, 'skills').id, 'board:1');
 assert.equal(T.find(char, 'gear:nose'), null);
+assert.equal(T.nextOf(char, 'stats').id, 'stats', 'the panel scrolls: its next part comes first');
 assert.ok(!T.targets({ gear: {} }).some((g) => g.group === 'paragon'), 'no boards without a class');
 for (const g of T.targets(char)) for (const lang of ['en', 'fr']) assert.ok(I.STRINGS[lang][`ov.g.${g.group}`]);
 
 // the usual areas stay on the screen, whatever its shape
-for (const kind of ['char', 'item', 'charm', 'talisman', 'skills', 'board', 'merc', 'season']) for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9, 32 / 9]) {
+for (const kind of ['char', 'stats', 'item', 'charm', 'talisman', 'skills', 'board', 'merc', 'season']) for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9, 32 / 9]) {
   const a = T.area(kind, aspect);
   assert.ok(a.x >= 0 && a.y >= 0 && a.w > 0.1 && a.h > 0.1 && a.x + a.w <= 1.0001 && a.y + a.h <= 1.0001, `${kind} ${aspect}`);
 }
