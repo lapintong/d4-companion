@@ -78,6 +78,7 @@ app.whenReady().then(async () => {
     await click(win, '.ch-overlay .switch');
     const ov = await until('overlay', () => page('overlay.html'));
     await sleep(1500);
+    await js(ov, "for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(t, (e) => console.log(t, e.target.tagName, e.target.className, e.target.textContent.slice(0, 20)), true)");
     game.showInactive();
     await sleep(500);
     if (process.platform !== 'win32') { ov.moveTop(); await sleep(500); } // no window manager under Xvfb
@@ -92,6 +93,7 @@ app.whenReady().then(async () => {
       await sleep(500);
       await shot(ov, 'read');
       log('read:', (await js(ov, "document.querySelector('#ov-main').innerText")).replace(/\n+/g, ' | ').slice(0, 400));
+      log('focus', BrowserWindow.getFocusedWindow() && BrowserWindow.getFocusedWindow().webContents.getURL().slice(-14), 'overlay', ov.isVisible(), ov.isFocusable(), JSON.stringify(ov.getBounds()), 'windows', BrowserWindow.getAllWindows().length);
       const before = stored().updated;
       await click(ov, '.btn.primary', 'Save');
       await sleep(1000);

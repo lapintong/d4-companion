@@ -136,7 +136,7 @@ function create(ctx) {
       const over = !!w.dragging || (w.zones || []).some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
       if (through === !over) return;
       through = !over;
-      w.setIgnoreMouseEvents(through, { forward: true });
+      w.setIgnoreMouseEvents(through); // no forwarding: the mouse is followed here
     }, 30);
   }
   function closeArea() {
