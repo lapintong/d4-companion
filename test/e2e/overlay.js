@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
     await sleep(500);
     if (process.platform !== 'win32') { ov.moveTop(); await sleep(500); } // no window manager under Xvfb
     // the window's controls, while the game is the active window
-    game.focus();
+    if (process.platform === 'win32') game.focus();
     await sleep(500);
     const was = ov.getBounds();
     const bar = [was.x + 120, was.y + 20];

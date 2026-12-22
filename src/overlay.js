@@ -169,6 +169,14 @@ function create(ctx) {
     } finally { taking = false; closeArea(); }
   }
 
+  // Blurring activates the next window down. Among the always-on-top ones that is the Windows taskbar, so the window
+  // leaves them for a moment: the next one is then the game.
+  function letGo(w) {
+    w.setAlwaysOnTop(false);
+    w.blur();
+    w.setAlwaysOnTop(true, 'screen-saver');
+  }
+
   // ---- what the two pages ask for ----
   const from = (w, e) => alive(w) && e.sender === w.webContents;
   ipcMain.handle('overlay:open', (_e, id) => open(id));
@@ -184,7 +192,7 @@ function create(ctx) {
     ctx.saveSettings();
     return { scale: o.scale, opacity: o.opacity, folded };
   });
-  ipcMain.on('overlay:release', (e) => { const w = [win, area].find((x) => from(x, e)); if (w && w.isFocused()) w.blur(); });
+  ipcMain.on('overlay:release', (e) => { const w = [win, area].find((x) => from(x, e)); if (w && w.isFocused()) letGo(w); });
   ipcMain.on('overlay:drag', (e, what) => { if (from(win, e)) drag(what); });
   ipcMain.handle('overlay:pick', (e, t) => from(win, e) && pick(t));
   ipcMain.handle('area:info', (e) => {
