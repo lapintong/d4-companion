@@ -43,7 +43,7 @@
     'mana when a mastery skill is triggered': 'Mana When a Mastery Skill Triggers',
     'maximum mana': 'Maximum Resource', 'maximum fury': 'Maximum Resource', 'maximum spirit': 'Maximum Resource', 'maximum essence': 'Maximum Resource',
     'maximum energy': 'Maximum Resource', 'maximum vigor': 'Maximum Resource', 'maximum faith': 'Maximum Resource', 'maximum wrath': 'Maximum Resource',
-    'max life': 'Maximum Life', 'maximum resources': 'Maximum Resource', 'maximum resolve': 'Maximum Resolve Stacks', 'weapon damage min': 'Weapon Damage', 'traps arm faster': 'Trap Arm Speed', 'traps arm x seconds faster': 'Trap Arm Speed', 'ranks to shadow imbue': 'Ranks to Shadow Imbuement', 'crit chance': 'Critical Strike Chance', 'critical chance': 'Critical Strike Chance',
+    'max life': 'Maximum Life', 'maximum resources': 'Maximum Resource', 'maximum resolve': 'Maximum Resolve Stacks', 'weapon damage min': 'Weapon Damage', resistances: 'Resistance to All Elements', 'vulnerability damage multiplier': 'Vulnerable Damage Multiplier', 'critical damage multiplier': 'Critical Strike Damage Multiplier', 'move speed': 'Movement Speed', deterity: 'Dexterity', 'traps arm faster': 'Trap Arm Speed', 'traps arm x seconds faster': 'Trap Arm Speed', 'ranks to shadow imbue': 'Ranks to Shadow Imbuement', 'crit chance': 'Critical Strike Chance', 'critical chance': 'Critical Strike Chance',
     'crit damage': 'Critical Strike Damage', 'all resistance': 'Resistance to All Elements', 'all resistances': 'Resistance to All Elements',
     'all damage multipler': 'All Damage Multiplier', 'maximum evade charge': 'Maximum Evade Charges', 'all skills': 'Ranks to All Skills',
   };
@@ -100,6 +100,7 @@
       let s = tidy(text).replace(/-sealaffix-.*$/i, '').replace(/[ -]talisman$/i, '').replace(/\[guaranteed[^\]]*\]/i, '').replace(/^(?:[+\-#.\s]+|\d+[.)]\s*|(?:x|#|\d+)?%\s*|\d+[ -](?=[a-z]))+/i, '').replace(/\s*\(x\d+\)$/i, '').replace(/\b(imbuement)s\b/i, '$1').replace(/ by [\d.]+ seconds?$/i, '')
         .replace(/\s*\/\s*(?=.* Multiplier$)/, '/').replace(/\s*\((?:[^()]*\s-\s)?(?:offensive|defensive|resource|weapons?|mobility|utility)\)\s*$/i, '').trim();
       if (!s || /^(horadric affix|transfigure|weapon type|tempering stat \d*|stat \d*|none|empty|charm[ -]slots?|.*charm[ -]slot[ -]count)$/i.test(s) || WEAPON_TYPE.test(s)) return null;
+      s = s.replace(/^Resistance\s*[–—-]\s*(\w+)$/i, '$1 Resistance');
       let k = norm(s);
       if (STAT_ALIASES[k]) { s = STAT_ALIASES[k]; k = norm(s); }
       if (/^lucky hit .*restore .*(?:primary resource|essence|mana|energy|fury|spirit|vigor|faith|wrath)$/.test(k)) s = 'Lucky Hit: Chance to Restore Primary Resource';
@@ -429,7 +430,7 @@
   function icyTempers(cell, N) {
     const out = [];
     for (const [i, [text]] of lines(cell).entries()) {
-      const parts = text.split(/\s*[–—]\s+/).map((p) => p.trim()).filter(Boolean);
+      const parts = text.replace(/\s—\s*(?:day|night)\b/i, '').split(/\s*[–—]\s+/).map((p) => p.trim()).filter(Boolean);
       const grouped = parts.length > 1 || GROUP.test(text.split(':')[0]);
       if (i && !grouped) break; // the next lines are remarks
       const t = (parts[1] || parts[0] || '').replace(/^(\w+)\s*:\s*/, (m, g) => (GROUP.test(g) ? '' : m)).split(/\s+or\s+|,|\bafter\b/)[0].replace(/\s*\(.*$/, '');
@@ -442,6 +443,7 @@
   /** Stats of a cell: [name, priority, starred]. "2. Dexterity, Armor" is two stats of the same priority. */
   function icyStats(cell, N) {
     const all = lines(cell);
+    if (all.length && /^same as/i.test(all[0][0])) return 'same';
     const numbered = all.some(([t]) => /^\d+\s*[.)]/.test(t));
     const out = [];
     all.forEach(([text, bold], i) => {
@@ -480,9 +482,12 @@
         const first = head.replace(/^2\s*x\s*/i, '').split(':')[0];
         const k = slot(first, cls, '', N);
         if (!k) continue;
-        const stats = statCol > 0 && cells[statCol] ? icyStats(cells[statCol], N) : [];
+        // "Same as Ring Slot #1"
+        const above = (i) => (([...gear, ...apart].find((g) => g[0] === k && g[i].length) || [])[i] || []).slice();
+        let stats = statCol > 0 && cells[statCol] ? icyStats(cells[statCol], N) : [];
+        if (stats === 'same') stats = above(2);
         let temper = temperCol > 0 && cells[temperCol] ? icyTempers(cells[temperCol], N) : [];
-        if (temper === 'same') temper = (([...gear, ...apart].find((g) => g[0] === k && g[3].length) || [])[3] || []).slice();
+        if (temper === 'same') temper = above(3);
         const items = tips(r).map((x) => tidy(x.textContent)).filter((n) => /\bAspect\b/.test(n) || N.isItem(n));
         if (!items.length) { apart.push([k, '', stats, temper]); continue; }
         for (const item of items.slice(0, twice ? 2 : 1)) gear.push([slot(first, cls, item, N), N.gear(item), stats, temper, { unique: !/\bAspect\b/.test(item), sets: [] }]);
@@ -514,9 +519,15 @@
         for (const [, member] of / or /.test(text) ? said.slice(0, 1) : said) { const name = N.charm(member); if (!sets.includes(name)) sets.push(name); }
       }
     }
-    if (charms.length > 6) charms.length = 0; // more than the talisman holds: the guide discusses options
-    // a set is not repeated when its charms are listed one by one
     const family = (n) => norm(n).replace(/^\w+ /, '');
+    if (charms.length > 6) {
+      // more than the talisman holds: options. The pieces of a listed set stay, with the first others; else none
+      const setOf = (c) => charms.filter((x) => family(x[0]) === family(c[0])).length >= 3;
+      const pieces = charms.filter(setOf);
+      const kept = pieces.length ? [...pieces, ...charms.filter((c) => !setOf(c))].slice(0, 6) : [];
+      charms.splice(0, charms.length, ...kept);
+    }
+    // a set is not repeated when its charms are listed one by one
     const named = sets.filter((x) => !charms.some((c) => family(c[0]) === family(x)));
     const bar = doc.querySelector('[class*="skillsContainer"]');
     const skills = bar ? [...new Set([...bar.querySelectorAll('.tooltip-spell-name')].map((s) => N.skill(tidy(s.textContent))))].slice(0, 6) : [];

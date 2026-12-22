@@ -112,6 +112,13 @@ assert.deepEqual(mixed.gear.map((g) => g.slice(0, 4)), [
   ['ring', 'Splintering Aspect', [['Attack Speed', 1, 0]], ['Lucky Hit: Chance to Restore Primary Resource']],
   ['ring', 'Aspect of Compound Fracture', [['Attack Speed', 1, 0]], ['Lucky Hit: Chance to Restore Primary Resource']],
 ]);
+const same = icyOf('rogue', `<table><tr><th>Gear Slot</th><th>Affixes (ranked by priority)</th><th>Temper</th></tr>
+  <tr><td>Ring Slot #1: ${tip('Aspect of the Orange Herald')}</td><td>1. Attack Speed<br>2. Resistances, Deterity</td><td>Resource: Cooldown Reduction</td></tr><tr><td>Ring Slot #2: ${tip('Ring of Starless Skies', 'Ring')}</td><td>Same as Ring Slot #1</td><td>${tip('Elemental Finesse — Night', 'Temper Manual')} – Poison Damage</td></tr></table>
+  <h2>Talisman</h2><p>${['Protean Heart', 'Hellfire Torch', "Fer of Balazan's Bite", "Mlor of Balazan's Bite", "Phoba of Balazan's Bite", "Linta of Balazan's Bite", "Berú of Balazan's Bite"].map((n) => tip(n, 'Charm')).join(', ')}</p>`);
+assert.deepEqual(same.gear[1].slice(0, 4), ['ring', 'Ring of Starless Skies', [['Attack Speed', 1, 0], ['Resistance to All Elements', 2, 0], ['Dexterity', 2, 0]], ['Poison Damage']]);
+assert.equal(same.charms.length, 6);
+assert.ok(same.charms.some((c) => c[0] === 'Protean Heart') && !same.charms.some((c) => c[0] === 'Hellfire Torch'));
+assert.equal(N.stat('Resistance – Lightning'), 'Lightning Resistance');
 assert.deepEqual([mixed.charms, mixed.sets], [[['Hellfire Torch', []]], ['Fer of Two']]);
 
 // ---- loot filter ids ----
