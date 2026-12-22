@@ -31,6 +31,7 @@ const value = (id, full) => ({
   id, genericBuilder: gear, ...(full ? {
     skillTree: { skills: [...Array(15).fill(slug('Ball Lightning')), slug(`Ball Lightning ${nodes[mod].n[0]}`), 'no-such-skill'].map((s) => ({ actionType: 'ACTIVATE', skill: { slug: s } })) },
     paragon: { boards: [{ board: { slug: `sorcerer-${slug(board.n[0])}` }, rotation: 90, glyph: { slug: `sorcerer-${slug(glyph.n[0])}` }, glyphLevel: 100 }], nodes: cells.map((c) => ({ slug: `sorcerer-${slug(board.n[0])}-x${col(c)}-y${row(c)}` })) },
+    warPlan: { warplanTrees: [{ warplanTree: { slug: 'the-pit' }, warplanNodes: [{ slug: 'some-node' }] }, { warplanTree: { slug: 'tyraels-boons' }, warplanNodes: [...Array(3).fill('sacks-of-coin'), 'scent-of-gold'].map((s) => ({ slug: s })) }] },
     mercenary: { primaryMercenary: { slug: 'subo' }, reinforcementMercenary: { slug: 'raheir' }, skill: { slug: slug(raheir.n[0]) }, opportunity: { opportunity: { slug: 'on-skill-cast' }, skill: { slug: 'ball-lightning' } }, skillTree: [{ skill: { slug: slug(subo[first].n[0]) } }] },
   } : {}),
 });
@@ -45,6 +46,8 @@ assert.deepEqual(full.boards, [{ ...want.board, glyph: { id: glyph.id, level: 10
 assert.deepEqual(full.mercs, { hired: 'bountyhunter', picks: { [first]: 1 }, second: { id: 'shieldbearer', skill: raheir.n[0], when: 'cast', cast: 'Ball Lightning' } });
 assert.deepEqual(full.gems, [['helm', ['Royal Topaz']]]);
 assert.equal(full.lost, 1);
+const boon = (n) => T.SEASON.tree.nodes.findIndex((x) => x.n && x.n[0] === n);
+assert.deepEqual(full.season, { [boon('Sacks of Coin')]: 3, [boon('Scent of Gold')]: 1 });
 assert.ok(!RB.good({ ...moba, sig: 's1-1' })); // made with another season's trees
 assert.ok(!RB.good(null) && !RB.good({ v: 1 }));
 
@@ -53,7 +56,7 @@ new Function(`return ${RB.D4B_TREES}`); // the script run in the hidden window i
 const page = {
   title: 'x', updated: 'December 5, 2026', video: '', def: 0, variants: [{ title: 'Main', gear: [['Helm', 'Harlequin Crest']], stats: {}, seal: null, charms: [], skills: ['Ball Lightning'] }],
   // the first picture is the skill's own; a modifier can show it too, and only its name tells them apart
-  trees: [{ title: 'Main', skills: [['ball_lightning', 'Ball Lightning', 15], ['ball_lightning', nodes[mod].n[0], 1]], boards: [{ name: board.n[0], glyph: glyph.n[0], rot: 90, on: cells.map((c) => `r${row(c)} c${col(c)}`) }], mercs: { slots: [['Mercenary', 'subo,_the_drunken_archer', ''], ['Reinforcement', 'raheir,_the_shieldbearer', ''], ['Skill', 'x', raheir.n[0]], ['Opportunity', 'ball_lightning', 'Ball Lightning']], picks: [subo[first].n[0]] }, gems: [['Helm', ['grand-topaz', 'Cir']]] }],
+  trees: [{ title: 'Main', skills: [['ball_lightning', 'Ball Lightning', 15], ['ball_lightning', nodes[mod].n[0], 1]], boards: [{ name: board.n[0], glyph: glyph.n[0], rot: 90, on: cells.map((c) => `r${row(c)} c${col(c)}`) }], mercs: { slots: [['Mercenary', 'subo,_the_drunken_archer', ''], ['Reinforcement', 'raheir,_the_shieldbearer', ''], ['Skill', 'x', raheir.n[0]], ['Opportunity', 'ball_lightning', 'Ball Lightning']], picks: [subo[first].n[0]] }, gems: [['Helm', ['grand-topaz', 'Cir']]], season: [['Sacks of Coin', 3], ['Scent of Gold', 1], ['', 1]] }],
 };
 const d4b = RB.d4b(page, { slug: 'x', name: 'Ball Lightning', cls: 'sorcerer' }, N(), null).variants[0];
 assert.deepEqual(d4b.tree, want.tree);
@@ -61,6 +64,7 @@ assert.deepEqual(d4b.boards, [{ ...want.board, glyph: { id: glyph.id, level: nul
 assert.deepEqual(d4b.mercs, full.mercs);
 assert.deepEqual(d4b.gems, [['helm', ['Grand Topaz', 'Cir']]]);
 assert.equal(d4b.lost, 0);
+assert.deepEqual(d4b.season, full.season);
 
 // ---- Icy Veins ----
 const html = parseHTML(`<!doctype html><html><body><table><tr><th>Slot</th><th>Item</th><th>Affixes</th></tr><tr><td>Helm</td><td><span class="tooltip-spell-name">Harlequin Crest</span></td><td>1. <b>Maximum Life</b><br>2. Cooldown Reduction</td></tr></table></body></html>`).document;
@@ -108,4 +112,30 @@ assert.ok(!RC.compare(char, alone.variants[0]).parts.paragon);
 const eight = { ...alone.variants[0], gear: [['helm', 'Harlequin Crest', ['Maximum Life', 'Armor', 'Intelligence', 'Cooldown Reduction', 'Attack Speed', 'Critical Strike Chance'].map((n, i) => [n, i + 1, 0]), []]] };
 const four = { ...char, gear: { helm: { rarity: 'legendary', ref: null, stats: ['# Maximum Life', '# Armor', '# Intelligence', '+#% Critical Strike Chance'].map((k) => stat(k)) } } };
 assert.deepEqual([RC.compare(four, eight).parts.stats.have, RC.compare(four, eight).parts.stats.of], [4, 4]);
+
+// ---- differences, part by part: what one side doesn't have is not a difference ----
+const state = (c, v) => Object.fromEntries(RC.flags(c, v, RC.compare(c, v)).map((f) => [f.place || f.part, f.state + (f.n || '')]));
+const boons = { for: B.sigOf(T.SEASON.tree), picks: { [boon('Scent of Gold')]: 1 } };
+assert.deepEqual(state({ ...char, season: boons }, full), { helm: 'same', skills: 'same', paragon: 'same', mercs: 'same', charms: 'guide', season: 'diff1' });
+assert.deepEqual(state(less, full), { helm: 'diff1', skills: 'diff2', paragon: 'diff5', mercs: `diff${r.parts.mercs.of}`, charms: 'guide', season: 'mine' });
+assert.deepEqual(state(char, alone.variants[0]).paragon, 'guide');
+const young = { ...less, level: 45 };
+assert.deepEqual(state(young, full), { helm: 'diff1', skills: 'diff2', paragon: 'level', mercs: 'level', charms: 'guide', season: 'level' });
+assert.ok(!RC.compare(young, full).parts.paragon && !RC.compare(young, full).parts.mercs);
+
+// ---- the improvement report ----
+const report = RC.report(less, full, {});
+assert.deepEqual(report.list.map((x) => x.kind).sort(), ['board', 'gear', 'glyphs', 'mercs', 'skills']);
+for (let i = 1; i < report.list.length; i++) assert.ok(report.list[i - 1].rank >= report.list[i].rank); // the most important first
+assert.ok(report.list.find((x) => x.kind === 'skills').gain > 1);
+assert.deepEqual(report.list.find((x) => x.kind === 'gear').greater, ['Maximum Life']);
+const sum = report.list.reduce((s, x) => s + x.points, 0);
+assert.ok(Math.abs(sum - (100 - report.score)) < 1, `${sum} points for a score of ${report.score}`); // every point missing is explained
+assert.deepEqual(RC.report(young, full, {}).list.map((x) => x.kind).sort(), ['gear', 'skills']);
+assert.deepEqual(RC.report(char, full, {}).list, []);
+// a stat that another piece has gives its value to the estimate
+const chance = { ...stat('+#% Critical Strike Chance'), v: [20] };
+const two = { ...char, gear: { helm: char.gear.helm, gloves: { rarity: 'legendary', ref: null, stats: [stat('# Thorns')] }, amulet: { rarity: 'legendary', ref: null, stats: [chance] } } };
+const crit = { ...full, gear: [['gloves', null, [['Critical Strike Chance', 1, 0]], []]] };
+assert.ok(RC.report(two, crit, {}).list.find((x) => x.place === 'gloves').gain > 1);
 console.log('reference build tests passed');

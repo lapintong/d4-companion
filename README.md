@@ -47,7 +47,7 @@ installs it for you. With the portable version, it opens the download page.
   your page and gear, your skill tree, your five Paragon boards and their glyphs, your talisman (picture, seal and charms), your mercenaries and
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and compares your character with the reference build you ticked in Season Tiers S: gear, skill tree, Paragon,
-  glyphs, talisman and mercenaries. Your gear can be exported to D4 Companion (web), D4
+  glyphs, talisman, mercenaries and seasonal bonus. Each difference is flagged, and the **improvement report** lists what to change first. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
 - **Paragon boards and glyphs**: each board is turned and filled from its screenshot and can only be used once. Choose the glyph in the
   board and change its level at any time. Global Stats shows how much gear, skills, Paragon, talisman, mercenary and season each weigh.
@@ -151,7 +151,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   et votre équipement, votre arbre de compétences, vos cinq plateaux de Parangon et leurs glyphes, votre talisman (image, sceau et charmes),
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et compare votre personnage au build de
-  référence coché dans Tiers S de la saison : équipement, arbre de compétences, Parangon, glyphes, talisman et mercenaires. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
+  référence coché dans Tiers S de la saison : équipement, arbre de compétences, Parangon, glyphes, talisman, mercenaires et bonus saisonnier. Chaque différence est signalée, et le **rapport d'amélioration** liste
+  ce qu'il faut changer en premier. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
 - **Plateaux de Parangon et glyphes** : chaque plateau est pivoté et rempli d'après sa capture et ne peut servir qu'une fois. Choisissez le
   glyphe dans le plateau et changez son niveau à tout moment. Statistiques globales montre ce que pèsent l'équipement, les compétences,
   le Parangon, le talisman, le mercenaire et la saison.

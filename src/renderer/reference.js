@@ -91,7 +91,7 @@
     variant(cls) {
       const r = kept[cls];
       if (!r) return null;
-      if (!r.build) return { ...r.entry, title: '', tree: null, boards: null, mercs: null, gems: [], lost: 0 };
+      if (!r.build) return { ...r.entry, title: '', tree: null, boards: null, mercs: null, season: null, gems: [], lost: 0 };
       return r.build.variants.find((v) => v.title === r.title) || r.build.variants[r.build.def];
     },
     choose(cls, title) { const r = kept[cls]; if (r) { r.title = title; save(); } },

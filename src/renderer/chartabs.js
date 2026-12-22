@@ -1217,7 +1217,9 @@
     if (!st.open || !gear) return card(el('p', { class: 'hint' }, T('cx.cp.hint')), choice(ref.entry.id, (b) => Ref.mark(b)), build ? el('p', { class: 'hint' }, readLine(ref)) : null, el('div', { class: 'row-end' }, tiers, go2(null)), noGear);
     if (busy) return card(pick, el('div', { class: 'cx-reading', role: 'status' }, el('i', {}), el('span', {}, T('cx.cp.reading', { site }))));
 
-    const v = Ref.variant(cls), r = D4RefCompare.compare(char, v);
+    const v = Ref.variant(cls), r = D4RefCompare.compare(char, v), marks = r.score === null ? [] : D4RefCompare.flags(char, v, r);
+    const flagOf = (part, place) => marks.find((f) => f.part === part && (place === undefined || f.place === place));
+    const flag = (f) => (f && f.n ? el('span', { class: 'cx-flag', title: T(f.n > 1 ? 'cx.cp.diffN' : 'cx.cp.diff1', { n: f.n }) }, `⚑ ${num(f.n)}`) : null);
     const again = btn('small ghost', T('cx.cp.again'), () => Ref.read(cls));
     const link = el('a', { class: 'btn small ghost', href: ref.entry.url, target: '_blank', rel: 'noopener noreferrer' }, T('cx.cp.open', { site }));
     let variants = null;
@@ -1233,28 +1235,87 @@
     const foot = el('div', { class: 'row-end' }, tiers, link, again);
     if (r.score === null) return card(head, warn(T('cx.cp.noStats', { site })), foot);
     const mark = (ok, t, more) => el('li', { class: ok === null ? 'half' : ok ? 'ok' : 'no' }, `${ok === null ? '≈' : ok ? '✓' : '✗'} ${t}`, more ? el('small', {}, ` ${more}`) : null);
-    const fold = (id, title, x, ...kids) => { const d = el('details', { class: 'cx-fold', open: st[id] !== undefined ? st[id] : id === 'gear', on: { toggle: () => { st[id] = d.open; } } }, el('summary', {}, title, x ? el('span', { class: 'cx-n' }, `${num(x.have)}/${num(x.of)}`) : null), ...kids.flat().filter(Boolean)); return d; };
+    const fold = (id, title, x, ...kids) => { const d = el('details', { class: 'cx-fold', 'data-fold': id, open: st[id] !== undefined ? st[id] : id === 'gear', on: { toggle: () => { st[id] = d.open; } } }, el('summary', {}, title, x ? el('span', { class: 'cx-n' }, `${num(x.have)}/${num(x.of)}`) : null, flag(flagOf({ tree: 'skills' }[id] || id))), ...kids.flat().filter(Boolean)); return d; };
     const piece = (name, ...rows) => el('div', { class: 'cx-piece' }, el('b', {}, name), el('ul', {}, rows.flat().filter(Boolean)));
     const statLine = (s) => mark(s.ok && s.key && !s.ga ? null : s.ok, names.stat(s.name), s.key ? T(s.ga ? 'cx.cp.gaOk' : s.ok ? 'cx.cp.gaWant' : 'cx.cp.gaKey') : '');
     return card(head,
       el('div', { class: 'cx-score' }, el('div', { class: `cx-big k-${B.rank(r.score)}` }, el('b', {}, `${r.score}%`), el('span', {}, T('cx.cp.rank', { r: B.rank(r.score) }))),
         el('div', { class: 'cx-bars' }, PARTS.map((p) => { const x = r.parts[p]; const w = x ? Math.round((x.have / x.of) * 100) : 0; return el('div', { class: 'cx-bar' }, el('span', {}, T(`cx.cp.${p}`)), el('i', { class: x ? '' : 'none' }, el('u', { style: `width:${w}%` })), el('b', {}, x ? `${num(x.have)}/${num(x.of)}` : T('cx.cp.na'))); }))),
+      flagsBox(marks, st),
+      el('div', { class: 'cx-inline cx-reportgo' }, btn('primary', T(st.report ? 'cx.rp.hide' : 'cx.rp.go'), () => { st.report = !st.report; render(); }, { 'aria-expanded': String(!!st.report) }), st.report ? null : el('span', { class: 'hint' }, T('cx.rp.goHint'))),
+      st.report ? reportBox(v, opt) : null,
       whatIfBox(v, opt),
-      fold('gear', T('cx.cp.detail'), null, el('div', { class: 'ch-gear cx-pieces' }, r.pieces.map((p) => piece(T(`ch.s.${p.worn || p.place}`), p.item ? mark(p.hasItem, gearName(p.item)) : null, p.stats.map(statLine), p.tempers.map((t) => mark(t.ok, names.stat(t.name), T('cx.cp.temper'))))),
-        r.charms ? piece(T('cx.tab.charms'), r.charms.map((c) => mark(c.ok, names.charm(c.name)))) : null,
-        r.skills && !r.tree ? piece(T('cx.tab.skills'), r.skills.map((c) => mark(c.ok, names.skill(c.name)))) : null)),
+      fold('gear', T('cx.cp.detail'), null, el('div', { class: 'ch-gear cx-pieces' }, r.pieces.map((p) => piece([T(`ch.s.${p.worn || p.place}`), flag(flagOf('gear', p.worn || p.place))], p.item ? mark(p.hasItem, gearName(p.item)) : null, p.stats.map(statLine), p.tempers.map((t) => mark(t.ok, names.stat(t.name), T('cx.cp.temper'))))),
+        r.charms ? piece([T('cx.tab.charms'), flag(flagOf('charms'))], r.charms.map((c) => mark(c.ok, names.charm(c.name)))) : null,
+        r.skills && !r.tree ? piece([T('cx.tab.skills'), flag(flagOf('skills'))], r.skills.map((c) => mark(c.ok, names.skill(c.name)))) : null)),
       r.tree ? treeFold(r.tree, fold, mark, piece) : null,
       r.paragon ? fold('paragon', T('cx.cp.paragonAll'), r.parts.paragon, el('div', { class: 'ch-gear cx-pieces' }, r.paragon.boards.map((b) => boardPiece(b, mark, piece))), r.paragon.unused.length ? el('p', { class: 'hint' }, T('cx.cp.unused', { list: r.paragon.unused.map(L).join(', ') })) : null) : null,
       r.mercs ? fold('mercs', T('cx.tab.mercs'), r.parts.mercs, el('div', { class: 'ch-gear cx-pieces' }, piece(T('cx.me.hired'), r.mercs.filter((x) => ['hired', 'node'].includes(x.what)).map((x) => mark(x.ok, mercLine(x)))), r.mercs.some((x) => x.what === 'second') ? piece(T('cx.me.second'), r.mercs.filter((x) => !['hired', 'node'].includes(x.what)).map((x) => mark(x.ok, mercLine(x)))) : null)) : null,
+      r.season ? seasonFold(r.season, fold, mark) : null,
       v.gems.length ? fold('gems', T('cx.cp.gems'), null, el('p', { class: 'hint' }, T('cx.cp.gemsHint')), el('div', { class: 'ch-gear cx-pieces' }, v.gems.map(([slot, list]) => el('div', { class: 'cx-piece' }, el('b', {}, T(TL.SLOTS[slot] || 'st.slot.weapon')), el('div', {}, list.map((g) => (fr() ? D4RefBuild.gemFr(g) : g)).join(', ')))))) : null,
       missingBox(r, v, build), el('p', { class: 'hint' }, T('cx.cp.how')), el('p', { class: 'hint' }, T('cx.cp.limits', { site })), v.lost ? el('p', { class: 'hint' }, T(v.lost > 1 ? 'cx.cp.lostN' : 'cx.cp.lost', { n: v.lost })) : null, foot);
   }
   const when = (ms) => new Date(ms).toLocaleString(fr() ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const readLine = ({ entry, build }) => [build.author || entry.author ? T('st.by', { author: build.author || entry.author }) : '', build.updated ? T('st.updated', { date: day(build.updated) }) : '', T('cx.cp.readAt', { date: when(build.readAt) })].filter(Boolean).join(' · ');
   const mercLine = (x) => (x.what === 'hired' || x.what === 'second' ? L(Db.MERCS[x.id].n) : x.what === 'when' ? (x.when === 'cast' && !x.cast ? T('cx.cp.castAny') : T(`cx.me.when.${x.when}`, { skill: names.skill(x.cast) })) : L(x.name));
+  // ---- the differences at a glance, and what to change first ----
+  const placeName = (f) => (f.part === 'gear' ? (f.place ? T(`ch.s.${f.place}`) : T('cx.cp.detail')) : T(`cx.tab.${f.part}`));
+  /** One box for each part: how many differences, or why there is nothing to say. A click opens the details. */
+  function flagsBox(marks, st) {
+    if (!marks.length) return null;
+    const open = (f) => {
+      const id = { skills: 'tree', charms: 'gear' }[f.part] || f.part;
+      st[id] = true;
+      const at = box.querySelector(`.cx-fold[data-fold="${id}"]`) || box.querySelector('.cx-fold[data-fold="gear"]');
+      if (at) { at.open = true; at.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    };
+    const n = marks.reduce((s, f) => s + (f.state === 'diff' ? 1 : 0), 0);
+    return el('div', { class: 'cx-flags' }, el('h4', {}, T('cx.cp.flags')), el('p', { class: 'hint' }, n ? T(n > 1 ? 'cx.cp.flagsHintN' : 'cx.cp.flagsHint', { n, all: marks.length }) : T('cx.cp.flagsNone')),
+      el('div', { class: 'cx-flaglist' }, marks.map((f) => {
+        const inside = [el('b', {}, placeName(f)), el('span', {}, f.state === 'diff' ? `⚑ ${T(f.n > 1 ? 'cx.cp.diffN' : 'cx.cp.diff1', { n: num(f.n) })}` : T(`cx.cp.f.${f.state}`))];
+        const click = f.state === 'diff' || f.state === 'same' ? () => open(f) : f.state === 'mine' ? () => go(f.part === 'gear' ? 'chars' : f.part) : null;
+        return click ? el('button', { type: 'button', class: `cx-fl ${f.state}`, on: { click } }, inside) : el('div', { class: `cx-fl ${f.state}` }, inside);
+      })));
+  }
+  function seasonFold(t, fold, mark) {
+    const nodes = Db.SEASON.tree.nodes;
+    return fold('season', T('cx.cp.seasonAll'), t, el('p', { class: 'hint' }, T('cx.cp.seasonHint')), el('ul', { class: 'cx-seasonlist' }, t.nodes.map((x) => mark(x.have >= x.want ? true : x.have ? null : false, L(nodes[x.i].n), `${x.have}/${x.want}`))),
+      t.extra.length ? el('p', { class: 'hint' }, T('cx.cp.extra', { list: t.extra.map((x) => L(nodes[x.i].n)).join(', ') })) : null);
+  }
+  const TOP = 5;
+  /** The improvement report: every change to make, the most important first. */
+  function reportBox(v, opt) {
+    const rep = D4RefCompare.report(char, v, opt), nodes = Db.CLASSES[char.cls].tree.nodes, boons = Db.SEASON.tree.nodes;
+    const some = (list, max = 8) => (list.length > max ? T('cx.rp.andMore', { list: list.slice(0, max).join(', '), n: list.length - max }) : list.join(', '));
+    const nodeName = (x) => { const n = nodes[x.i], s = n.t === 'mod' && nodes.find((y) => y.t === 'skill' && y.p === n.p); return `${s ? `${L(s.n)}${fr() ? ' : ' : ': '}` : ''}${L(n.n)}`; };
+    const steps = (x) => ({
+      gear: () => [x.item ? T('cx.rp.item', { name: gearName(x.item) }) : '', x.stats.length ? T(x.room < x.stats.length ? 'cx.rp.statsOf' : x.stats.length > 1 ? 'cx.rp.stats' : 'cx.rp.stat', { n: x.room, list: x.stats.map(names.stat).join(', ') }) : '', x.tempers.length ? T('cx.rp.temper', { list: x.tempers.map(names.stat).join(', ') }) : '', x.greater.length ? T('cx.rp.greater', { list: x.greater.map(names.stat).join(', ') }) : ''],
+      empty: () => [x.item ? T('cx.rp.item', { name: gearName(x.item) }) : '', T('cx.rp.empty')],
+      skills: () => [T('cx.rp.take', { list: some(x.missing.map((m) => `${nodeName(m)}${m.want > 1 ? ` (${m.have}/${m.want})` : ''}`), 12) }), x.extra.length ? T('cx.rp.drop', { list: some(x.extra.map(nodeName), 12) }) : '', x.otherSkill ? T('cx.cp.ifSkill', { skill: names.skill(x.otherSkill) }) : ''],
+      bar: () => [T('cx.rp.take', { list: x.names.map(names.skill).join(', ') })],
+      board: () => { const { board: b } = x, g = b.glyph; return [b.owned ? '' : T(x.instead ? 'cx.rp.boardFor' : 'cx.rp.boardNew', { name: x.instead ? L(x.instead) : '' }), b.owned && b.have < b.of ? T(b.of - b.have > 1 ? 'cx.rp.nodesN' : 'cx.rp.nodes', { n: b.of - b.have }) : '', b.named.length ? T('cx.rp.named', { list: [...new Set(b.named.map(L))].join(', ') }) : '', g && !g.ok ? T('cx.rp.glyph', { name: L(g.name) }) : '', b.extra ? T('cx.rp.free', { n: b.extra }) : '']; },
+      glyphs: () => [x.glyphs.map((g) => T('cx.rp.level', { name: L(g.name), n: g.mine.level || 1, of: g.level })).join(' · '), T('cx.rp.pit')],
+      mercs: () => { const of = (what) => x.missing.filter((m) => what.includes(m.what)); const h = of(['hired'])[0], n = of(['node']), s = of(['second'])[0], k = of(['skill'])[0], w = of(['when'])[0]; return [h ? T('cx.rp.hire', { name: mercLine(h) }) : '', n.length ? T('cx.rp.take', { list: n.map(mercLine).join(', ') }) : '', s ? T('cx.rp.second', { name: mercLine(s) }) : '', k ? T('cx.rp.mercSkill', { name: mercLine(k) }) : '', w ? T('cx.rp.when', { name: mercLine(w) }) : '']; },
+      charms: () => [T('cx.rp.charms', { list: x.names.map(names.charm).join(', ') }), x.gain ? T('cx.rp.charmsHint') : ''],
+      season: () => [T('cx.rp.take', { list: some(x.missing.map((m) => `${L(boons[m.i].n)}${m.want > 1 ? ` (${m.have}/${m.want})` : ''}`), 12) }), T('cx.cp.seasonHint')],
+    }[x.kind]().filter(Boolean));
+    const title = (x) => (x.kind === 'gear' || x.kind === 'empty' ? T(`ch.s.${x.place}`) : x.kind === 'board' ? T('cx.rp.board', { name: L(x.board.name) }) : x.kind === 'glyphs' ? T('cx.rp.glyphs') : T(`cx.tab.${x.kind === 'bar' ? 'skills' : x.kind}`));
+    const pct = (g) => Math.round((g - 1) * 100);
+    const badges = (x) => [x.gain && pct(x.gain) ? el('span', { class: `cx-tag ${x.gain > 1 ? 'up' : 'down'}` }, T(x.gain > 1 ? 'cx.rp.gain' : 'cx.rp.loss', { n: num(Math.abs(pct(x.gain))) })) : null, x.points >= 0.05 ? el('span', { class: 'cx-tag' }, T('cx.rp.points', { n: num(Math.round(x.points * 10) / 10) })) : null];
+    const item = (x) => el('li', {}, el('div', { class: 'cx-rphead' }, el('b', {}, title(x)), badges(x)), el('ul', {}, steps(x).map((t) => el('li', {}, t))), x.gain && x.gain < 0.995 ? el('p', { class: 'hint' }, T('cx.rp.lossHint')) : null);
+    const todo = rep.flags.filter((f) => f.state === 'mine' && f.part !== 'gear'), none = rep.flags.filter((f) => f.state === 'guide' && f.part !== 'gear'), out = rep.flags.filter((f) => f.state === 'level');
+    const top = rep.list.slice(0, TOP), rest = rep.list.slice(TOP);
+    return el('section', { class: 'cx-report', 'aria-label': T('cx.rp.title') }, el('h4', {}, T('cx.rp.title')),
+      rep.list.length ? [el('p', { class: 'hint' }, T('cx.rp.hint', { skill: rep.skill ? names.skill(rep.skill) : T('cx.we.noSkill') })), el('ol', {}, top.map(item)),
+        rest.length ? el('details', { class: 'cx-fold' }, el('summary', {}, T(rest.length > 1 ? 'cx.rp.moreN' : 'cx.rp.more', { n: rest.length })), el('ol', { start: TOP + 1 }, rest.map(item))) : null] : el('p', {}, T('cx.rp.none')),
+      todo.length ? el('p', { class: 'hint' }, T('cx.rp.todo', { list: todo.map(placeName).join(', ') })) : null,
+      none.length ? el('p', { class: 'hint' }, T('cx.rp.unknown', { list: none.map(placeName).join(', ') })) : null,
+      out.length ? el('p', { class: 'hint' }, T('cx.rp.low', { max: B.MAX_LEVEL, list: out.map(placeName).join(', ') })) : null,
+      el('p', { class: 'hint' }, T('cx.rp.limits')));
+  }
   /** What stays out of the score because the character hasn't recorded it yet, with the way to do it. */
   function missingBox(r, v, build) {
-    const todo = [[v.tree || v.skills.length, r.parts.skills, 'skills'], [v.boards, r.parts.paragon, 'paragon'], [v.talisman, r.parts.charms, 'charms'], [v.mercs, r.parts.mercs, 'mercs']].filter(([has, part]) => has && !part).map((x) => x[2]);
+    const todo = [[v.tree || v.skills.length, r.parts.skills, 'skills'], ...(B.fullLevel(char) ? [[v.boards, r.parts.paragon, 'paragon'], [v.talisman, r.parts.charms, 'charms'], [v.mercs, r.parts.mercs, 'mercs'], [v.season, r.season, 'season']] : [])].filter(([has, part]) => has && !part).map((x) => x[2]);
     const out = [];
     if (todo.length) out.push(el('div', { class: 'cx-inline' }, el('span', {}, T('cx.cp.todo')), todo.map((s) => btn('small ghost', T(`cx.tab.${s}`), () => go(s)))));
     if (build && !v.tree && !v.boards) out.push(el('p', { class: 'hint' }, T('cx.cp.noTrees')));
