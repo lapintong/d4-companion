@@ -408,11 +408,31 @@
   }
 
   // ---- the character: picture with its gear, recap, totals, export ----
+  /** The character's class: every subtab adapts to it. What was captured for another class waits until it is chosen again. */
+  function classPicker() {
+    const pick = el('select', { class: 'select', on: { change: async () => {
+      if (!pick.value) { pick.value = char.cls || ''; return; }
+      const c = await api.charsSave({ id: char.id, cls: pick.value });
+      if (!savedOk(c)) { pick.value = char.cls || ''; return; }
+      const p = await api.charsPictures(c.id);
+      char = c;
+      list = list.map((x) => (x.id === c.id ? c : x));
+      if (p && !p.error) pics = p;
+      renderList();
+      if (mode !== 'view') { draft = null; result = null; merging = false; mode = 'view'; }
+      render();
+      document.dispatchEvent(new CustomEvent('d4:char', { detail: 'class' }));
+      toast(T('ch.classNow', { cls: T(`uq.cls.${c.cls}`) }), T('ch.classKept'), '#43d19e');
+    } } }, char.cls ? null : el('option', { value: '' }, T('ch.pickClass')), D4Uniques.CLASSES.map((c) => el('option', { value: c }, T(`uq.cls.${c}`))));
+    pick.value = char.cls || '';
+    return el('label', { class: 'cx-inline ch-class', title: T('ch.classHint') }, el('span', {}, T('ch.class')), pick);
+  }
+
   // Top of the open character's section, in every subtab: the subtab bar, then whose character it is
   const head = (...actions) => [
     D4Chars.tabs(),
     el('div', { class: 'row-between' },
-      el('div', {}, el('h2', { class: 'ch-title' }, char.name), el('p', { class: 'hint ch-sub' }, [char.title, char.cls && T(`uq.cls.${char.cls}`)].filter(Boolean).join(' · '))),
+      el('div', {}, el('h2', { class: 'ch-title' }, char.name), char.title ? el('p', { class: 'hint ch-sub' }, char.title) : null, classPicker()),
       el('div', { class: 'ch-actions' }, actions, overlaySwitch())),
   ];
   // The capture overlay belongs to one character at a time
@@ -549,6 +569,7 @@
     closeWait: () => { wait.box.hidden = true; },
     char: () => char,
     pics: () => pics,
+    classPicker,
     setChar: (c) => { char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
     rearm: () => { if (mode === 'view') render(); else if (mode === 'char' || mode === 'item') { armedFor = null; render(); } },
   };

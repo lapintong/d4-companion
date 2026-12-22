@@ -59,6 +59,11 @@ function once(list) {
     return b;
   });
 }
+function cleanCharms(list) {
+  const out = {};
+  for (const s of ['seal', 'charm1', 'charm2', 'charm3', 'charm4', 'charm5', 'charm6']) { const it = list && cleanItem(list[s]); if (it) out[s] = it; }
+  return out;
+}
 const PARTS = {
   skills: cleanTree,
   season: cleanTree,
@@ -75,6 +80,9 @@ const PARTS = {
   skillTree: cleanTree, // the skill tree as it was captured
   // where each Paragon board sits in the whole tree, in boards
   paragonTree: (t) => ({ pos: Array.from({ length: 5 }, (_x, i) => { const p = ((t && t.pos) || [])[i]; return Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && Math.abs(n) <= 9) ? [...p] : null; }) }),
+  // the whole talisman at once, and the talisman as it was captured
+  charms: cleanCharms,
+  talismanSim: (t) => ({ charms: cleanCharms(t && t.charms) }),
   setExtra(e) {
     const out = {};
     for (const [k, v] of Object.entries(e || {}).slice(0, 60)) if (/^\d{1,3}$/.test(k) && Number.isInteger(Number(v)) && Math.abs(v) <= 5) out[k] = Number(v);
@@ -129,6 +137,21 @@ function open(root) {
     for (const k of [ka, kb]) if (!c.shots[k].length) delete c.shots[k];
   }
 
+  // The trees and boards belong to the class: they wait, with their pictures, until the character takes that class again.
+  const OF_CLASS = ['skills', 'skillTree', 'paragon', 'paragonTree'];
+  const CLASS_SHOTS = ['skills', 'board-0', 'board-1', 'board-2', 'board-3', 'board-4'];
+  const moveShots = (id, list, key, from, to) => { for (const s of list) { const f = path.join(dirOf(id), `${from}${key}-${s.n}.jpg`); if (fs.existsSync(f)) fs.renameSync(f, path.join(dirOf(id), `${to}${key}-${s.n}.jpg`)); } };
+  function setAside(c, cls) {
+    const out = { shots: {} };
+    for (const k of OF_CLASS) if (c[k] !== undefined) { out[k] = c[k]; delete c[k]; }
+    for (const k of CLASS_SHOTS) if (c.shots && c.shots[k]) { moveShots(c.id, c.shots[k], k, 'shot-', `kept-${word(cls)}-`); out.shots[k] = c.shots[k]; delete c.shots[k]; }
+    return out;
+  }
+  function takeBack(c, cls, kept) {
+    for (const k of OF_CLASS) if (kept[k] !== undefined) c[k] = kept[k];
+    for (const [k, list] of Object.entries(kept.shots || {})) { moveShots(c.id, list, k, `kept-${word(cls)}-`, 'shot-'); (c.shots = c.shots || {})[k] = list; }
+  }
+
   return {
     list() {
       let ids = [];
@@ -159,8 +182,9 @@ function open(root) {
       if (patch.title !== undefined) c.title = str(patch.title, 60);
       if (patch.cls !== undefined) {
         if (c.cls && c.cls !== patch.cls) { // they belong to the class
-          delete c.skills; delete c.paragon; delete c.paragonTree; delete c.skillTree;
-          for (const key of ['skills', 0, 1, 2, 3, 4]) keepShot(c, { key: key === 'skills' ? key : `board-${key}`, clear: true });
+          const mine = c.byClass = c.byClass || {}, next = str(patch.cls, 16);
+          mine[c.cls] = setAside(c, c.cls);
+          if (Object.prototype.hasOwnProperty.call(mine, next)) { takeBack(c, next, mine[next]); delete mine[next]; }
         }
         c.cls = str(patch.cls, 16);
       }
@@ -206,6 +230,8 @@ function open(root) {
       const c = read(id);
       const list = kind === 'charm' ? (c.charms = c.charms || {}) : c.gear;
       const f = path.join(dirOf(id), `${kind}-${slot}.jpg`);
+      const caught = kind === 'charm' && c.talismanSim && c.talismanSim.charms; // the talisman as captured follows
+      if (caught) { if (item) caught[slot] = cleanItem(item); else delete caught[slot]; }
       if (item) {
         list[slot] = cleanItem(item);
         const bytes = imgBytes(image);

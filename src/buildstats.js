@@ -8,9 +8,9 @@
  * conditions of the parts marked `when` are met ("while Healthy", "after casting..."); `v` leaves these parts out.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'));
-  else root.D4Build = factory(root.D4TreeDb, root.D4ItemDb, root.D4ItemRead, root.D4Charms);
-})(typeof self !== 'undefined' ? self : this, function (Db, Items, R, Charms) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'), require('./setbonus.js'));
+  else root.D4Build = factory(root.D4TreeDb, root.D4ItemDb, root.D4ItemRead, root.D4Charms, root.D4SetBonus);
+})(typeof self !== 'undefined' ? self : this, function (Db, Items, R, Charms, SetBonus) {
   const N = 21;
   const MAIN = ['strength', 'intelligence', 'willpower', 'dexterity'];
   const both = (t) => (Array.isArray(t) ? t : [t || '', t || '']);
@@ -28,6 +28,7 @@
     'x#% Non-Physical Damage': 'x#% aux dégâts non physiques',
     'x#% Damage': 'x#% aux dégâts', 'x#% Damage Reduction': 'x#% de réduction des dégâts', '+#% Cast Speed': '+#% à la vitesse d’incantation', '+#% Armor': '+#% d’armure',
     'x#% Critical Strike Damage': 'x#% aux dégâts critiques', '+#% Healing Received': '+#% de soins reçus', '#% Maximum Life': 'Maximum de vie augmenté de #%', '+#% Movement Speed': '+#% à la vitesse de déplacement',
+    'x#% Profane and Macabre Damage': 'x#% aux dégâts des compétences profanes et macabres', 'x#% Shadow and Cold Damage': 'x#% aux dégâts d’ombre et de froid', 'x#% Grenade and Trap Damage': 'x#% aux dégâts de grenade et de piège',
     'x#% Attack Speed': 'x#% à la vitesse d’attaque', '#% Block Chance': '#% de chances de bloquer',
   };
   // "x#% Pyromancy Damage" is written like "+#% Pyromancy Damage"
@@ -256,20 +257,33 @@
       for (const p of r.parts) if (p.value != null) sum.add(r.key, p.value, p.from ? wording(p.from) : label(p.slot), { rest: rest.join('/'), restV: rest });
     }
   }
-  function charmStats(charms, extra) {
+  /**
+   * Stats tied to a set ("Tal Rasha's Threefold Way: +8% Fire Damage"), on a seal or on Horadric gear. Weapons and armor
+   * only give theirs once the set has its first bonus. Damage given this way multiplies (patch 3.3.0).
+   */
+  function setRows(items, sum, label, active) {
+    for (const l of Charms.setLines(items)) {
+      if (!l.stat || l.own || (active && !active.some((s) => s.set === l.set && s.tiers.some((t) => t[2])))) continue;
+      const kind = damageKind(l.stat.key);
+      const x = l.stat.key.replace(/^\+/, 'x');
+      const key = kind !== null && /^\+/.test(l.stat.key) ? keyOf(`${x} Multiplier`) || (kind === '' ? 'x#% All Damage Multiplier' : x) : l.stat.key;
+      sum.add(key, l.stat.v[0], label(l.slot));
+    }
+  }
+  /** The talisman. gear: what the character wears, for the pieces it adds to a set. */
+  function charmStats(charms, extra, gear, cls) {
     const sum = adder();
     itemRows(charms, sum, slotLabel);
-    const sets = Charms.activeSets(charms, extra);
+    setRows(charms, sum, slotLabel);
+    const sets = Charms.activeSets(charms, extra, gear, cls);
     const effects = [];
     for (const [slot, it] of Object.entries(charms || {})) if (it && it.power) effects.push({ name: it.ref ? [it.ref.en, it.ref.fr] : both(it.name), text: both(it.power.text), slot, type: 'charm' });
-    for (const s of sets) for (const [need, t, on] of s.tiers) if (on) {
-      const n = both(Db.SETS[s.set].n);
-      effects.push({ name: [`${n[0]} (${need})`, `${n[1]} (${need})`], text: both(t), type: 'set' });
-      sum.text(both(t)[0], null, n);
-      const all = both(t)[0].match(/\+(\d+) All Stats/);
-      if (all) for (const a of MAIN) sum.add(mainKey(a), Number(all[1]), n);
+    for (const s of sets) {
+      const n = both(Db.SETS[s.set].n), name = (need) => [`${n[0]} (${need})`, `${n[1]} (${need})`];
+      for (const [need, t, on] of s.tiers) if (on) effects.push({ name: name(need), text: both(t), type: 'set' });
+      for (const g of SetBonus.gives(n[0], s.tiers)) sum.add(keyOf(g.key) || g.key, g.v, name(g.need), { own: true, when: g.when });
     }
-    return { rows: sum.list(), sets, effects };
+    return { rows: sum.list(), sets, effects, rules: Charms.sealRules(charms) };
   }
 
   /** mercs: { id: { picks } , hired: id }. Only the hired one follows the character. */
@@ -289,11 +303,14 @@
   function sources(char, have) {
     const C = Db.CLASSES[char.cls];
     const gear = adder();
-    itemRows(char.gear, gear, (s) => [`slot:${s}`, `slot:${s}`]);
+    const gearLabel = (s) => [`slot:${s}`, `slot:${s}`];
+    itemRows(char.gear, gear, gearLabel);
+    const talisman = charmStats(char.charms, char.setExtra, char.gear, char.cls);
+    setRows(char.gear, gear, gearLabel, talisman.sets);
     const out = { gear: { rows: gear.list(), effects: [], n: Object.keys(char.gear || {}).length } };
     if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); out.skills = { ...s, n: s.points }; }
     if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, have); out.paragon = { ...p, n: p.boards.length }; }
-    if (char.charms) out.charms = { ...charmStats(char.charms, char.setExtra), n: Object.keys(char.charms).length };
+    if (char.charms) out.charms = { ...talisman, n: Object.keys(char.charms).length };
     if (char.mercs && char.mercs.hired) { const m = mercStats(char.mercs, char.mercs.hired); out.merc = { ...m, n: m.points }; }
     if (char.season) { const s = treeStats(Db.SEASON.tree, picksOf(char.season, Db.SEASON.tree)); out.season = { ...s, n: s.points }; }
     return out;

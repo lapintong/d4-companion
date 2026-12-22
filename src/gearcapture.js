@@ -283,8 +283,10 @@ async function readItem(img, cursor, cache, rest = null, area = null) {
   if (DEBUG) for (const r of rows) console.log(Math.round(r.bbox.y0), JSON.stringify(r.icon), r.text);
   if (DEBUG) console.log('head', headLines.map((l) => l.text).join(' | '));
   const charm = headless ? known.item.charm : headLines.some((l) => Charms.isCharmHead(l.text));
-  const part = charm ? Charms.splitSet(rows) : { rows };
-  if (charm) { const all = Charms.splitSet(whole); part.count = all.count; part.set = part.set ?? all.set; }
+  // a seal names sets inside its own stats
+  const seal = charm && (headless ? known.item.type === 'seal' : /\b(seal|sceau)\b/i.test(headLines.map((l) => l.text).join(' ')));
+  const part = charm && !seal ? Charms.splitSet(rows) : { rows };
+  if (charm && !seal) { const all = Charms.splitSet(whole); part.count = all.count; part.set = part.set ?? all.set; }
   const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...part.rows], headless ? { known: known.item } : {});
   if (item && charm) {
     // the name is some of the lines above the type: what lies higher (the game's own titles) is left out

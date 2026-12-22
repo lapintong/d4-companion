@@ -65,7 +65,7 @@ const two = { charm1: charm('Mlor of the Cauldron'), charm2: charm('Fer of the C
 assert.deepEqual(Charms.activeSets(two)[0].tiers.map((t) => t[2]), [true, false, false]);
 assert.deepEqual(Charms.activeSets(two, { [set]: 1 })[0].tiers.map((t) => t[2]), [true, true, false]);
 assert.deepEqual(Charms.activeSets({ charm1: charm('Mlor of the Cauldron', { setCount: 4 }) })[0].count, 4); // the game's own count
-assert.equal(B.charmStats(two).rows[0].v, 8);
+assert.ok(B.charmStats(two).rows.some((r) => r.v === 8));
 
 // ---- everything together ----
 const item = (stats, more) => ({ name: 'x', lang: 'en', rarity: 'legendary', type: 'ring', slotKind: 'ring', ref: null, stats: stats.map((t) => ({ ...R.parseStat(t, 'en'), kind: 'affix' })), ...more });
@@ -135,6 +135,30 @@ assert.deepEqual(S.swapBoards(id, 0, 3).paragon.map((b) => b && b.id), [null, nu
 assert.deepEqual(S.savePart(id, 'paragonTree', { pos: [[0, 0], [0, -1], [99, 0], 'x'] }).paragonTree, { pos: [[0, 0], [0, -1], null, null, null] });
 assert.deepEqual(S.savePart(id, 'skillTree', { for: 'x', picks: { 3: 2 }, seen: [3] }).skillTree.picks, { 3: 2 });
 assert.equal(S.swapBoards(id, 0, 3).paragonTree, undefined); // joined again when asked
+// another class: what belongs to the first one waits for it, pictures included
+{
+  const px = 'data:image/jpeg;base64,/9j/2Q==', first = S.get(id).cls, second = first === 'druid' ? 'paladin' : 'druid';
+  S.savePart(id, 'skills', { for: 'x', picks: { 3: 2 }, seen: [3] }, { key: 'skills', image: px, seen: [3], map: null });
+  const before = S.get(id), away = S.save({ id, cls: second });
+  assert.deepEqual([away.cls, away.skills, away.paragon, (away.shots || {}).skills], [second, undefined, undefined, undefined]);
+  S.savePart(id, 'skills', { for: 'y', picks: { 5: 1 }, seen: [5] }, { key: 'skills', image: px, seen: [5], map: null });
+  const back = S.save({ id, cls: first });
+  assert.deepEqual([back.skills, back.paragon, back.shots], [before.skills, before.paragon, before.shots]);
+  assert.ok(S.pictures(id).shots.skills.every(Boolean));
+  assert.deepEqual(S.save({ id, cls: second }).skills.picks, { 5: 1 });
+  S.save({ id, cls: first });
+  S.savePart(id, 'skills', null, { key: 'skills', clear: true });
+}
+// the talisman as captured follows new captures, and the whole talisman can be put back
+{
+  const had = S.get(id).charms;
+  const one = { ...charm('Mlor of the Cauldron') }, other = charm('Fer of the Cauldron');
+  S.savePart(id, 'charms', { charm1: one, bad: one });
+  assert.deepEqual(Object.keys(S.savePart(id, 'talismanSim', { charms: { charm1: one } }).charms), ['charm1']);
+  assert.equal(S.setItem(id, 'charm2', other, undefined, 'charm').talismanSim.charms.charm2.ref.en, 'Fer of the Cauldron');
+  S.savePart(id, 'talismanSim', null);
+  S.savePart(id, 'charms', had || null);
+}
 const kept = S.setItem(id, 'charm1', two.charm1, null, 'charm').charms.charm1;
 assert.deepEqual([kept.charm, kept.set, kept.ref.kind], [true, set, 'charm']);
 assert.throws(() => S.savePart(id, 'gear', {}));

@@ -313,7 +313,7 @@
     const s = B.treeStats(C.tree, p.picks);
     return [...p.nodes, recapCard(T('cx.sk.recap', { n: s.points }), s, T('cx.recapNone'))];
   }
-  const needClass = () => el('div', { class: 'card-plain' }, el('p', { class: 'hint' }, T('cx.err.class')));
+  const needClass = () => el('div', { class: 'card-plain ch-step' }, el('p', {}, T('cx.err.class')), D4Chars.classPicker());
 
   function viewMercs() {
     const ids = Object.keys(Db.MERCS);
@@ -815,10 +815,16 @@
         render();
       },
       cancel: () => { st.noPic = true; st.picOpen = false; render(); } });
-    const fix = (s) => { st.slot = s; st.res = null; st.edit = mine[s]; st.image = pics[s]; st.fixing = true; render(); };
+    const fix = (s) => { st.slot = s; st.res = null; st.edit = mine[s]; st.image = pics[s] || null; st.fixing = true; render(); };
     const chips = el('div', { class: 'ch-progress' }, Charms.SLOTS.map((s) => el('button', { type: 'button', class: `chip${s === slot && (st.open || st.res || st.edit) ? ' on' : ''}${mine[s] ? ' done' : ''}`, on: { click: () => start(s) } }, `${mine[s] ? '✓ ' : ''}${name(s)}`)));
     const out = [el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.title')), el('p', { class: 'hint' }, T('cx.ch.hint')), chips)];
-    const body = (it) => [el('div', { class: 'ch-name' }, nameOf(it)), el('div', { class: 'uq-pop-type' }, [T(it.type === 'seal' ? 'cx.c.seal' : it.set != null ? 'cx.ch.set' : 'cx.ch.charm'), it.itemPower ? `${num(it.itemPower)} ${T('ch.ed.power').toLowerCase()}` : ''].filter(Boolean).join(' · ')), ...it.stats.map((s) => D4Chars.statRow(s, true)), it.power ? statText('ch-power', it.power.text) : null];
+    // the simulator, made from what is captured
+    const sim = (st.sim = st.sim || { open: !!char.talismanSim, undo: [], redo: [] });
+    const worn = Charms.SLOTS.slice(1).filter((s) => mine[s]).length;
+    if (char.talismanSim) out.push(tabsOf(sim, 'cx.ts.tab', 'cx.ts.captures'));
+    else if (worn) out.push(readyCard('cx.ts.ready', 'cx.ts.readyHint', 'cx.ts.go', async () => { if (await save('talismanSim', { charms: mine })) { Object.assign(sim, { open: true, undo: [], redo: [], sel: null }); render(); } }));
+    if (char.talismanSim && sim.open) return [out[0], out[1], ...talismanSim(sim)];
+    const body = charmBody;
     // the talisman, with each piece's details under the mouse, as on the character page
     if (page || Object.keys(mine).length) {
       const at = Charms.places(mine);
@@ -832,7 +838,7 @@
         tip(b, () => [el('div', { class: 'uq-pop-label' }, name(s)), ...(it ? body(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))])], colour);
         doll.append(b);
       }
-      const sets = B.charmStats(mine, char.setExtra).sets;
+      const sets = B.charmStats(mine, char.setExtra, char.gear, char.cls).sets;
       out.push(el('div', { class: 'card-plain' }, el('div', { class: 'ch-sheet' }, doll, el('div', { class: 'ch-side' },
         el('h3', {}, T('cx.ta.worn')), el('dl', { class: 'ch-dl' }, Charms.SLOTS.map((s) => [el('dt', {}, name(s)), el('dd', {}, mine[s] ? nameOf(mine[s]) : '–')]), sets.map((s) => [el('dt', {}, L(Db.SETS[s.set].n)), el('dd', {}, T('cx.ch.count', { n: s.count }))])),
         el('p', { class: 'hint' }, T('cx.ta.hover')),
@@ -859,15 +865,135 @@
       out.push(el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.mine')), el('div', { class: 'ch-gear' }, got1.map((s) => el('div', { class: `ch-card r-${s === 'seal' ? 'unique' : 'rare'}` }, el('div', { class: 'uq-pop-label' }, name(s)), body(mine[s]),
         el('div', { class: 'ch-cardact' }, btn('small ghost', T('ch.fix'), () => fix(s)), btn('small ghost', T('ch.again'), () => start(s)), btn('small ghost', T('ch.ed.remove'), () => { st.slot = s; keep(null); })))))));
     }
-    const stats = B.charmStats(mine, char.setExtra);
-    if (stats.sets.length) out.push(el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.sets')), el('p', { class: 'hint' }, T('cx.ch.setsHint')), stats.sets.map((s) => {
-      const change = async (d) => { const extra = { ...(char.setExtra || {}), [s.set]: Math.max(0, Math.min(5 - s.worn, s.count - s.worn + d)) }; if (await save('setExtra', extra)) render(); };
-      return el('div', { class: 'cx-set' }, el('div', { class: 'cx-inline' }, el('b', {}, L(Db.SETS[s.set].n)), btn('small ghost', '−', () => change(-1), { disabled: s.count <= s.worn, 'aria-label': T('cx.ch.less') }), el('span', { class: 'cx-count' }, T('cx.ch.count', { n: s.count })), btn('small ghost', '+', () => change(1), { disabled: s.count >= 5, 'aria-label': T('cx.ch.plus') })),
-        s.tiers.map(([need, t, on]) => el('div', { class: `cx-tier${on ? ' on' : ''}` }, el('b', {}, `${on ? '✓' : ''} (${need})`), el('div', {}, ...lines(L(t))))));
-    })));
+    const stats = B.charmStats(mine, char.setExtra, char.gear, char.cls);
+    if (stats.sets.length) out.push(el('div', { class: 'card-plain' }, el('h3', {}, T('cx.ch.sets')), el('p', { class: 'hint' }, T('cx.ch.setsHint')), stats.sets.map((s) => setBox(s, async (n) => { if (await save('setExtra', { ...(char.setExtra || {}), [s.set]: n })) render(); }))));
     out.push(recapCard(T('cx.ch.recap'), { rows: stats.rows, effects: stats.effects }, T('cx.ch.none')));
     return out;
   }
+  /** A set: its pieces, corrected with - and +, and its bonuses. more: added under its name. */
+  function setBox(s, put, more) {
+    const S = Db.SETS[s.set], top = S.tiers[S.tiers.length - 1][0];
+    const change = (d) => put(Math.max(0, s.count - s.worn + d));
+    return el('div', { class: 'cx-set' }, el('div', { class: 'cx-inline' }, el('b', {}, L(S.n)), btn('small ghost', '−', () => change(-1), { disabled: s.count <= s.worn, 'aria-label': T('cx.ch.less') }), el('span', { class: 'cx-count' }, T(s.count === 1 ? 'cx.ch.count1' : 'cx.ch.count', { n: s.count })), btn('small ghost', '+', () => change(1), { disabled: s.count >= top, 'aria-label': T('cx.ch.plus') }),
+      s.count > s.worn ? el('small', { class: 'hint' }, T(s.gear ? 'cx.ts.fromGear' : 'cx.ts.added', { n: s.count - s.worn })) : null), more || null,
+    s.tiers.map(([need, t, on, real]) => el('div', { class: `cx-tier${on ? ' on' : ''}` }, el('b', { title: real === need ? null : T('cx.ts.lessHint') }, `${on ? '✓' : ''} (${real === need ? need : `${real}*`})`), el('div', {}, ...lines(L(t))))));
+  }
+
+  // ---- the talisman simulator: a seal, six charms, and every set of the class ----
+  function talismanSim(st) {
+    const mine = char.charms || {}, caught = (char.talismanSim && char.talismanSim.charms) || {};
+    const RING = Charms.SLOTS.slice(1);
+    const stats = B.charmStats(mine, char.setExtra, char.gear, char.cls), rules = stats.rules;
+    const name = (s) => T(`cx.c.${s}`);
+    const nameOf = (it) => (it.ref ? it.ref[lang()] || it.ref.en : it.name) || T('cx.c.unnamed');
+    const same = (a, b) => !!a && !!b && (a.ref ? a.ref.en : a.name) === (b.ref ? b.ref.en : b.name);
+    const isUnique = (it) => it && it.type !== 'seal' && it.set == null && !!it.ref;
+    const foreign = (it) => it && it.set != null && Db.SETS[it.set].cls && Db.SETS[it.set].cls !== char.cls;
+    const setOn = (k) => { const s = stats.sets.find((x) => x.set === k); return !!s && s.tiers.some((t) => t[2]); };
+
+    // --- changes ---
+    // the count that a captured charm showed stands for the pieces around it then: it becomes pieces that the player can correct
+    const settle = () => {
+      const extra = { ...(char.setExtra || {}) };
+      for (const s of stats.sets) if (extra[s.set] == null && s.count > s.worn + s.gear) extra[s.set] = s.count - s.worn;
+      return { charms: Object.fromEntries(Object.entries(mine).map(([k, it]) => [k, { ...it, setCount: null }])), extra };
+    };
+    const now = () => ({ charms: mine, extra: char.setExtra || {} });
+    const put = async (next) => {
+      if (JSON.stringify(next.extra) !== JSON.stringify(char.setExtra || {}) && !(await save('setExtra', next.extra))) return;
+      if (await save('charms', next.charms)) render();
+    };
+    const travel = (from, to) => { const p = from.pop(); if (p) { to.push(now()); st.edit = null; put(p); } };
+    const change = (fill) => {
+      const next = settle();
+      fill(next);
+      st.undo.push(now()); st.redo = []; if (st.undo.length > 60) st.undo.shift();
+      st.edit = null;
+      put(next);
+    };
+    /** A charm or seal of the list; its stats come back when it is one of the captured ones. */
+    const made = (e, slot) => {
+      const old = Object.values(caught).find((it) => it.ref && it.ref.en === e.en);
+      return { ...(old || { ...blankCharm(slot), name: e[lang()], ref: { kind: 'charm', en: e.en, fr: e.fr }, set: e.set, rarity: e.set != null ? 'set' : 'rare' }), setCount: null, point: (caught[slot] || {}).point || null };
+    };
+    const wear = (slot, e) => { st.sel = slot; change((n) => { if (e) n.charms[slot] = made(e, slot); else delete n.charms[slot]; }); };
+    const free = () => (st.sel && st.sel !== 'seal' && !mine[st.sel] && !locked.has(st.sel) ? st.sel : RING.find((s) => !mine[s] && !locked.has(s)));
+    const toggle = (e) => {
+      const on = RING.find((s) => mine[s] && mine[s].ref && mine[s].ref.en === e.en);
+      if (on) { wear(on, null); return; }
+      const slot = free() || (st.sel && st.sel !== 'seal' ? st.sel : null);
+      if (slot) wear(slot, e); else toast(T('cx.ts.fullUp'), '', '#ffb454');
+    };
+
+    // --- the wheel ---
+    const at = Charms.places(caught);
+    const worn = RING.filter((s) => mine[s]);
+    // the places that the seal doesn't open: the empty ones, from the end
+    const locked = new Set(RING.filter((s) => !mine[s]).slice(Math.max(0, rules.slots - worn.length)));
+    const spot = (s) => (s === 'seal' ? [50, 50] : [50 + (at[s][0] - at.seal[0]) * 195, 50 + (at[s][1] - at.seal[1]) * 168]);
+    const page = D4Chars.pics().talisman;
+    const wires = svg('svg', { viewBox: '0 0 100 100', class: 'cx-wires', 'aria-hidden': 'true' },
+      svg('circle', { cx: 50, cy: 50, r: 46.5 }), svg('circle', { cx: 50, cy: 50, r: 44.8 }), svg('circle', { cx: 50, cy: 50, r: 22, class: 'in' }),
+      svg('polygon', { points: RING.map(spot).sort((a, b) => Math.atan2(a[1] - 50, a[0] - 50) - Math.atan2(b[1] - 50, b[0] - 50)).map((p) => p.join(',')).join(' ') }),
+      RING.map((s) => { const [x, y] = spot(s), it = mine[s]; return svg('line', { x1: 50, y1: 50, x2: x, y2: y, class: !it ? '' : it.set != null && setOn(it.set) ? 'set' : 'on' }); }));
+    const wheel = el('div', { class: 'cx-wheel' }, wires);
+    for (const s of Charms.SLOTS) {
+      const it = mine[s], [x, y] = spot(s), colour = it ? `r-${s === 'seal' ? 'unique' : it.set != null ? 'set' : 'legendary'}` : '';
+      const b = el('button', { type: 'button', class: `cx-gem${s === 'seal' ? ' seal' : ''}${it ? ` has ${colour}` : ''}${it && it.set != null && setOn(it.set) ? ' lit' : ''}${st.sel === s ? ' picked' : ''}${locked.has(s) ? ' shut' : ''}`, 'aria-pressed': String(st.sel === s), 'aria-label': `${name(s)}${it ? `: ${nameOf(it)}` : ''}`,
+        on: { click: () => { st.sel = s; st.edit = null; render(); }, contextmenu: (ev) => { ev.preventDefault(); if (it) wear(s, null); } } });
+      const face = el('i', {}, it ? '' : locked.has(s) ? '🔒' : '+');
+      if (it && page && same(it, caught[s])) { // cut from the player's own picture of the talisman
+        const w = s === 'seal' ? 0.17 : 0.125, h = w * 1.03, [px, py] = at[s];
+        Object.assign(face.style, { backgroundImage: `url(${page})`, backgroundSize: `${100 / w}% ${100 / h}%`, backgroundPosition: `${((px - w / 2) / (1 - w)) * 100}% ${((py - h / 2) / (1 - h)) * 100}%` });
+      } else if (it) face.textContent = s === 'seal' ? '✦' : nameOf(it).replace(/^(the|le|la|les) |^l’/i, '')[0].toUpperCase();
+      b.append(face, el('span', {}, it ? nameOf(it) : locked.has(s) ? T('cx.ts.shut') : name(s)));
+      b.style.left = `${x}%`; b.style.top = `${y}%`;
+      if (it) tip(b, () => [el('div', { class: 'uq-pop-label' }, name(s)), ...charmBody(it)], colour);
+      wheel.append(b);
+    }
+
+    // --- the chosen piece ---
+    const s = st.sel, bar = el('div', { class: 'cx-glyphbar' });
+    if (!s) bar.append(el('p', { class: 'hint' }, T('cx.ts.pick')));
+    else {
+      const it = mine[s];
+      const all = Charms.LIST.filter((e) => (e.kind === 'seal') === (s === 'seal') && (e.set == null || !Db.SETS[e.set].cls || Db.SETS[e.set].cls === char.cls));
+      const opt = (e) => el('option', { value: e.en, disabled: RING.some((k) => k !== s && mine[k] && mine[k].ref && mine[k].ref.en === e.en) }, e[lang()]);
+      const byName = (a, b) => a[lang()].localeCompare(b[lang()], lang());
+      const order = [...new Set(all.map((e) => e.set).filter((k) => k != null))].sort((a, b) => !!Db.SETS[b].cls - !!Db.SETS[a].cls);
+      const pick = el('select', { class: 'select', 'aria-label': name(s), on: { change: () => wear(s, all.find((e) => e.en === pick.value) || null) } }, el('option', { value: '' }, it && !it.ref ? nameOf(it) : T('cx.ts.empty')),
+        order.map((k) => el('optgroup', { label: L(Db.SETS[k].n) }, all.filter((e) => e.set === k).map(opt))),
+        s === 'seal' ? all.sort(byName).map(opt) : el('optgroup', { label: T('cx.ts.uniques') }, all.filter((e) => e.set == null).sort(byName).map(opt)));
+      pick.value = it && it.ref ? it.ref.en : '';
+      bar.append(el('div', { class: 'cx-inline' }, el('b', {}, name(s)), pick, it ? btn('small ghost', T('cx.ts.stats'), () => { st.edit = s; render(); }) : null, it ? btn('small ghost', T('ch.ed.remove'), () => wear(s, null)) : null));
+      if (it) bar.append(el('div', { class: 'cx-glyphtext' }, ...charmBody(it).slice(1), it.stats.length || it.power ? null : el('p', { class: 'hint' }, T('cx.ts.noStats'))));
+    }
+
+    // --- the sets ---
+    const rowOf = (k) => stats.sets.find((x) => x.set === k) || { set: k, worn: 0, gear: 0, count: 0, tiers: Db.SETS[k].tiers.map(([n, t]) => [n, t, false, Math.max(2, n - rules.less)]) };
+    const chips = (k) => el('div', { class: 'ch-progress cx-setchips' }, Charms.LIST.filter((e) => e.set === k).map((e) => { const on = RING.some((r) => mine[r] && mine[r].ref && mine[r].ref.en === e.en); return el('button', { type: 'button', class: `chip${on ? ' done' : ''}`, 'aria-pressed': String(on), on: { click: () => toggle(e) } }, `${on ? '✓ ' : '+ '}${e[lang()]}`); }));
+    const ids = Db.SETS.map((_x, k) => k).filter((k) => !Db.SETS[k].cls || Db.SETS[k].cls === char.cls);
+    const box1 = (k) => setBox(rowOf(k), (n) => change((x) => { x.extra[k] = n; }), chips(k));
+    const mineSets = stats.sets.map((x) => x.set), rest = ids.filter((k) => !mineSets.includes(k)).sort((a, b) => !!Db.SETS[b].cls - !!Db.SETS[a].cls);
+    const active = stats.sets.reduce((n, x) => n + x.tiers.filter((t) => t[2]).length, 0);
+    const more = el('details', { class: 'cx-more', open: st.more !== undefined ? st.more : !mineSets.length, on: { toggle: () => { st.more = more.open; } } }, el('summary', {}, T('cx.ts.others', { n: rest.length })), rest.map(box1));
+    const panelSets = el('div', { class: 'cx-setlist' }, el('h4', {}, T('cx.ts.active', { n: active })), mineSets.map(box1), more);
+    panelSets.addEventListener('scroll', () => { st.top = panelSets.scrollTop; });
+    setTimeout(() => { panelSets.scrollTop = st.top || 0; }, 0);
+
+    // --- what the game wouldn't allow ---
+    const uniques = worn.filter((x) => isUnique(mine[x])).length, wrong = worn.filter((x) => foreign(mine[x]));
+    const warn = [worn.length > rules.slots ? T('cx.ts.tooMany', { n: worn.length, max: rules.slots }) : '', uniques > rules.uniques ? T('cx.ts.tooUnique', { n: uniques, max: rules.uniques }) : '', wrong.length ? T('cx.ts.foreign', { list: wrong.map((x) => nameOf(mine[x])).join(', ') }) : ''].filter(Boolean);
+    const out = [el('div', { class: 'card-plain cx-talsim' },
+      el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, T('cx.ts.title')), el('p', { class: 'hint' }, T('cx.ts.hint'))), el('b', { class: 'cx-pts' }, T('cx.ts.count', { n: worn.length, max: rules.slots }))),
+      warn.map((w) => el('div', { class: 'ch-warn' }, el('span', {}, w))),
+      el('div', { class: 'cx-tools' }, tool('↶', T('cx.pt.undo'), () => travel(st.undo, st.redo), !st.undo.length), tool('↷', T('cx.pt.redo'), () => travel(st.redo, st.undo), !st.redo.length), tool(T('cx.pt.capture'), T('cx.ts.captureHint'), () => change((n) => { n.charms = { ...caught }; n.extra = {}; }))),
+      el('div', { class: 'cx-simrow' }, el('div', {}, wheel, bar), panelSets))];
+    if (st.edit && mine[st.edit]) out.push(charmEdit(mine[st.edit], name(st.edit), same(mine[st.edit], caught[st.edit]) ? (D4Chars.pics().charms || {})[st.edit] : null, () => { st.edit = null; render(); }, (it) => { const at1 = st.edit; change((n) => { n.charms[at1] = { ...it, setCount: null }; }); }));
+    out.push(recapCard(T('cx.ch.recap'), { rows: stats.rows, effects: stats.effects }, T('cx.ch.none')));
+    return out;
+  }
+  const charmBody = (it) => [el('div', { class: 'ch-name' }, (it.ref ? it.ref[lang()] || it.ref.en : it.name) || T('cx.c.unnamed')), el('div', { class: 'uq-pop-type' }, [T(it.type === 'seal' ? 'cx.c.seal' : it.set != null ? 'cx.ch.set' : 'cx.ch.charm'), it.set != null ? L(Db.SETS[it.set].n) : '', it.itemPower ? `${num(it.itemPower)} ${T('ch.ed.power').toLowerCase()}` : ''].filter(Boolean).join(' · ')), ...it.stats.map((x) => D4Chars.statRow(x, true)), it.power ? statText('ch-power', it.power.text) : null];
   const blankCharm = (slot) => ({ name: '', lang: lang(), itemPower: null, rarity: 'rare', ancestral: true, type: slot === 'seal' ? 'seal' : 'charm', slotKind: null, stats: [], power: null, ref: null, charm: true, set: null, setCount: null });
 
   function charmEdit(it, title, image, cancel, done) {
@@ -976,9 +1102,9 @@
   D4Chars.tabs = tabs;
   D4Chars.go = (id) => { if (SUBS.includes(id) && id !== sub) go(id); };
   let shown = null;
-  document.addEventListener('d4:char', () => {
+  document.addEventListener('d4:char', (e) => {
     const c = D4Chars.char();
-    if ((c && c.id) !== shown) { shown = c && c.id; state = {}; }
+    if ((c && c.id) !== shown || e.detail === 'class') { shown = c && c.id; state = {}; }
     waiting = null;
     if (!c || D4Chars.mode() !== 'view') sub = 'chars'; // a capture or an edit of the character itself is open
     render();

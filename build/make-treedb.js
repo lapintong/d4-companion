@@ -354,6 +354,9 @@ for (const f of fs.readdirSync(path.join(META, 'Item')).filter((x) => /^Talisman
   const n = nameOf(d.snoSetItemBonus);
   if (n && strings(`Item_${f.replace('.itm.json', '')}`).Name) SET_ITEMS.set(n, [...(SET_ITEMS.get(n) || []), f.replace('.itm.json', '')]);
 }
+// numbers that the data only gives as code: from Blizzard's patch notes (3.3.0). \u2026 when they don't say
+const SET_FIX = { Talisman_Pala_04: [[/gain 0% increased/, 'gain 45% increased'], [/obtenez 0% de/, 'obtenez 45% de']], Talisman_Warlock_04: [[/Ritual by 0 seconds/, 'Ritual by … seconds'], [/progresse de 0 s/, 'progresse de … s']], Talisman_Druid_03: [[/\{\/u\]/, '']] };
+const fixSet = (f, t) => { const fix = (x) => (SET_FIX[f] || []).reduce((y, [a, b]) => y.replace(a, b), x); return Array.isArray(t) ? t.map(fix) : fix(t); };
 function sets() {
   return files('SetItemBonus', /^Talisman_/).map((f) => {
     const [, who] = f.match(/^Talisman_(?:Small_)?([A-Za-z]+?)_?(\d+)$/);
@@ -362,7 +365,7 @@ function sets() {
     const tiers = meta('SetItemBonus', f).ptTiers.filter((t) => t.snoAffix).map((t) => {
       const a = meta('Affix', t.snoAffix.name);
       const p = a && nameOf(a.snoPassivePower);
-      return [t.nRequired, trText(text(strings(`Affix_${t.snoAffix.name}`).Desc, powerEnv(p || '', { statics: a ? a.arStaticValues : [], values: Object.fromEntries((a ? a.ptItemAffixAttributes || [] : []).map((x) => [x.tAttribute.__eAttribute_name__, calc(field(x.tAttribute.szAttributeFormula), () => null)]).filter((x) => x[1] !== null)) })), 'set bonus', a && WOW.set[a.__snoID__] ? single(WOW.set[a.__snoID__]) : null)];
+      return [t.nRequired, fixSet(f, trText(text(strings(`Affix_${t.snoAffix.name}`).Desc, powerEnv(p || '', { statics: a ? a.arStaticValues : [], values: Object.fromEntries((a ? a.ptItemAffixAttributes || [] : []).map((x) => [x.tAttribute.__eAttribute_name__, calc(field(x.tAttribute.szAttributeFormula), () => null)]).filter((x) => x[1] !== null)) })), 'set bonus', a && WOW.set[a.__snoID__] ? single(WOW.set[a.__snoID__]) : null))];
     });
     return { n: tr(strings(`SetItemBonus_${f}`).Name, 'set'), ...(generic ? {} : { cls: SET_CLASS[who] }), charms, tiers };
   }).filter((s) => s.n && s.charms.length);

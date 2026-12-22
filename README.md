@@ -51,6 +51,9 @@ installs it for you. With the portable version, it opens the download page.
   board and change its level at any time. Global Stats shows how much gear, skills, Paragon, talisman, mercenary and season each weigh.
 - **Full Paragon tree and skill tree**: once your 5 boards, or the 3 parts of your skill tree, are captured, a button puts them together
   into one interactive tree. Zoom, move around, add or remove points, turn or move boards, undo: the recap and Global Stats follow.
+- **Talisman simulator**: a button turns your captured seal and charms into an interactive talisman. Swap charms, see which set bonuses are active,
+  and Global Stats counts them, with the pieces added by Horadric jewelry and the effect of your seal.
+- **Your class everywhere**: choose the character's class under its name; skills, Paragon boards, charms and guides adapt to it.
 - **Drawn like in the game**: the skill tree, Paragon boards, mercenaries and seasonal board look as they do in Diablo IV. The icons
   come from your own screenshots, so a skill without its icon has not been captured yet. Every screenshot is kept, and each
   subtab shows what is done, what is missing and what to capture next.
@@ -142,6 +145,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
 - **Arbre de Parangon et arbre de compétences complets** : une fois vos 5 plateaux, ou les 3 parties de votre arbre de compétences, capturés,
   un bouton les réunit en un arbre interactif. Zoomez, déplacez-vous, ajoutez ou retirez des points, pivotez ou déplacez des plateaux,
   annulez : le récapitulatif et les statistiques globales suivent.
+- **Simulateur de talisman** : un bouton transforme votre sceau et vos charmes capturés en talisman interactif. Échangez des charmes, voyez quels
+  bonus d’ensemble sont actifs, et les statistiques globales en tiennent compte, avec les pièces de vos bijoux horadriques et l’effet de votre sceau.
+- **Votre classe partout** : choisissez la classe du personnage sous son nom ; compétences, plateaux de Parangon, charmes et guides s’y adaptent.
 - **Dessiné comme en jeu** : l'arbre de compétences, les plateaux de Parangon, les mercenaires et le plateau saisonnier ont le même aspect
   que dans Diablo IV. Les icônes viennent de vos propres captures : une compétence sans icône n'a donc pas encore été capturée. Chaque
   capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.

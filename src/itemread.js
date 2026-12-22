@@ -117,7 +117,9 @@
   // has the single ones, so the pairs are put together from its own words for each element.
   const ELEMENTS = [['Fire', 'de feu'], ['Cold', 'de froid'], ['Lightning', 'de foudre'], ['Poison', 'de poison'], ['Shadow', 'd’ombre'], ['Physical', 'physiques'], ['Holy', 'Sacrés']];
   const PAIRS = ELEMENTS.flatMap((a) => ELEMENTS.filter((b) => b !== a).map((b) => [`x#% ${a[0]} and ${b[0]} Damage Multiplier`, `Multiplicateur de dégâts ${a[1]} et ${b[1]} : x#%`]));
-  const AFFIXES = [...DB.AFFIXES, ...PAIRS];
+  // stats of seals and Horadric gear that the lists don't have
+  const MORE = [['#% Maximum Life', 'Maximum de vie augmenté de #%'], ['+#% Damage while in Shadowform', '+#% aux dégâts sous forme d’ombre'], ['+#% Damage while in Werebear', '+#% de dégâts sous forme ursoïde']];
+  const AFFIXES = [...DB.AFFIXES, ...PAIRS, ...MORE];
   const affixIndex = lazy(() => AFFIXES.flatMap(([en, fr]) => [['en', en], ['fr', fr]].map(([lang, t]) => ({ key: en, lang, text: t, p: pairs(t), nums: tokens(t, lang), mult: /\bx#/.test(t) }))));
   const nameIndex = (rows, i, lang) => rows.map((r) => ({ row: r, lang, p: pairs(r[i]) }));
   const uniqueNames = lazy(() => [...nameIndex(DB.UNIQUES, 0, 'en'), ...nameIndex(DB.UNIQUES, 1, 'fr')]);

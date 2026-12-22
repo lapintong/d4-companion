@@ -11,6 +11,8 @@
   const LIST = [
     ...Db.SETS.flatMap((s, i) => s.charms.map((n) => ({ kind: 'charm', set: i, en: both(n)[0], fr: both(n)[1] }))),
     ...Db.CHARMS.map((n) => ({ kind: 'charm', set: null, en: both(n)[0], fr: both(n)[1] })),
+    { kind: 'charm', set: null, en: 'Hellfire Torch', fr: 'Torche des flammes infernales' },
+    { kind: 'seal', set: null, en: 'Annihilus', fr: 'Annihilus' },
     ...Db.SEALS.map((n) => ({ kind: 'seal', set: null, en: both(n)[0], fr: both(n)[1] })),
   ];
   const letters = (s) => R.plain(s).replace(/[^a-z]/g, '');
@@ -58,18 +60,92 @@
     return { rows: rows.slice(0, cut), set, count };
   }
 
-  /** charms: { slot: item } -> [{ set, count, tiers: [[needed, text, active]] }]. extra: { set index: pieces added by gear } */
-  function activeSets(charms, extra = {}) {
-    const n = {}, shown = {};
+  // ---- lines that name a set: "+1 Set count to Tal Rasha's Threefold Way", "Tal Rasha's Threefold Way: +8% Fire Damage" ----
+  const SET_NAMES = Db.SETS.flatMap((s, i) => [...new Set(both(s.n))].map((n) => [i, letters(n)]));
+  const lineMemo = new Map();
+  /** { set, count } for a line that adds pieces, { set, stat } for a stat tied to a set, or null. lang: of the text */
+  function setLine(text, lang) {
+    const id = `${lang}|${text}`;
+    if (!lineMemo.has(id)) lineMemo.set(id, readLine(String(text || ''), lang));
+    return lineMemo.get(id);
+  }
+  function setIn(t) { // the set named in these letters, a few of them misread
+    let best = null;
+    for (const [i, n] of SET_NAMES) {
+      if (n.length > t.length + 2) continue;
+      if (t.includes(n)) { if (!best || best.s < 1 || n.length > best.n) best = { i, s: 1, n: n.length }; continue; }
+      if (n.length < 9) continue; // short names (Mastery, Survival) are common words
+      for (let k = 0; k + n.length <= t.length + 2; k++) { const s = likeness(t.slice(k, k + n.length), n); if (s > 0.84 && (!best || s > best.s)) best = { i, s, n: n.length }; }
+    }
+    return best && best.i;
+  }
+  function readLine(text, lang) {
+    const cut = text.indexOf(':');
+    const plus = text.match(/^\W*(\d)\s+(?=\p{L})/u);
+    if (plus && /set count|d[eé]compte|ensemble|pi[eè]ce/i.test(text)) { const set = setIn(letters(text)); if (set !== null) return { set, count: Number(plus[1]) }; }
+    const at = cut > 0 ? cut : text.search(/[+x]?\s?\d/);
+    if (at < 4) return null;
+    const head = letters(text.slice(0, at)), set = setIn(head);
+    if (set === null || !both(Db.SETS[set].n).some((n) => Math.abs(letters(n).length - head.length) < 5)) return null;
+    const stat = R.parseStat(text.slice(at).replace(/^[:\s]+/, ''), lang || 'en');
+    return stat && stat.key ? { set, stat } : { set };
+  }
+  const textOf = (st, it) => (st.key && !st.text ? '' : st.text || R.statText(st, it.lang || 'en'));
+  /** Every such line of these items: [{ slot, set, count? , stat? }] */
+  function setLines(items) {
+    const out = [];
+    for (const [slot, it] of Object.entries(items || {})) {
+      if (!it) continue;
+      let named = null; // the set can be alone on its line, above the stat
+      for (const st of it.stats || []) {
+        const l = setLine(textOf(st, it), it.lang);
+        if (l && (l.count || l.stat)) out.push({ slot, ...l, ga: st.ga });
+        else if (named !== null && st.key) out.push({ slot, set: named, stat: st, own: true });
+        named = l && !l.count && !l.stat ? l.set : null;
+      }
+      const more = it.power && /set count/i.test(it.power.text) ? setLine(it.power.text.split(/[.\n]/)[0], it.lang) : null;
+      if (more && more.count) out.push({ slot, ...more });
+    }
+    return out;
+  }
+
+  // ---- what a seal allows ----
+  const SEAL_SLOTS = { 'Magic Horadric Seal': 3, 'Rare Horadric Seal': 4, 'Legendary Horadric Seal': 5, 'Seal of the Severed Finger': 5 };
+  const SEAL_UNIQUES = { 'Seal of the Severed Finger': 1, 'Seal of the Golden Epiphany': 2 };
+  /** { slots, uniques, less }: charms it holds, unique charms among them, pieces that a set bonus needs less. */
+  function sealRules(charms) {
+    const seal = charms && charms.seal, name = seal && seal.ref ? seal.ref.en : '';
+    const texts = seal ? [...(seal.stats || []).map((s) => textOf(s, seal)), seal.power ? seal.power.text : ''].map((t) => R.plain(t)) : [];
+    const find = (re) => Math.max(0, ...texts.map((t) => Number((t.match(re) || [])[1]) || 0));
+    // "Can equip up to 3 Unique Charms" on the seal's own window, "Can equip 2 more Unique Charm" in the game's list of stats
+    const total = Math.max(find(/can equip (?:up to )?(\d) unique charm/), 1 + find(/can equip (\d) more unique charm/), 1 + (SEAL_UNIQUES[name] || 0));
+    const torch = SLOTS.slice(1).some((s) => charms && charms[s] && /hellfire torch/i.test(charms[s].ref ? charms[s].ref.en : charms[s].name || ''));
+    return {
+      slots: Math.min(6, (SEAL_SLOTS[name] || 6) + find(/\+?\s?(\d) (?:charm slots?|emplacements? de charme)/)), uniques: total + (torch ? 1 : 0),
+      less: name === 'Seal of the Diamond Mind' || texts.some((t) => /number of (?:items|charms) needed for set|nombre (?:d'objets|de charmes) .*ensemble/.test(t)) ? 1 : 0,
+    };
+  }
+
+  /**
+   * charms: { slot: item } -> [{ set, worn, gear, count, tiers: [[needed, text, active, needed with this seal]] }]
+   * Each charm of a set counts once. extra: { set index: pieces added }, set by the player; without it, they come from
+   * the "+1 Set count" lines of the gear and charms, or from the count that a captured charm showed.
+   * cls: sets of another class give nothing.
+   */
+  function activeSets(charms, extra = {}, gear = {}, cls = null) {
+    const n = {}, shown = {}, more = {};
     for (const it of Object.values(charms || {})) {
       if (!it || it.set == null || !Db.SETS[it.set]) continue;
       (n[it.set] = n[it.set] || new Set()).add(letters(it.ref ? it.ref.en : it.name));
       if (it.setCount) shown[it.set] = Math.max(shown[it.set] || 0, it.setCount);
     }
-    return Object.keys(n).map((k) => {
-      const worn = n[k].size;
-      const count = extra[k] != null ? worn + Number(extra[k]) : Math.max(worn, shown[k] || 0);
-      return { set: Number(k), worn, count, tiers: Db.SETS[k].tiers.map(([need, t]) => [need, t, count >= need]) };
+    for (const l of [...setLines(gear), ...setLines(charms)]) if (l.count) more[l.set] = (more[l.set] || 0) + l.count;
+    const { less } = sealRules(charms);
+    const all = new Set([...Object.keys(n), ...Object.keys(more), ...Object.keys(extra || {}).filter((k) => extra[k] > 0 && Db.SETS[k])]);
+    return [...all].filter((k) => !cls || !Db.SETS[k].cls || Db.SETS[k].cls === cls).map((k) => {
+      const worn = n[k] ? n[k].size : 0, auto = more[k] || 0;
+      const count = extra && extra[k] != null ? worn + Number(extra[k]) : Math.max(worn + auto, shown[k] || 0);
+      return { set: Number(k), worn, gear: auto, count, tiers: Db.SETS[k].tiers.map(([need, t]) => { const real = Math.max(2, need - less); return [need, t, count >= real, real]; }) };
     }).sort((a, b) => b.count - a.count);
   }
 
@@ -91,5 +167,5 @@
     return out;
   }
 
-  return { SLOTS, places, LIST, identify, isCharmHead, splitSet, activeSets, likeness, letters };
+  return { SLOTS, setLine, setLines, sealRules, places, LIST, identify, isCharmHead, splitSet, activeSets, likeness, letters };
 });
