@@ -38,7 +38,6 @@ installs it for you. With the portable version, it opens the download page.
 - **Pit Timer**: a stopwatch with hotkeys that work in the game (F6 start / pause, F7 stop, F8 reset) and a history of
   your runs. It can also [start by itself](#start-the-pit-stopwatch-automatically) (experimental).
 - **Unique Locator**: pick your class to see every unique it can wear and which boss drops it. Hover a unique to see its stats.
-- **Patch Notes for Naner**: the latest patch (3.3.1) in plain words, by class.
 - **Season Tiers S**: the Season 16 S-tier builds from Mobalytics, D4Builds and Icy Veins, with video and guide links.
   Import a build to see its gear, stats, talisman and skills in the app, and keep your favourites at the top.
 - **Loot Filter Generator** (experimental): make a loot filter, or take a ready one for an S-tier build, then paste its
@@ -48,6 +47,7 @@ installs it for you. With the portable version, it opens the download page.
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
+- **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class.
 
 The app is in English and French (**Settings > General > Language**). It has been tried mostly with the English game client,
 so reading the screen may be less reliable with the game in French.
@@ -116,7 +116,6 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   [démarrer tout seul](#démarrer-le-chrono-de-la-fosse-automatiquement) (expérimental).
 - **Localisateur d'uniques** : choisissez votre classe pour voir tous les objets uniques qu'elle peut porter et le boss qui
   les donne. Survolez un unique pour voir ses statistiques.
-- **Notes de patch pour Naner** : le dernier patch (3.3.1) en langage simple, par classe.
 - **Tiers S de la saison** : les builds de tier S de la saison 16 sur Mobalytics, D4Builds et Icy Veins, avec liens vidéo et
   guide. Importez un build pour voir son équipement, ses statistiques, son talisman et ses compétences dans l'application, et
   gardez vos favoris en haut de la liste.
@@ -127,6 +126,7 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
   build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
+- **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe.
 
 L'application est en français et en anglais (**Paramètres > Général > Langue**). Elle a surtout été essayée avec le jeu en
 anglais : la lecture de l'écran peut être moins fiable avec le jeu en français.

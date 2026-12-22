@@ -1,5 +1,5 @@
 /*
- * "Patch Notes for Naner": a plain-language digest of the latest Diablo IV patch notes
+ * "Patch notes Nanerization" tab (made for Naner): a plain-language digest of the latest Diablo IV patch notes
  * (shared by the renderer and the tests).
  *
  * Source: Blizzard's official patch notes page, English and French editions, read on

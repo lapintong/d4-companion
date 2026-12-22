@@ -199,7 +199,7 @@
       'uq.cls.warlock': 'Warlock',
 
       // patch notes for Naner
-      'tab.naner': 'Patch Notes for Naner',
+      'tab.naner': 'Patch notes Nanerization',
       'pn.title': 'Latest patch, in plain words',
       'pn.ver': 'Patch {version}, {date} · on top of {base}, {baseDate}',
       'pn.link': 'Read the official patch notes',
@@ -979,7 +979,7 @@
       'uq.cls.warlock': 'Démoniste',
 
       // patch notes for Naner
-      'tab.naner': 'Notes de patch pour Naner',
+      'tab.naner': 'Notes de patch Nanérisation',
       'pn.title': 'Dernier patch, en clair',
       'pn.ver': 'Patch {version}, {date} · après la {base} du {baseDate}',
       'pn.link': 'Lire les notes de mise à jour officielles',
