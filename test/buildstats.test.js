@@ -1,0 +1,116 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const Db = require('../src/treedb.js');
+const B = require('../src/buildstats.js');
+const Charms = require('../src/charmread.js');
+const R = require('../src/itemread.js');
+const Tiers = require('../src/tierlist.js');
+const Store = require('../src/charstore.js');
+
+// ---- game data: every class is complete, and every text has its French version ----
+assert.equal(Object.keys(Db.CLASSES).length, 8);
+for (const [cls, C] of Object.entries(Db.CLASSES)) {
+  assert.ok(C.boards.length >= 9 && C.glyphs.length >= 15, cls);
+  for (const n of C.tree.nodes) if (n.n) assert.ok(n.n[0] && n.n[1], `${cls} ${n.p}`);
+  for (const [a, b] of C.tree.links) assert.ok(C.tree.nodes[a] && C.tree.nodes[b], `${cls} link`);
+  for (const b of C.boards) { assert.ok(b.n[1]); assert.ok(B.socketOf(b) >= 0, b.id); for (const id of Object.values(b.cells)) assert.ok(Db.NODES[id], id); }
+  for (const g of C.glyphs) assert.ok(g.n[1] && g.a.d[1], `${cls} ${g.id}`);
+}
+for (const t of [Db.SEASON.tree, ...Object.values(Db.MERCS).map((m) => m.tree)]) for (const n of t.nodes) if (n.n) assert.ok(n.n[1] && (n.d ? n.d[1] : n.ranks.every((r) => r[1])), n.n[0]);
+assert.ok(Db.SEASON.name[1]);
+for (const s of Db.STATS) assert.ok(s[0] && s[1], s[0]);
+
+// ---- numbers in a text: always on, or only sometimes ----
+const always = (t, own) => B.numbersIn(t, own).filter((e) => e.always).map((e) => [e.key, e.v]);
+assert.deepEqual(always('You gain +10% Attack Speed.'), [['+#% Attack Speed', 10]]);
+assert.deepEqual(always('Increase damage by x8.4%.'), [['x#% All Damage Multiplier', 8.4]]);
+assert.deepEqual(always('Increase Cold damage by x8.4%.'), [['x#% Cold Damage Multiplier', 8.4]]);
+for (const t of ['You deal x15% increased damage while Healthy.', 'Deal x60% increased damage to Vulnerable enemies.', 'You deal x20% increased Physical damage to Non-Elites and Bosses.', 'Increase Mastery Skill damage by x10%.', 'Heal for 22% of your Maximum Life on Hit.']) assert.deepEqual(always(t), [], t);
+assert.deepEqual(always('Fireball deals x30% increased damage.', 'Fireball'), []);
+
+// ---- Paragon: turning, order of the boards, glyphs ----
+assert.equal(B.turned(0, 1), 20);
+assert.equal(B.turned(B.turned(B.turned(B.turned(37, 1), 1), 1), 1), 37);
+const C = Db.CLASSES.sorcerer;
+const def = C.boards[2];
+const rare = Number(Object.keys(def.cells).find((c) => Db.NODES[def.cells[c]].r === 'r'));
+const node = Db.NODES[def.cells[rare]];
+const [stat, base, per] = node.q[0];
+const need = base + 3 * per;
+const at = (have) => B.paragonStats('sorcerer', [null, null, null, { id: def.id, rot: 0, on: [rare], glyph: null }], { [stat]: have }).boards[0].rares[0].met;
+assert.equal(at(need), true);
+assert.equal(at(need - 1), false); // the fourth board asks for more than the first
+const cells = Object.keys(def.cells).map(Number);
+const glyph = C.glyphs.find((g) => g.a.from);
+const p20 = B.paragonStats('sorcerer', [{ id: def.id, rot: 0, on: cells, glyph: { id: glyph.id, level: 20 } }], {});
+const p50 = B.paragonStats('sorcerer', [{ id: def.id, rot: 0, on: cells, glyph: { id: glyph.id, level: 50 } }], {});
+assert.equal(p20.boards[0].glyph.radius, 3);
+assert.equal(p50.boards[0].glyph.radius, 5);
+assert.ok(p50.boards[0].glyph.inside > p20.boards[0].glyph.inside);
+assert.equal(B.paragonStats('sorcerer', [{ id: def.id, rot: 0, on: [rare], glyph: { id: glyph.id, level: 50 } }], {}).boards[0].glyph, null); // socket not reached
+
+// ---- charms and sets ----
+const set = Db.SETS.findIndex((s) => s.n[0] === "Habacalva's Cauldron");
+assert.ok(set >= 0);
+assert.equal(Charms.identify('MLOR OF THE CAULDRON').en, 'Mlor of the Cauldron');
+assert.equal(Charms.identify('I MESRS OF THE CAULDRON 7 *').en, 'Mlor of the Cauldron'); // as OCR reads the ornate capitals
+assert.equal(Charms.identify('Test Item Without Match'), null);
+const cut = Charms.splitSet([{ text: '+4 to Pyromancy Skills' }, { text: "Habacalva's Cauldron" }, { text: 'Fer of the Cauldron' }, { text: "Habacalva's Cauldron (4/5)" }, { text: '(2) Set:' }]);
+assert.deepEqual([cut.rows.length, cut.set, cut.count], [1, set, 4]);
+const charm = (en, extra) => ({ name: en, lang: 'en', rarity: 'rare', type: 'charm', charm: true, set, setCount: null, ref: { kind: 'charm', en, fr: en }, stats: [{ ...R.parseStat('+4 to Pyromancy Skills', 'en'), kind: 'affix' }], ...extra });
+const two = { charm1: charm('Mlor of the Cauldron'), charm2: charm('Fer of the Cauldron') };
+assert.deepEqual(Charms.activeSets(two)[0].tiers.map((t) => t[2]), [true, false, false]);
+assert.deepEqual(Charms.activeSets(two, { [set]: 1 })[0].tiers.map((t) => t[2]), [true, true, false]);
+assert.deepEqual(Charms.activeSets({ charm1: charm('Mlor of the Cauldron', { setCount: 4 }) })[0].count, 4); // the game's own count
+assert.equal(B.charmStats(two).rows[0].v, 8);
+
+// ---- everything together ----
+const item = (stats, more) => ({ name: 'x', lang: 'en', rarity: 'legendary', type: 'ring', slotKind: 'ring', ref: null, stats: stats.map((t) => ({ ...R.parseStat(t, 'en'), kind: 'affix' })), ...more });
+const tree = C.tree;
+const skill = tree.nodes.findIndex((n) => n.t === 'skill');
+const char = {
+  cls: 'sorcerer', stats: {}, gear: { ring1: item(['+9.5% Critical Strike Chance', 'x20% Critical Strike Damage Multiplier']), ring2: item(['x10% Critical Strike Damage Multiplier', '+100 Intelligence']) },
+  skills: { for: B.sigOf(tree), picks: { [skill]: 5 }, seen: [] }, charms: two,
+};
+const g = B.globalStats(char);
+const v = (k) => g.rows.find((r) => r.key === k).v;
+assert.equal(v('+#% Critical Strike Chance'), 14.5); // 5% that every character has
+assert.equal(v('x#% Critical Strike Damage Multiplier'), 32); // 1.2 x 1.1
+assert.deepEqual([g.src.gear, g.src.skills, g.src.charms, g.src.paragon], [2, 5, 2, 0]);
+assert.equal(B.globalStats({ ...char, skills: { ...char.skills, for: 's1-1' } }).src.skills, 0); // another season's tree
+for (const r of g.rows) assert.ok(r.text[1], r.key);
+
+// ---- comparison ----
+assert.ok(B.wants('Main Stat', '# Intelligence', 'sorcerer'));
+assert.ok(!B.wants('Main Stat', '# Strength', 'sorcerer'));
+assert.ok(B.wants('Ranks to Pyromancy Skills', '+# to Pyromancy Skills', 'sorcerer'));
+assert.ok(!B.wants('Critical Strike Damage', 'x#% Critical Strike Damage Multiplier', 'sorcerer'));
+const ideal = { cls: 'sorcerer', gear: { ring1: item(['+9% Critical Strike Chance', '+100 Intelligence'], { ref: { kind: 'aspect', en: 'of Fathomless Dark', fr: '' } }) } };
+const guide = { gear: [['ring', 'Aspect of Fathomless Dark', [['Critical Strike Chance', 0, 0], ['Intelligence', 0, 0]]]], skills: ['Teleport'] };
+assert.equal(B.compare(ideal, guide).score, 100); // skills weren't captured: left out
+assert.equal(B.compare({ ...ideal, gear: { ring1: item(['+100 Intelligence']) } }, guide).score, Math.round((0.5 * 60) / 80 * 100));
+assert.deepEqual([100, 80, 60, 45, 10].map(B.rank), ['S', 'A', 'B', 'C', 'D']);
+// every stat the guides ask for can be met by a stat of the game
+const Items = require('../src/itemdb.js');
+const keys = Items.AFFIXES.map((a) => a[0]);
+const lost = new Set();
+for (const b of Tiers.BUILDS) for (const [, , stats] of b.gear || []) for (const [n] of stats || []) if (!keys.some((k) => B.wants(n, k, b.cls))) lost.add(n);
+assert.deepEqual([...lost], []);
+for (const b of Tiers.BUILDS) for (const p of B.compare({ cls: b.cls, gear: {} }, b).pieces) assert.ok(R.slotsFor(b.cls).includes(p.place) || p.slot === 'charm', `${b.id} ${p.slot}`);
+
+// ---- what is saved ----
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'd4c-'));
+const S = Store.open(root);
+const id = S.save({ name: 'Test', cls: 'sorcerer' }).id;
+assert.deepEqual(S.savePart(id, 'skills', { for: 'x', picks: { 3: 2, bad: 1, 4: 0 }, seen: [1, 1, 'a'] }).skills, { for: 'x', picks: { 3: 2 }, seen: [1] });
+assert.deepEqual(S.savePart(id, 'paragon', [null, { id: def.id, rot: 2, on: [1, 2], glyph: { id: glyph.id, level: 80 }, glyphOk: true }]).paragon[1].glyph, { id: glyph.id, level: 80 });
+const kept = S.setItem(id, 'charm1', two.charm1, null, 'charm').charms.charm1;
+assert.deepEqual([kept.charm, kept.set, kept.ref.kind], [true, set, 'charm']);
+assert.throws(() => S.savePart(id, 'gear', {}));
+assert.throws(() => S.savePart(id, '__proto__', {}));
+assert.equal(S.save({ id, cls: 'rogue' }).skills, undefined); // the tree belonged to the class
+fs.rmSync(root, { recursive: true, force: true });
+
+console.log('build stats tests passed');

@@ -21,7 +21,7 @@
       <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch Notes for Naner</button>
       <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
       <button class="tab" data-tab="loot" role="tab"><span data-i18n="tab.loot">Loot Filter Generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></button>
-      <button class="tab" data-tab="chars" role="tab" data-i18n="tab.chars">Characters import</button>
+      <button class="tab" data-tab="chars" role="tab" data-i18n="tab.chars">Characters</button>
     </nav>
     <div class="clocks">
       <span><i data-i18n="clock.local">Local</i> <b id="clock-local">--:--:--</b></span>
@@ -305,11 +305,12 @@
       </div>
     </section>
 
-    <!-- ===================== CHARACTERS IMPORT ===================== -->
+    <!-- ===================== CHARACTERS ===================== -->
     <section id="tab-chars" class="panel">
-      <div class="ch-layout">
+      <nav id="cx-tabs" class="cx-tabs" role="tablist"></nav>
+      <div id="ch-page" class="ch-layout">
         <div class="card-plain">
-          <h3 data-i18n="ch.title">Characters import</h3>
+          <h3 data-i18n="ch.title">Characters</h3>
           <p class="hint" data-i18n="ch.hint"></p>
           <div class="ct-choices ch-choices">
             <button id="ch-new" class="ct-choice" type="button">
@@ -325,6 +326,7 @@
         </div>
         <div id="ch-main"></div>
       </div>
+      <div id="cx-main" class="ch-layout" hidden></div>
     </section>
 
     <!-- ===================== SETTINGS ===================== -->
@@ -446,7 +448,11 @@
   <script src="../lootfilter.js"></script>
   <script src="../itemdb.js"></script>
   <script src="../itemread.js"></script>
+  <script src="../treedb.js"></script>
+  <script src="../charmread.js"></script>
+  <script src="../buildstats.js"></script>
   <script src="app.js"></script>
   <script src="characters.js"></script>
+  <script src="chartabs.js"></script>
 </body>
 </html>

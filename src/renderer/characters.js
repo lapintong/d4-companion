@@ -94,10 +94,11 @@
     const c = list.find((x) => x.id === id);
     if (!c) return;
     api.charsCancel();
+    if (!char || char.id !== c.id) document.dispatchEvent(new CustomEvent('d4:char'));
     char = c;
     draft = null; result = null; merging = false; lastExport = null;
     const p = await api.charsPictures(id);
-    pics = p && !p.error ? p : { portrait: null, items: {} };
+    pics = p && !p.error ? p : { portrait: null, items: {}, charms: {} };
     show('view');
     renderList();
   }
@@ -123,23 +124,25 @@
     return k;
   }
 
+  const page = $('#ch-page');
   const wait = { box: $('#vt-wait'), title: $('#vt-wait-title'), hint: $('#vt-wait-hint') };
   async function captureIn5(kind) {
+    onResult(await countdown(kind === 'char' ? T('ch.waitChar') : T('ch.waitItem', { slot: slotName(slot) }), () => api.charsCapture(kind, merging)));
+  }
+  async function countdown(hint, capture) {
     wait.box.hidden = false;
-    wait.hint.textContent = kind === 'char' ? T('ch.waitChar') : T('ch.waitItem', { slot: slotName(slot) });
+    wait.hint.textContent = hint;
     let s = 5;
     const tick = () => { wait.title.textContent = `${T('calib.capturing')} ${s}…`; };
     tick();
     const iv = setInterval(() => { s -= 1; if (s > 0) tick(); else { clearInterval(iv); reading(); } }, 1000);
-    let res;
-    try { res = await api.charsCapture(kind, merging); } finally { clearInterval(iv); }
-    onResult(res);
+    try { return await capture(); } finally { clearInterval(iv); wait.box.hidden = true; }
   }
   function reading() { wait.box.hidden = false; wait.title.textContent = T('ch.reading'); wait.hint.textContent = ''; }
 
   function onResult(res) {
+    if (!res || !['char', 'item'].includes(res.kind)) return; // the other subtabs handle their own captures
     wait.box.hidden = true;
-    if (!res) return;
     openTab('chars');
     // the capture was cancelled or its step closed meanwhile
     if ((res.kind === 'char' && mode !== 'char') || (res.kind === 'item' && mode !== 'item')) return;
@@ -512,6 +515,17 @@
       el('h4', {}, T('ch.expSheet')), el('div', { class: 'ch-sites' }, sites.filter((s) => s.mode === 'sheet').map(card)), done);
   }
 
+  // ---- what the other subtabs use (chartabs.js) ----
+  window.D4Chars = {
+    el, btn, nf, statRow, openChar, countdown,
+    closeWait: () => { wait.box.hidden = true; },
+    list: () => list,
+    char: () => char,
+    pics: () => pics,
+    setChar: (c) => { char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
+    rearm: () => { if (mode === 'view') render(); else if (mode === 'char' || mode === 'item') { armedFor = null; render(); } },
+  };
+
   // ---- wiring ----
   $('#ch-new').addEventListener('click', () => { char = null; draft = null; result = null; show('char'); renderList(); });
   $('#ch-edit').addEventListener('click', () => { if (list.length === 1) openChar(list[0].id); else $('#ch-list').scrollIntoView({ behavior: 'smooth' }); });
@@ -519,6 +533,7 @@
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
     pop.hidden = true;
     if (t.dataset.tab !== 'chars') api.charsCancel();
+    else if (page.hidden) return; // another subtab is open
     else if (mode === 'char' || (mode === 'item' && armedFor !== slot)) arm(mode);
   }));
   document.addEventListener('d4:language', () => { renderList(); if (mode !== 'edit' && mode !== 'charForm') render(); });

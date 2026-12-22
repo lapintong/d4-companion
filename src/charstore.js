@@ -22,11 +22,41 @@ function cleanItem(it) {
       range: Array.isArray(s.range) ? s.range.slice(0, 2).map(num) : null, kind: KINDS.includes(s.kind) ? s.kind : 'affix', ga: !!s.ga,
     })),
     power: it.power && it.power.text ? { text: str(it.power.text, 1500), v: (it.power.v || []).slice(0, 12).map(num) } : null,
-    ref: it.ref && it.ref.en ? { kind: it.ref.kind === 'unique' ? 'unique' : 'aspect', en: str(it.ref.en, 120), fr: str(it.ref.fr, 120) } : null,
+    ref: it.ref && it.ref.en ? { kind: ['unique', 'charm', 'seal'].includes(it.ref.kind) ? it.ref.kind : 'aspect', en: str(it.ref.en, 120), fr: str(it.ref.fr, 120) } : null,
     point: it.point ? { x: num(it.point.x), y: num(it.point.y) } : null,
+    ...(it.charm ? { charm: true, set: whole(it.set, 200), setCount: whole(it.setCount, 9) } : {}),
     at: num(it.at) || Date.now(),
   };
 }
+const whole = (n, max) => (n !== null && n !== undefined && Number.isInteger(Number(n)) && n >= 0 && n <= max ? Number(n) : null);
+const indexes = (a, max) => (Array.isArray(a) ? [...new Set(a.map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= max).slice(0, max + 1) : []);
+const word = (s) => (/^\w{1,60}$/.test(String(s)) ? String(s) : null);
+
+// Choices made in a skill tree, a mercenary's tree or the season's tree: { node: rank }. `for` names the game data they belong to.
+function cleanTree(t) {
+  if (!t || typeof t !== 'object') return null;
+  const picks = {};
+  for (const [k, v] of Object.entries(t.picks || {}).slice(0, 600)) if (/^\d{1,3}$/.test(k) && whole(v, 60)) picks[k] = Number(v);
+  return { for: str(t.for, 24), picks, seen: indexes(t.seen, 999) };
+}
+const PARTS = {
+  skills: cleanTree,
+  season: cleanTree,
+  mercs(m) {
+    const out = { hired: word(m && m.hired) };
+    for (const [k, v] of Object.entries(m || {}).slice(0, 12)) if (k !== 'hired' && word(k) && k !== '__proto__') out[k] = cleanTree(v);
+    return out;
+  },
+  paragon: (list) => (Array.isArray(list) ? list : []).slice(0, 5).map((b) => (b && word(b.id) ? {
+    id: word(b.id), rot: whole(b.rot, 3) || 0, on: indexes(b.on, 440), glyphOk: !!b.glyphOk,
+    glyph: b.glyph && word(b.glyph.id) ? { id: word(b.glyph.id), level: whole(b.glyph.level, 200) || 1 } : null,
+  } : null)),
+  setExtra(e) {
+    const out = {};
+    for (const [k, v] of Object.entries(e || {}).slice(0, 60)) if (/^\d{1,3}$/.test(k) && Number.isInteger(Number(v)) && Math.abs(v) <= 5) out[k] = Number(v);
+    return out;
+  },
+};
 
 function open(root) {
   const dirOf = (id) => { const s = safeId(id); if (!s) throw new Error('bad character id'); return path.join(root, s); };
@@ -51,7 +81,9 @@ function open(root) {
       const c = read(id);
       const items = {};
       for (const slot of Object.keys(c.gear)) items[slot] = picture(id, `item-${slot}`);
-      return { portrait: picture(id, 'portrait'), items };
+      const charms = {};
+      for (const slot of Object.keys(c.charms || {})) charms[slot] = picture(id, `charm-${slot}`);
+      return { portrait: picture(id, 'portrait'), items, charms };
     },
     file: (id, name) => path.join(dirOf(id), `${name}.jpg`),
     /** Creates (no id) or updates a character's name, class, stats and picture. Its gear is left alone. */
@@ -63,24 +95,37 @@ function open(root) {
       const c = isNew ? { id, created: now, gear: {}, stats: {} } : read(id);
       if (patch.name !== undefined) c.name = str(patch.name, 40).trim();
       if (patch.title !== undefined) c.title = str(patch.title, 60);
-      if (patch.cls !== undefined) c.cls = str(patch.cls, 16);
+      if (patch.cls !== undefined) {
+        if (c.cls && c.cls !== patch.cls) { delete c.skills; delete c.paragon; } // they belong to the class
+        c.cls = str(patch.cls, 16);
+      }
       if (patch.stats) { c.stats = {}; for (const [k, v] of Object.entries(patch.stats)) if (/^[a-zA-Z]{3,20}$/.test(k) && num(v) !== null) c.stats[k] = num(v); }
       const bytes = imgBytes(patch.image);
       if (bytes) fs.writeFileSync(path.join(dirOf(id), 'portrait.jpg'), bytes);
       c.updated = now;
       return write(c);
     },
-    setItem(id, slot, item, image) {
-      if (!safeSlot(slot)) throw new Error('bad slot');
+    /** One part of the character: skills, paragon, setExtra, mercs or season. null removes it. */
+    savePart(id, part, value) {
+      if (!Object.prototype.hasOwnProperty.call(PARTS, part)) throw new Error('bad part');
       const c = read(id);
-      const f = path.join(dirOf(id), `item-${slot}.jpg`);
+      if (value === null) delete c[part]; else c[part] = PARTS[part](value);
+      c.updated = Date.now();
+      return write(c);
+    },
+    /** kind: 'item' (gear) or 'charm' (talisman) */
+    setItem(id, slot, item, image, kind = 'item') {
+      if (!safeSlot(slot) || !['item', 'charm'].includes(kind)) throw new Error('bad slot');
+      const c = read(id);
+      const list = kind === 'charm' ? (c.charms = c.charms || {}) : c.gear;
+      const f = path.join(dirOf(id), `${kind}-${slot}.jpg`);
       if (item) {
-        c.gear[slot] = cleanItem(item);
+        list[slot] = cleanItem(item);
         const bytes = imgBytes(image);
         if (bytes) fs.writeFileSync(f, bytes);
         else if (image === null) fs.rmSync(f, { force: true });
       } else {
-        delete c.gear[slot];
+        delete list[slot];
         fs.rmSync(f, { force: true });
       }
       c.updated = Date.now();

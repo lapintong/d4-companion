@@ -1,0 +1,339 @@
+/*
+ * What each part of a character gives (skills, Paragon, charms, mercenaries, season), the totals of all of
+ * them, and how close a character is to a guide's build. Shared by the renderer and the tests.
+ *
+ * A row is { key, text: [en, fr], v, mult, group, parts: [{ label: [en, fr], v }] }: `key` is the game's English
+ * wording with "#" for the number, `mult` means "x" values, which multiply each other instead of adding up.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'));
+  else root.D4Build = factory(root.D4TreeDb, root.D4ItemDb, root.D4ItemRead, root.D4Charms);
+})(typeof self !== 'undefined' ? self : this, function (Db, Items, R, Charms) {
+  const N = 21;
+  const MAIN = ['strength', 'intelligence', 'willpower', 'dexterity'];
+  const both = (t) => (Array.isArray(t) ? t : [t || '', t || '']);
+  const round = (n) => Math.round(n * 100) / 100;
+  const num = (s) => Number(String(s).replace(/,/g, ''));
+  const FR = new Map([...Items.AFFIXES.map((a) => [a[0], a[1]]), ...Db.STATS.map(both)]);
+  const plus = (k) => k.replace(/^\+/, '').trim();
+  const KNOWN = new Map();
+  for (const k of [...FR.keys()]) if (!KNOWN.has(plus(k).toLowerCase())) KNOWN.set(plus(k).toLowerCase(), k);
+  const keyOf = (k) => KNOWN.get(plus(k).toLowerCase()) || null;
+  const mainKey = (a) => `# ${a[0].toUpperCase()}${a.slice(1)}`;
+
+  // A few combined wordings the game's lists don't have
+  const EXTRA = {
+    'x#% Non-Physical Damage': 'x#% aux dégâts non physiques',
+    'x#% Damage': 'x#% aux dégâts', 'x#% Damage Reduction': 'x#% de réduction des dégâts', '+#% Cast Speed': '+#% à la vitesse d’incantation', '+#% Armor': '+#% d’armure',
+    'x#% Critical Strike Damage': 'x#% aux dégâts critiques', '+#% Healing Received': '+#% de soins reçus', '#% Maximum Life': 'Maximum de vie augmenté de #%', '+#% Movement Speed': '+#% à la vitesse de déplacement',
+    'x#% Attack Speed': 'x#% à la vitesse d’attaque', '#% Block Chance': '#% de chances de bloquer',
+  };
+  const wording = (k) => [k, FR.get(k) || EXTRA[k] || k];
+
+  // ---- numbers inside a text ----
+  const STATS = ['Attack Speed', 'Cast Speed', 'Movement Speed', 'Critical Strike Chance', 'Critical Strike Damage', 'Damage Reduction', 'Maximum Life', 'Lucky Hit Chance', 'Dodge Chance', 'Block Chance', 'Resource Generation', 'Cooldown Reduction', 'Healing Received', 'Fortify Generation', 'Barrier Generation', 'Vulnerable Damage', 'Overpower Damage', 'Damage Over Time', 'Armor', 'Damage'];
+  const ONE = STATS.join('|');
+  const WHEN = /\b(while|when|whenever|after|if|for (?:an additional )?[\d.]+ (?:more )?seconds?|lucky hit|up to|against|each|per|every|chance to|to (?:[\w-]+ ){0,3}enem|damage to|to elites|to bosses|enem(?:y|ies)|during|nearby|stack(?:s|ing)?|until|next|within|cast(?:ing)?|deal(?:s|ing)? (?:x?\d))/i;
+  /**
+   * "You gain +10% Attack Speed" -> [{ key: '+#% Attack Speed', v: 10, mult: false, always: true }].
+   * `own`: name of the skill the text belongs to; what only changes that skill is not a stat of the character.
+   */
+  function numbersIn(text, own) {
+    const out = [];
+    for (const raw of String(text || '').split(/\n|(?<=[.;:!])\s+(?=[A-Z•])/)) {
+      const s = raw.replace(/^[•\s]+/, '');
+      const add = (sign, n, name, whole) => {
+        const stat = STATS.find((x) => x.toLowerCase() === name.toLowerCase());
+        const mult = sign === 'x' || (/^damage$/i.test(stat) && /increased/i.test(whole) && sign !== '+');
+        const tpl = mult ? `x#% ${stat}` : `+#% ${stat}`;
+        const key = (mult && (keyOf(`${tpl} Multiplier`) || (stat === 'Damage' && keyOf('x#% All Damage Multiplier')))) || keyOf(tpl) || tpl;
+        if (!num(n) || /^•/.test(raw.trim()) || /'s\b[^.]*$/i.test(s.slice(0, s.indexOf(whole))) || (stat === 'Maximum Life' && /of your/i.test(whole))) return;
+        const mine = own && s.toLowerCase().includes(own.toLowerCase());
+        const skill = mine || /\bskills?\b|\bdamage (?:is|of)\b/i.test(s.replace(/\ball (?:of your )?skills\b/i, ''));
+        const youDeal = /^(you deal|deal|you gain|gain|increases? your|your (?!.*skills)|damage )/i.test(s) && !WHEN.test(s.replace(/deals? x?\d/i, ''));
+        out.push({ key, v: num(n), mult, always: !skill && (youDeal || !WHEN.test(s)) });
+      };
+      // "Increase Cold damage by x8.4%": a stat of its own when the game has one, otherwise a bonus for a few skills only
+      const typed = (sign, n, kind, whole) => {
+        const name = kind[0].toUpperCase() + kind.slice(1);
+        const key = keyOf(`${sign === 'x' ? 'x' : '+'}#% ${name} Damage${sign === 'x' ? ' Multiplier' : ''}`) || (/^non/i.test(kind) && sign === 'x' ? 'x#% Non-Physical Damage' : null);
+        if (key && num(n)) out.push({ key, v: num(n), mult: sign === 'x', always: !WHEN.test(s.replace(whole, '')) && !/^\s*(?:to|against|from|while|with)\b/i.test(s.slice(s.indexOf(whole) + whole.length)) });
+      };
+      const OF = '(?:Cold|Fire|Lightning|Poison|Shadow|Holy|Physical|Non-Physical|Vulnerable)';
+      const kinds = [...s.matchAll(new RegExp(`\\b(?:(${OF}) and )?(${OF}) damage(?: is increased)? by ([+x]?)(\\d[\\d.,]*)%`, 'gi'))].flatMap((m) => [[m[3], m[4], m[2], m[0]], ...(m[1] ? [[m[3], m[4], m[1], m[0]]] : [])])
+        .concat([...s.matchAll(new RegExp(`([+x]?)(\\d[\\d.,]*)% (?:increased |bonus |additional )?(${OF}) damage\\b`, 'gi'))].map((m) => [m[1], m[2], m[3], m[0]]));
+      for (const k of kinds) typed(k[0], k[1].replace(/[.,]$/, ''), k[2], k[3]);
+      if (kinds.length) continue;
+      const used = [];
+      for (const m of s.matchAll(new RegExp(`(^|[^\\w.,])([+x]?)(\\d[\\d.,]*)% (?:of your |increased |bonus |additional |more |total )*(${ONE})\\b(?! (?:to|from|over|bonus|immunity))`, 'gi'))) { used.push(m.index); add(m[2], m[3].replace(/[.,]$/, ''), m[4], m[0]); }
+      if (!used.length) for (const m of s.matchAll(new RegExp(`(?<!\\b(?!increases?\\b|your|all|the|and)[\\w-]+ )\\b(${ONE})(?: is| are)?(?: further)?(?: increased)? by (?:an additional )?([+x]?)(\\d[\\d.,]*)%`, 'gi'))) add(m[2], m[3].replace(/[.,]$/, ''), m[1], 'increased');
+    }
+    return out;
+  }
+
+  // ---- adding rows up ----
+  function adder() {
+    const rows = new Map();
+    return {
+      add(key, v, label, extra = {}) {
+        if (!Number.isFinite(v) || !v) return;
+        const id = `${plus(key).toLowerCase()}|${extra.rest || ''}`;
+        if (!rows.has(id)) { const text = extra.text || wording(key); rows.set(id, { key, text, rest: extra.restV || [], mult: /^x#/.test(key), v: /^x#/.test(key) ? 1 : 0, parts: [], group: groupOf(key) }); }
+        const r = rows.get(id);
+        if (r.mult) r.v *= 1 + v / 100; else r.v += v;
+        const same = !r.mult && r.parts.find((p) => p.label[0] === both(label)[0]);
+        if (same) same.v += v; else r.parts.push({ label: both(label), v });
+      },
+      list() {
+        const order = ['core', 'offense', 'defense', 'skills', 'other'];
+        return [...rows.values()].map((r) => ({ ...r, v: round(r.mult ? (r.v - 1) * 100 : r.v) }))
+          .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || plus(a.key).replace(/^\W+/, '').localeCompare(plus(b.key).replace(/^\W+/, '')));
+      },
+    };
+  }
+  function groupOf(key) {
+    if (/ (Strength|Intelligence|Willpower|Dexterity|All Stats)$/.test(key)) return 'core';
+    if (/^\+?# (Ranks? )?to /.test(key)) return 'skills';
+    if (/Resist|Armor|Maximum Life|Life |Damage Reduction|Dodge|Block|Barrier|Healing|Fortify|Impairment|Thorns/.test(key)) return 'defense';
+    if (/Damage|Critical|Speed|Vulnerable|Overpower|Lucky Hit/.test(key) && !/Movement/.test(key)) return 'offense';
+    return 'other';
+  }
+
+  // ---- node trees ----
+  // Choices are numbers of nodes: they only mean something with the season's data they were made on
+  const sigOf = (tree) => `s${Db.SEASON.number}-${tree.nodes.length}`;
+  const picksOf = (saved, tree) => (saved && saved.for === sigOf(tree) && saved.picks) || {};
+  const textOf = (n, rank) => both(n.ranks ? n.ranks[Math.min(rank, n.ranks.length) - 1] : n.d);
+  /** picks: { node index: rank } -> { rows, effects: [{ i, name, text, rank, of }], points } */
+  function treeStats(tree, picks) {
+    const sum = adder();
+    const effects = [];
+    let points = 0;
+    const skillOf = new Map(tree.nodes.filter((n) => n.t === 'skill').map((n) => [n.p, n]));
+    for (const [k, rank] of Object.entries(picks || {})) {
+      const n = tree.nodes[k];
+      if (!n || !n.n || !(rank > 0)) continue;
+      points += n.t === 'skill' ? Math.min(rank, n.m) : rank;
+      const text = textOf(n, rank);
+      const of = n.t === 'mod' ? skillOf.get(n.p) : null;
+      effects.push({ i: Number(k), name: both(n.n), text, rank, max: n.m, type: n.t, of: of ? both(of.n) : null, skill: n.p });
+      const own = both((of || n).n)[0];
+      for (const e of numbersIn(text[0], n.t === 'pass' && !of ? null : own)) if (e.always) sum.add(e.key, e.v * (!n.ranks && n.t === 'pass' ? rank : 1), of ? [`${both(of.n)[0]}: ${both(n.n)[0]}`, `${both(of.n)[1]} : ${both(n.n)[1]}`] : n.n);
+    }
+    return { rows: sum.list(), effects, points };
+  }
+
+  // ---- Paragon ----
+  const radius = (level) => (level >= 50 ? 5 : level >= 25 ? 4 : 3);
+  function turned(i, rot) { // cell of the board as defined -> where it is once turned clockwise
+    let x = i % N, y = Math.floor(i / N);
+    for (let k = 0; k < (rot & 3); k++) [x, y] = [N - 1 - y, x];
+    return y * N + x;
+  }
+  const socketOf = (board) => { const k = Object.keys(board.cells).find((c) => Db.NODES[board.cells[c]].r === 's'); return k === undefined ? -1 : Number(k); };
+  function inRange(board, level) {
+    const s = socketOf(board);
+    if (s < 0) return new Set();
+    const r = radius(level);
+    return new Set(Object.keys(board.cells).map(Number).filter((c) => c !== s && Math.abs((c % N) - (s % N)) + Math.abs(Math.floor(c / N) - Math.floor(s / N)) <= r));
+  }
+  const attrOf = (statIndex) => { const m = both(Db.STATS[statIndex])[0].match(/^\+?# (Strength|Intelligence|Willpower|Dexterity)$/); return m ? m[1].toLowerCase() : null; };
+  const glyphValue = (g, level) => g.a.start + g.a.step * (Math.max(1, level) - 1);
+  const fill = (t, v) => both(t).map((s, k) => s.replace('#', (k ? String(round(v)).replace('.', ',') : String(round(v)))));
+
+  /** boards: [{ id, rot, on: [cells], glyph: { id, level } | null }] in the order they were attached; have: the character's four attributes. */
+  function paragonStats(cls, boards, have = {}) {
+    const C = Db.CLASSES[cls];
+    const sum = adder();
+    const effects = [], info = [];
+    let points = 0;
+    const list = (boards || []).map((b, at) => ({ ...b, at, def: b && C && C.boards.find((x) => x.id === b.id) })).filter((b) => b.def);
+    // attributes given by the boards themselves, when the character screen wasn't captured
+    const own = Object.fromEntries(MAIN.map((a) => [a, 0]));
+    for (const b of list) for (const c of b.on) for (const [k, v] of (Db.NODES[b.def.cells[c]] || {}).a || []) { const a = attrOf(k); if (a) own[a] += v; }
+    const attr = (a) => (have[a] != null ? have[a] : own[a]);
+    for (const b of list) {
+      const name = both(b.def.n);
+      const g = b.glyph && C.glyphs.find((x) => x.id === b.glyph.id);
+      const s = socketOf(b.def);
+      const active = g && b.on.includes(s);
+      const level = active ? Math.max(1, b.glyph.level || 1) : 0;
+      const range = active ? inRange(b.def, level) : new Set();
+      const boost = active && g.a.nodes ? glyphValue(g, level) / 100 : 0;
+      const inside = Object.fromEntries(MAIN.map((a) => [a, 0]));
+      const out = { at: b.at, name, points: 0, rares: [], glyph: null };
+      for (const c of b.on) {
+        const id = b.def.cells[c], n = Db.NODES[id];
+        if (!n) continue;
+        if (!/^StartNode/.test(id)) { points++; out.points++; }
+        const up = boost && range.has(c) && n.r === g.a.nodes ? 1 + boost : 1;
+        const met = !n.q || n.q.every(([a, base, per]) => attr(a) >= base + per * b.at);
+        const bonus = n.b && met ? n.b : [];
+        if (n.b) out.rares.push({ name: both(n.n), met, need: n.q.map(([a, base, per]) => [a, base + per * b.at]) });
+        (n.a || []).forEach(([k, v], i) => {
+          const a = attrOf(k);
+          if (a && range.has(c)) inside[a] += v;
+          const t = both(Db.STATS[k]);
+          const x = v * up * (bonus.includes(i) ? 2 : 1);
+          sum.add(a ? mainKey(a) : keyOf(t[0]) || t[0], x, name, a ? {} : { text: t });
+        });
+        if (n.d) effects.push({ name: both(n.n), text: both(n.d), board: name, type: 'legendary' });
+        if (n.d) for (const e of numbersIn(both(n.d)[0])) if (e.always) sum.add(e.key, e.v, n.n);
+      }
+      if (active) {
+        const lines = [];
+        const v = g.a.from ? glyphValue(g, level) * Math.floor(inside[g.a.from] / 5) : glyphValue(g, level);
+        const main = fill(g.a.from ? both(g.a.d).map((t) => t) : g.a.d, glyphValue(g, level));
+        lines.push(main);
+        const need = (g.q || []).map(([a, n]) => [a, n, inside[a]]);
+        const extra = !!g.x && need.every(([, n, h]) => h >= n);
+        if (extra) lines.push(both(g.x));
+        if (g.l && level > 50) lines.push(fill(g.l.d, g.l.start + g.l.step * (level - 1)));
+        out.glyph = { name: both(g.n), level, radius: radius(level), need, met: extra, from: g.a.from || null, inside: g.a.from ? inside[g.a.from] : null, total: round(v) };
+        effects.push({ name: both(g.n), text: [lines.map((l) => l[0]).join('\n'), lines.map((l) => l[1]).join('\n')], board: name, type: 'glyph', total: g.a.from ? round(v) : null });
+        // "For every 5 Intelligence..., your Pyromancy Skills deal +#% increased damage": one stat of the list when it is known
+        if (g.a.from) {
+          const d = both(g.a.d)[0];
+          const skills = d.match(/([\w' -]+?) skills (?:deal|gain) \+#% increased damage\.?$/i);
+          const what = d.match(/you (?:deal|gain) \+#% (?:increased )?(.+?)\.?$/i);
+          const names = skills ? [`${skills[1].replace(/^.*(?:range,|your) */i, '').trim()} Damage`] : what ? [what[1], what[1].replace(/targets$/, 'Enemies'), what[1].replace(/^damage to vulnerable targets$/i, 'Vulnerable Damage'), what[1].replace(/^damage with (?:your )?(.+) skills$/i, '$1 Damage')] : [];
+          const key = names.map((n) => keyOf(`+#% ${n}`)).find(Boolean);
+          if (key) sum.add(key, round(v), g.n);
+        }
+        for (const l of lines.slice(1)) for (const e of numbersIn(l[0])) if (e.always) sum.add(e.key, e.v, g.n);
+      }
+      info.push(out);
+    }
+    return { rows: sum.list(), effects, points, boards: info };
+  }
+
+  // ---- charms, mercenaries, season ----
+  const slotLabel = (s) => [`charm:${s}`, `charm:${s}`]; // the page puts the slot's name in place of it
+  function itemRows(items, sum, label) {
+    for (const r of R.totals(items)) {
+      if (!r.key || !r.v || !r.v.length) continue;
+      const rest = r.v.slice(1);
+      for (const p of r.parts) if (p.value != null) sum.add(r.key, p.value, p.from ? wording(p.from) : label(p.slot), { rest: rest.join('/'), restV: rest });
+    }
+  }
+  function charmStats(charms, extra) {
+    const sum = adder();
+    itemRows(charms, sum, slotLabel);
+    const sets = Charms.activeSets(charms, extra);
+    const effects = [];
+    for (const [slot, it] of Object.entries(charms || {})) if (it && it.power) effects.push({ name: it.ref ? [it.ref.en, it.ref.fr] : both(it.name), text: both(it.power.text), slot, type: 'charm' });
+    for (const s of sets) for (const [need, t, on] of s.tiers) if (on) {
+      const n = both(Db.SETS[s.set].n);
+      effects.push({ name: [`${n[0]} (${need})`, `${n[1]} (${need})`], text: both(t), type: 'set' });
+      for (const e of numbersIn(both(t)[0])) if (e.always) sum.add(e.key, e.v, n);
+      const all = both(t)[0].match(/\+(\d+) All Stats/);
+      if (all) for (const a of MAIN) sum.add(mainKey(a), Number(all[1]), n);
+    }
+    return { rows: sum.list(), sets, effects };
+  }
+
+  /** mercs: { id: { picks } , hired: id }. Only the hired one follows the character. */
+  function mercStats(mercs, id) {
+    const m = Db.MERCS[id];
+    return m ? treeStats(m.tree, picksOf(mercs && mercs[id], m.tree)) : { rows: [], effects: [], points: 0 };
+  }
+
+  // ---- everything together ----
+  const BASE = [['+#% Critical Strike Chance', 5], ['+#% Critical Strike Damage', 50]];
+  function globalStats(char) {
+    const sum = adder();
+    for (const [k, v] of BASE) sum.add(keyOf(k) || k, v, ['Base value', 'Valeur de base']);
+    const slot = (s) => [`slot:${s}`, `slot:${s}`];
+    itemRows(char.gear, sum, slot);
+    const src = { gear: Object.keys(char.gear || {}).length, skills: 0, paragon: 0, charms: 0, merc: 0, season: 0 };
+    const effects = [];
+    const from = (kind, tag, res) => {
+      for (const r of res.rows) for (const p of r.parts) sum.add(r.key, p.v, tag ? [`${tag[0]}: ${p.label[0]}`, `${tag[1]} : ${p.label[1]}`] : p.label, { text: r.text, rest: (r.rest || []).join('/'), restV: r.rest });
+      effects.push(...res.effects.map((e) => ({ ...e, kind })));
+    };
+    const C = Db.CLASSES[char.cls];
+    if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); src.skills = s.points; from('skills', null, s); }
+    if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, char.stats); src.paragon = p.boards.length; from('paragon', ['Paragon', 'Parangon'], p); }
+    if (char.charms) { const c = charmStats(char.charms, char.setExtra); src.charms = Object.keys(char.charms).length; from('charms', null, c); }
+    if (char.mercs && char.mercs.hired) { const m = mercStats(char.mercs, char.mercs.hired); src.merc = m.points; from('merc', null, m); }
+    if (char.season) { const s = treeStats(Db.SEASON.tree, picksOf(char.season, Db.SEASON.tree)); src.season = s.points; from('season', null, s); }
+    const rows = sum.list();
+    // conditional multipliers: what the build's texts promise, all conditions met
+    let always = 1, all = 1;
+    const rowOf = (k) => rows.find((r) => r.key === k);
+    for (const r of rows) if (r.mult && /Damage(?: Multiplier)?$/.test(r.key) && /^x#% (All )?Damage/.test(r.key)) always *= 1 + r.v / 100;
+    all = always;
+    for (const e of effects) if (e.kind !== 'season') for (const x of numbersIn(e.text[0], e.of ? e.of[0] : e.type === 'skill' ? e.name[0] : null)) if (!x.always && x.mult && x.key === 'x#% Damage') all *= 1 + x.v / 100;
+    return { rows, effects, src, damage: { always: round(always), all: round(all) }, crit: rowOf(keyOf('+#% Critical Strike Chance')) };
+  }
+
+  // ---- comparison with a guide ----
+  const CLASS_MAIN = { barbarian: 'strength', druid: 'willpower', necromancer: 'intelligence', rogue: 'dexterity', sorcerer: 'intelligence', spiritborn: 'dexterity', paladin: 'strength', warlock: 'willpower' };
+  const statName = (k) => R.plain(k).replace(/\([^)]*\)/g, ' ').replace(/[+x]?#%?/g, ' ').replace(/\branks? to\b/g, 'to').replace(/\bper (?:5 seconds|second)\b/g, 'regeneration').replace(/\bup to a\b/g, ' ').replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function wants(stat, key, cls) {
+    const k = statName(key);
+    return stat.split(/\s*\/\s*/).some((part, i, all) => {
+      let s = statName(part);
+      if (s === 'main stat') s = CLASS_MAIN[cls];
+      if (all.length > 1 && /skills$/.test(statName(all[all.length - 1])) && i < all.length - 1 && /^to /.test(s)) s += ' skills';
+      if (all.length > 1 && /multiplier$/.test(statName(all[all.length - 1])) && !/multiplier$/.test(s)) s += ' damage multiplier';
+      if (k === s || k === `${s} skills`) return true;
+      // "x28% Fire and Holy Damage Multiplier" gives both
+      const pair = k.match(/^(\w+) and (\w+) damage multiplier$/);
+      if (pair && (s === `${pair[1]} damage multiplier` || s === `${pair[2]} damage multiplier`)) return true;
+      if (k === 'all stats' && MAIN.includes(s)) return true;
+      if (k === 'resistance to all elements' && /^\w+ resistance$/.test(s)) return true;
+      return /^(lucky hit|evade|attacks)\b/.test(s) && k.startsWith(s);
+    });
+  }
+  const sameName = (a, b) => { const c = (s) => R.plain(s).replace(/\b(the|of|aspect|de|du|des|la|le)\b/g, ' ').replace(/[^a-z]+/g, ''); const x = c(a), y = c(b); return !!x && !!y && (x === y || Charms.likeness(x, y) > 0.9); };
+  /** Percentages of the guide's wishes that the character meets. Parts that one side doesn't have are left out. */
+  function compare(char, build) {
+    const slots = R.slotsFor(char.cls);
+    const free = { ...char.gear };
+    const open = new Set(slots);
+    const pieces = [];
+    const place = { weapon2h: ['weapon'], focus: ['offhand'], shield: ['offhand'], totem: ['offhand'], bludgeon: ['bludgeoning'], dual: ['dual1', 'dual2'], ring: ['ring1', 'ring2'], helm: ['helm'], chest: ['chest'], gloves: ['gloves'], pants: ['pants'], boots: ['boots'], amulet: ['amulet'] };
+    for (const [slot, item, stats] of build.gear || []) {
+      const where = (place[slot] || [slot]).filter((s) => slots.includes(s));
+      const options = where.filter((s) => free[s]);
+      const rate = (s) => { const it = char.gear[s]; const got = (stats || []).map(([n]) => it.stats.some((x) => x.key && x.kind !== 'base' && wants(n, x.key, char.cls))); const it2 = it.ref ? sameName(it.ref.en, item || '') : false; return { s, got, item: it2, n: got.filter(Boolean).length + (it2 ? 1.5 : 0) }; };
+      const best = options.map(rate).sort((a, b) => b.n - a.n)[0];
+      const at = best ? best.s : where.find((s) => open.has(s) && !free[s]) || where.find((s) => open.has(s)) || where[0] || slot;
+      open.delete(at);
+      if (best) delete free[best.s];
+      pieces.push({ slot, worn: best ? best.s : null, place: at, item: item || null, hasItem: !!(best && best.item), stats: (stats || []).map(([n], i) => ({ name: n, ok: !!(best && best.got[i]) })) });
+    }
+    const st = pieces.flatMap((p) => p.stats);
+    const its = pieces.filter((p) => p.item);
+    const parts = {};
+    if (st.length && Object.keys(char.gear || {}).length) parts.stats = { have: st.filter((s) => s.ok).length, of: st.length, weight: 60 };
+    if (its.length && Object.keys(char.gear || {}).length) parts.items = { have: its.filter((p) => p.hasItem).length, of: its.length, weight: 20 };
+    const t = build.talisman;
+    let charms = null;
+    if (t && Object.keys(char.charms || {}).length) {
+      const mine = Object.values(char.charms).filter(Boolean);
+      const left = [...mine];
+      const wish = [...(t.seal ? [t.seal[0]] : []), ...(t.charms || []).map((c) => c[0])];
+      const setsWished = (t.sets || []).filter(() => !(t.charms || []).length);
+      charms = wish.map((n) => { const k = left.findIndex((it) => sameName(it.ref ? it.ref.en : it.name, n)); if (k >= 0) left.splice(k, 1); return { name: n, ok: k >= 0 }; })
+        .concat(setsWished.map((n) => ({ name: n, ok: mine.some((it) => it.set != null && both(Db.SETS[it.set].charms).some((c) => sameName(both(c)[0], n)) || (it.set != null && sameName(both(Db.SETS[it.set].n)[0], n))) })));
+      if (charms.length) parts.charms = { have: charms.filter((c) => c.ok).length, of: charms.length, weight: 10 };
+    }
+    let skills = null;
+    const C = Db.CLASSES[char.cls];
+    const picks = C ? picksOf(char.skills, C.tree) : {};
+    if (C && (build.skills || []).length && Object.keys(picks).length) {
+      const got = Object.keys(picks).map((k) => C.tree.nodes[k]).filter((n) => n && n.t === 'skill').map((n) => both(n.n)[0]);
+      skills = build.skills.map((n) => ({ name: n, ok: got.some((g) => sameName(g, n)) }));
+      parts.skills = { have: skills.filter((s) => s.ok).length, of: skills.length, weight: 10 };
+    }
+    const all = Object.values(parts);
+    const weight = all.reduce((s, p) => s + p.weight, 0);
+    const score = weight ? Math.round(all.reduce((s, p) => s + (p.have / p.of) * p.weight, 0) / weight * 100) : null;
+    return { score, parts, pieces, charms, skills };
+  }
+  const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
+
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, globalStats, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+});

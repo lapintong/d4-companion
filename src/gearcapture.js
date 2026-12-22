@@ -13,6 +13,7 @@ const fs = require('fs');
 const { nativeImage } = require('electron');
 const OCR = require('./ocr.js');
 const R = require('./itemread.js');
+const Charms = require('./charmread.js');
 
 const PANEL = { w: 0.642, top: 0, h: 0.62 }; // character part of the panel: name, stats, worn items
 const TIP = { left: 0.024, right: 0.322, above: 0.16 }; // tooltip around the start of its item power line
@@ -29,7 +30,8 @@ function cropTo(img, x0, y0, x1, y1) {
 
 // Coloured text on a dark, textured panel -> dark text on white. The brightest colour channel is used so
 // that orange, blue and red text come out as clear as white text.
-function ink(img, scale) {
+// `green`: the panel is bright green (set charms), so green is left out.
+function ink(img, scale, green = false) {
   const s = img.getSize();
   const big = scale === 1 ? img : img.resize({ width: Math.round(s.width * scale), height: Math.round(s.height * scale), quality: 'best' });
   const { width, height } = big.getSize();
@@ -37,10 +39,10 @@ function ink(img, scale) {
   const bright = new Uint8Array(width * height);
   const colour = new Int16Array(width * height); // red minus blue: > 0 for orange marks
   for (let i = 0, j = 0; i < px.length; i += 4, j++) {
-    const v = Math.max(px[i], px[i + 1], px[i + 2]);
+    const v = green ? Math.max(px[i], px[i + 2]) : Math.max(px[i], px[i + 1], px[i + 2]);
     bright[j] = v;
     colour[j] = px[i + 2] - px[i];
-    const out = 255 - clamp(Math.round((v - 70) * 1.7), 0, 255); // the panel's texture stays under 70
+    const out = 255 - clamp(Math.round((v - (green ? 95 : 70)) * 1.7), 0, 255); // the panel's texture stays under 70
     px[i] = out; px[i + 1] = out; px[i + 2] = out; px[i + 3] = 255;
   }
   return { img: nativeImage.createFromBitmap(px, { width, height }), bright, colour, width, height };
@@ -159,13 +161,20 @@ function windowEnd(img, from, x0, x1, H) {
     c.max = Math.max(c.r, c.g, c.b);
     return c;
   };
-  const cool = (c) => c.g >= c.r - 1 && c.max > 15;
+  let cool = (c) => c.g >= c.r - 1 && c.max > 15;
   const start = Math.round(clamp(from, 0, height - 1));
   // a window that is itself greenish can't be told from the box under it
   let own = 0;
   const probe = Math.round(0.04 * H);
   for (let y = start; y < Math.min(height, start + probe); y++) if (cool(row(y))) own++;
-  if (own > probe / 3) return { bottom: null, more: false };
+  let green = false;
+  if (own > probe / 3) {
+    // a set charm's window is bright green, and the box under it has no colour at all
+    const mid0 = row(start + (probe >> 1));
+    if (mid0.g - Math.min(mid0.r, mid0.b) < 45) return { bottom: null, more: false };
+    green = true;
+    cool = (c) => c.max - Math.min(c.r, c.g, c.b) < 22 && c.max > 40;
+  }
   let run = 0, dark = 0, black = 0;
   for (let y = start; y < height; y++) {
     const c = row(y);
@@ -173,7 +182,7 @@ function windowEnd(img, from, x0, x1, H) {
     if (dark > black) black = dark;
     run = cool(c) ? run + 1 : 0;
     // the box's frame and highlights are thinner than this
-    if (run >= 0.014 * H) return { bottom: y - run + 1, more: black >= 0.01 * H };
+    if (run >= 0.014 * H) return { bottom: y - run + 1, more: black >= 0.01 * H, ...(green && { green }) };
   }
   return { bottom: null, more: false };
 }
@@ -220,16 +229,19 @@ async function readItem(img, cursor, cache, rest = null) {
   const scale = clamp(2900 / H, 1.2, 3.2);
   const end = windowEnd(tip.img, at.y - tip.y + 0.1 * H, textX - 0.005 * H, textX + 0.3 * H, H);
   if (DEBUG) console.log('window end', end, 'of', tip.img.getSize().height);
-  const im = ink(end.bottom ? cropTo(tip.img, 0, 0, tip.img.getSize().width, end.bottom).img : tip.img, scale);
+  const shown = end.bottom ? cropTo(tip.img, 0, 0, tip.img.getSize().width, end.bottom).img : tip.img;
+  const full = ink(shown, scale);
+  // on bright green, white stats are read without the green; the name and set bonuses are green themselves
+  const im = end.green ? ink(shown, scale, true) : full;
   // The bullets sit between textX and the indented stats: they are measured, then wiped so that OCR
   // doesn't turn them into letters. Item name, type and power start at textX and are read separately.
   debug('tip-text', im.img);
   const cut = headless ? 0 : (at.y - tip.y + 0.022 * H) * scale;
-  const head = cropTo(im.img, 0, 0, (textX + 0.235 * H) * scale, cut); // the item's picture is on the right
+  const head = cropTo(full.img, 0, 0, (textX + 0.235 * H) * scale, cut); // the item's picture is on the right
   const bodyX = (textX + 0.0145 * H) * scale;
   const headLines = headless ? [] : await OCR.readLines(head.img.toPNG(), cache, '6');
   // two readings of the stats: with their indent cut off (cleanest), and whole for the base values
-  const whole = await OCR.readLines(cropTo(im.img, 0, cut, im.width, im.height).img.toPNG(), cache, '6');
+  const whole = await OCR.readLines(cropTo(full.img, 0, cut, im.width, im.height).img.toPNG(), cache, '6');
   const inner = await OCR.readLines(cropTo(im.img, bodyX, cut, im.width, im.height).img.toPNG(), cache, '6');
   const shift = (l, dx, dy) => ({ text: l.text, confidence: l.confidence, bbox: { x0: l.bbox.x0 + dx, x1: l.bbox.x1 + dx, y0: l.bbox.y0 + dy, y1: l.bbox.y1 + dy } });
   const lineH = median(inner.map((l) => l.bbox.y1 - l.bbox.y0).concat(0.022 * H * scale)) || 0.022 * H * scale;
@@ -249,7 +261,19 @@ async function readItem(img, cursor, cache, rest = null) {
   // requirements, sell value and durability are against the right edge, whatever the game's language
   for (let i = rows.length - 1; i > 0 && rows[i].bbox.x0 > bodyX + 0.07 * H * scale && !rows[i].icon; i--) rows[i].aside = true;
   if (DEBUG) for (const r of rows) console.log(Math.round(r.bbox.y0), JSON.stringify(r.icon), r.text);
-  const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...rows], headless ? { known: known.item } : {});
+  if (DEBUG) console.log('head', headLines.map((l) => l.text).join(' | '));
+  const charm = headless ? known.item.charm : headLines.some((l) => Charms.isCharmHead(l.text));
+  const part = charm ? Charms.splitSet(rows) : { rows };
+  if (charm) { const all = Charms.splitSet(whole); part.count = all.count; part.set = part.set ?? all.set; }
+  const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...part.rows], headless ? { known: known.item } : {});
+  if (item && charm) {
+    // the name is some of the lines above the type: what lies higher (the game's own titles) is left out
+    const type = headLines.findIndex((l) => Charms.isCharmHead(l.text));
+    const names = headless ? [] : headLines.slice(0, Math.max(1, type)).flatMap((_l, i, a) => a.slice(i).map((_x, j) => a.slice(i, i + j + 1).map((l) => l.text).join(' ')));
+    const id = names.map((n) => Charms.identify(n)).filter((x) => x && (part.set == null || x.set == null || x.set === part.set)).sort((p, q) => q.score - p.score)[0] || null;
+    Object.assign(item, { charm: true, set: id && id.set != null ? id.set : part.set ?? null, setCount: part.count, type: (id && id.kind) || (/seal|sceau/i.test(headLines.map((l) => l.text).join(' ')) ? 'seal' : 'charm'), slotKind: null });
+    if (id) { item.ref = { kind: 'charm', en: id.en, fr: id.fr }; item.name = id[item.lang === 'fr' ? 'fr' : 'en']; }
+  }
   if (item && end.more) item.truncated = true;
   const ends = rows.filter((r) => r.aside || R.isFooter(r.text));
   const last = ends[ends.length - 1] || rows[rows.length - 1];

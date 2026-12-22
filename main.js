@@ -13,6 +13,7 @@ const Timers = require('./src/timers.js');
 const VendorRead = require('./src/vendorread.js');
 const OCR = require('./src/ocr.js');
 const GearCapture = require('./src/gearcapture.js');
+const TreeCapture = require('./src/treecapture.js');
 const CharStore = require('./src/charstore.js');
 const CharExport = require('./src/charexport.js');
 const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
@@ -507,7 +508,9 @@ ipcMain.handle('vendor:capture', async () => {
 // Characters import: screenshots of the character screen and of each item's tooltip
 // ---------------------------------------------------------------------------------------
 const CHAR_KEY = 'F9';
-let charWaiting = null; // 'char' | 'item' while the capture key is armed
+const CHAR_KINDS = ['char', 'item', 'charm', 'skills', 'merc', 'season', 'board'];
+const charKind = (k) => (CHAR_KINDS.includes(k) ? k : 'item');
+let charWaiting = null; // one of CHAR_KINDS while the capture key is armed
 let charBusy = false;
 let lastTip = null; // the last item read: a second capture can complete it after scrolling
 let charStore = null;
@@ -528,15 +531,18 @@ async function captureGame() {
   return { img: src.thumbnail, cursor };
 }
 
-async function captureChar(kind, onShot, rest) {
+// which: the class or the mercenary whose tree or boards are on screen
+async function captureChar(kind, onShot, rest, which) {
   let shot = null;
   try { shot = await captureGame(); } catch (e) { console.error(e); }
   if (!shot) return { kind, error: tr('calib.err.capture') };
   if (onShot) onShot(); // the picture is taken: the player can move the mouse again
   try {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
+    if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which) };
+    if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache)) };
     const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null);
-    if (kind === 'item' && res.item && !rest) lastTip = { item: res.item, at: res.at };
+    if (kind !== 'char' && res.item && !rest) lastTip = { item: res.item, at: res.at };
     return { kind, ...res };
   } catch (e) {
     console.error('character capture failed', e);
@@ -552,8 +558,8 @@ function stopCharWait() {
 }
 
 // Arms the in-game capture key for one kind of capture. Returns the key, or null if it can't be used.
-ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest) => {
-  kind = kind === 'char' ? 'char' : 'item';
+ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest, which) => {
+  kind = charKind(kind);
   stopVendorWait();
   stopCharWait();
   try {
@@ -563,7 +569,7 @@ ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest) => {
       charBusy = true;
       try {
         stopCharWait();
-        const res = await captureChar(kind, () => send('chars:capturing', { kind }), !!rest);
+        const res = await captureChar(kind, () => send('chars:capturing', { kind }), !!rest, which);
         showWindow();
         send('chars:result', res);
       } finally { charBusy = false; }
@@ -579,14 +585,14 @@ ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest) => {
 ipcMain.handle('chars:cancel', () => { stopCharWait(); return true; });
 
 // Button: minimise, leave 5 s to go back to the game, then capture.
-ipcMain.handle('chars:capture', async (_e, kind, rest) => {
+ipcMain.handle('chars:capture', async (_e, kind, rest, which) => {
   if (charBusy) return { kind, error: tr('ch.err.busy') };
   charBusy = true;
   try {
     stopCharWait();
     if (win) win.minimize();
     await new Promise((r) => setTimeout(r, 5000));
-    return await captureChar(kind === 'char' ? 'char' : 'item', () => showWindow(), !!rest);
+    return await captureChar(charKind(kind), () => showWindow(), !!rest, which);
   } finally { charBusy = false; showWindow(); }
 });
 
@@ -594,7 +600,8 @@ const safely = (fn) => (_e, ...args) => { try { return fn(...args); } catch (e) 
 ipcMain.handle('chars:list', safely(() => chars().list()));
 ipcMain.handle('chars:pictures', safely((id) => chars().pictures(id)));
 ipcMain.handle('chars:save', safely((patch) => chars().save(patch)));
-ipcMain.handle('chars:setItem', safely((id, slot, item, image) => chars().setItem(id, slot, item, image)));
+ipcMain.handle('chars:setItem', safely((id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
+ipcMain.handle('chars:savePart', safely((id, part, value) => chars().savePart(id, part, value)));
 ipcMain.handle('chars:remove', safely((id) => chars().remove(id)));
 ipcMain.handle('chars:sites', () => CharExport.SITES);
 

@@ -43,8 +43,11 @@ installs it for you. With the portable version, it opens the download page.
   Import a build to see its gear, stats, talisman and skills in the app, and keep your favourites at the top.
 - **Loot Filter Generator** (experimental): make a loot filter, or take a ready one for an S-tier build, then paste its
   import code in the game.
-- **Characters import**: capture your character page and your gear piece by piece to get a full sheet with the total of each
-  stat. Export it to D4 Companion (web), D4 Damage Calc or AusCraft Theorycraft. Paragon, skills and charms are not captured.
+- **Characters**: capture your character from the game with screenshots, one subtab at a time:
+  your page and gear, your skill tree, your five Paragon boards and their glyphs, your talisman and charms, your mercenaries and
+  the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
+  everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
+  Damage Calc or AusCraft Theorycraft.
 
 The app is in English and French (**Settings > General > Language**). It has been tried mostly with the English game client,
 so reading the screen may be less reliable with the game in French.
@@ -119,9 +122,11 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   gardez vos favoris en haut de la liste.
 - **Générateur de filtre de butin** (expérimental) : créez un filtre de butin, ou prenez-en un tout prêt pour un build de
   tier S, puis collez son code d'importation dans le jeu.
-- **Importation de personnages** : capturez votre page de personnage et votre équipement pièce par pièce pour obtenir une
-  fiche complète avec le total de chaque statistique. Exportez-la vers D4 Companion (web), D4 Damage Calc ou AusCraft
-  Theorycraft. Le Parangon, les compétences et les charmes ne sont pas capturés.
+- **Personnages** : capturez votre personnage depuis le jeu avec des captures d'écran, un sous-onglet à la fois : votre page
+  et votre équipement, votre arbre de compétences, vos cinq plateaux de Parangon et leurs glyphes, votre talisman et vos charmes,
+  vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
+  récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
+  build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
 
 L'application est en français et en anglais (**Paramètres > Général > Langue**). Elle a surtout été essayée avec le jeu en
 anglais : la lecture de l'écran peut être moins fiable avec le jeu en français.

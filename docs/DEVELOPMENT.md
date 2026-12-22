@@ -30,7 +30,8 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Patch notes | `src/patchnotes.js` |
 | Season Tiers S | `src/tierlist.js` |
 | Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
-| Characters import | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
+| Characters: page and gear | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
+| Characters: other subtabs | `src/renderer/chartabs.js`; `src/treecapture.js` with `src/treeread.js` (skill, mercenary and seasonal trees) and `src/boardread.js` (Paragon boards); `src/charmread.js` (charms and sets); `src/buildstats.js` (recaps, global stats, comparison); `src/treedb.js` (game data) |
 | Updates | `src/updater.js` |
 
 Event anchors, in UTC: World Boss 2026-10-24 14:30, Legion 2026-10-24 19:55, Helltide on the hour, Nahantu / Skovos Helltide at
@@ -48,6 +49,9 @@ User data is in `%APPDATA%\D4 Companion`: `settings.json`, `unique-stats.json` (
   pages, so the app only links to its tier list.
 - `src/patchnotes.js`: the latest patch, in English and French.
 - `src/itemdb.js`: run `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`.
+- `src/treedb.js` (skill trees, Paragon, glyphs, mercenaries, seasonal board, charms and sets): run
+  `node build/make-treedb.js <d4data> <season>`. French texts come from `build/treedb-fr.json`; `OLD=<file>` lists the ones that no
+  longer match. The seasonal subtab shows whatever board this file holds, and choices saved on an older tree are not counted.
 - `src/schedule.js`: check the event times in game.
 - The loot filter code format comes from community work on in-game exports, so a game patch can break it.
 - The README names the current season and patch, and shows screenshots from `docs/images/`.
@@ -66,3 +70,6 @@ unique and talisman set ids come from the latter's data files (MIT, built from D
 stat, aspect, unique and rune texts in `src/itemdb.js` are generated from the data files of
 [Diablo4Companion](https://github.com/josdemmers/Diablo4Companion) (MIT, © its authors; the game texts belong to Blizzard). The event schedule rules are facts taken from the community
 RadMage Diablo IV tracker; no code from it is used.
+The skill trees, Paragon boards, mercenaries, seasonal board, charms and sets in `src/treedb.js` are generated from the data files of
+[d4data](https://github.com/DiabloTools/d4data) (MIT, © its authors; the game texts belong to Blizzard), with the French names as shown
+on Wowhead and in Blizzard's French articles. Texts those two don't have in French were translated for the app.
