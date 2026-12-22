@@ -95,7 +95,33 @@
   $$('.tab').forEach((btn) => btn.addEventListener('click', () => {
     $$('.tab').forEach((b) => b.classList.toggle('active', b === btn));
     $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+    $('#tools-btn').classList.toggle('active', !!btn.closest('#tools-menu'));
+    showTools(false);
   }));
+
+  // Toolbox: its menu opens when the mouse is over it, or with a click, Enter or the arrow keys
+  const toolbox = $('#toolbox');
+  const toolItems = $$('.tab', toolbox);
+  let toolsTimer = null;
+  function showTools(open) {
+    clearTimeout(toolsTimer);
+    toolbox.classList.toggle('open', open);
+    $('#tools-btn').setAttribute('aria-expanded', String(open));
+  }
+  toolbox.addEventListener('mouseenter', () => showTools(true));
+  toolbox.addEventListener('mouseleave', () => { clearTimeout(toolsTimer); toolsTimer = setTimeout(() => showTools(false), 200); });
+  toolbox.addEventListener('focusout', (e) => { if (e.relatedTarget && !toolbox.contains(e.relatedTarget)) showTools(false); });
+  document.addEventListener('pointerdown', (e) => { if (!toolbox.contains(e.target)) showTools(false); });
+  $('#tools-btn').addEventListener('click', (e) => { showTools(true); if (!e.detail) toolItems[0].focus(); }); // detail 0: keyboard
+  toolbox.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { $('#tools-btn').focus(); showTools(false); return; }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    showTools(true);
+    const at = toolItems.indexOf(document.activeElement);
+    toolItems[at < 0 ? (step > 0 ? 0 : toolItems.length - 1) : (at + step + toolItems.length) % toolItems.length].focus();
+  });
 
   // -------------------------------------------------------------------------------------
   // event cards

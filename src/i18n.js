@@ -30,6 +30,7 @@
       // top bar
       'app.title': 'D4 Companion',
       'tab.events': 'Events calendar',
+      'tab.tools': 'Toolbox',
       'tab.pit': 'Pit Timer',
       'tab.settings': 'Settings',
       'clock.local': 'Local',
@@ -905,7 +906,7 @@
       'lf.act.hide_label': 'hide label',
       'lf.empty': 'Pick at least one option to make a filter.',
       'lf.builds.title': 'Filters for the S-tier builds',
-      'lf.builds.hint': 'Pick a class, then a build from the Season Tiers S tab. You get one filter per variant of the build (leveling, endgame, push…), made from the gear, stats and greater affixes of each variant in its guide.',
+      'lf.builds.hint': 'Pick a class, then a build from Season Tiers S, also in the Toolbox. You get one filter per variant of the build (leveling, endgame, push…), made from the gear, stats and greater affixes of each variant in its guide.',
       'lf.builds.pick': 'Pick a build above.',
       'lf.builds.none': 'No S-tier build for this class.',
       'lf.bopt.strict': 'Hide all other gear',
@@ -1071,6 +1072,7 @@
 
       'app.title': 'D4 Companion',
       'tab.events': 'Calendrier des événements',
+      'tab.tools': 'Boîte à outils',
       'tab.pit': 'Chrono Fosse',
       'tab.settings': 'Paramètres',
       'clock.local': 'Local',
@@ -1942,7 +1944,7 @@
       'lf.act.hide_label': 'masquer le nom',
       'lf.empty': 'Choisissez au moins une option pour créer un filtre.',
       'lf.builds.title': 'Filtres des builds de tiers S',
-      'lf.builds.hint': 'Choisissez une classe, puis un build de l\'onglet Tiers S de la saison. Vous obtenez un filtre par variante du build (montée en niveau, fin de jeu, push…), créé à partir de l\'équipement, des statistiques et des affixes supérieurs de chaque variante du guide.',
+      'lf.builds.hint': 'Choisissez une classe, puis un build de Tiers S de la saison, aussi dans la Boîte à outils. Vous obtenez un filtre par variante du build (montée en niveau, fin de jeu, push…), créé à partir de l\'équipement, des statistiques et des affixes supérieurs de chaque variante du guide.',
       'lf.builds.pick': 'Choisissez un build ci-dessus.',
       'lf.builds.none': 'Aucun build de tiers S pour cette classe.',
       'lf.bopt.strict': 'Masquer tout le reste de l\'équipement',

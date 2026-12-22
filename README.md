@@ -35,6 +35,7 @@ installs it for you. With the portable version, it opens the download page.
   Click the bell on a card to be warned 1 to 60 minutes before. Alerts keep working when the app is hidden in the tray.
 - **Custom time trackers**: a vendor timer that reads the restock countdown from the vendor's shop on your screen, or your
   own timer with a name and a duration. Both can repeat.
+- **Toolbox**: move the mouse over this tab to open the Pit Timer, Unique Locator, Season Tiers S or Loot Filter Generator.
 - **Pit Timer**: a stopwatch with hotkeys that work in the game (F6 start / pause, F7 stop, F8 reset) and a history of
   your runs. It can also [start by itself](#start-the-pit-stopwatch-automatically) (experimental).
 - **Unique Locator**: pick your class to see every unique it can wear and which boss drops it. Hover a unique to see its stats.
@@ -70,15 +71,15 @@ The app is in English and French (**Settings > General > Language**), in dark or
 Appearance**). It has been tried mostly with the English game client,
 so reading the screen may be less reliable with the game in French.
 
-![Season Tiers S tab with the list of S-tier builds](docs/images/en-tiers.png)
+![Season Tiers S with the list of S-tier builds](docs/images/en-tiers.png)
 
-![Loot Filter Generator tab with its options and import code](docs/images/en-loot.png)
+![Loot Filter Generator with its options and import code](docs/images/en-loot.png)
 
 ### Start the Pit stopwatch automatically
 
 The app can watch a small area of your screen and start the stopwatch when the Pit HUD appears.
 
-1. In the **Pit Timer** tab, click **Calibrate…**, then bring Diablo IV to the front with the Pit HUD visible. The screenshot
+1. In **Toolbox > Pit Timer**, click **Calibrate…**, then bring Diablo IV to the front with the Pit HUD visible. The screenshot
    is taken 5 seconds later.
 2. Draw a box around something that looks the same at the start of every Pit, such as an icon or a label. Avoid the
    changing digits.
@@ -129,6 +130,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   Les alertes continuent quand l'application est réduite dans la zone de notification.
 - **Minuteurs personnalisés** : un minuteur de marchand qui lit à l'écran le délai avant le réapprovisionnement de sa
   boutique, ou votre propre minuteur avec un nom et une durée. Les deux peuvent se répéter.
+- **Boîte à outils** : passez la souris sur cet onglet pour ouvrir Chrono Fosse, Localisateur d'uniques, Tiers S de la saison ou
+  Générateur de filtre de butin.
 - **Chrono Fosse** : un chronomètre avec des raccourcis utilisables en jeu (F6 démarrer / pause, F7 arrêter,
   F8 réinitialiser) et l'historique de vos courses. Il peut aussi
   [démarrer tout seul](#démarrer-le-chrono-de-la-fosse-automatiquement) (expérimental).
@@ -170,15 +173,15 @@ L'application est en français et en anglais (**Paramètres > Général > Langue
 Général > Apparence**). Elle a surtout été essayée avec le jeu en
 anglais : la lecture de l'écran peut être moins fiable avec le jeu en français.
 
-![Onglet Tiers S de la saison avec la liste des builds de tier S](docs/images/fr-tiers.png)
+![Tiers S de la saison avec la liste des builds de tier S](docs/images/fr-tiers.png)
 
-![Onglet Générateur de filtre de butin avec ses options et le code d'importation](docs/images/fr-loot.png)
+![Générateur de filtre de butin avec ses options et le code d'importation](docs/images/fr-loot.png)
 
 ### Démarrer le chrono de la Fosse automatiquement
 
 L'application peut surveiller une petite zone de votre écran et lancer le chrono quand l'interface de la Fosse apparaît.
 
-1. Dans l'onglet **Chrono Fosse**, cliquez sur **Calibrer…**, puis affichez Diablo IV au premier plan avec l'interface de la
+1. Dans **Boîte à outils > Chrono Fosse**, cliquez sur **Calibrer…**, puis affichez Diablo IV au premier plan avec l'interface de la
    Fosse visible. La capture d'écran est prise 5 secondes plus tard.
 2. Tracez un cadre autour d'un élément identique au début de chaque Fosse, comme une icône ou un libellé. Évitez les chiffres
    qui changent.

@@ -17,10 +17,18 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events calendar</button>
-      <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
-      <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
-      <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
-      <button class="tab" data-tab="loot" role="tab"><span data-i18n="tab.loot">Loot Filter Generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></button>
+      <div class="toolbox" id="toolbox">
+        <button class="tools-btn" id="tools-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tools-menu">
+          <span data-i18n="tab.tools">Toolbox</span>
+          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+        </button>
+        <div class="tools-menu" id="tools-menu" role="menu" aria-labelledby="tools-btn">
+          <button class="tab" data-tab="pit" role="menuitem" data-i18n="tab.pit">Pit Timer</button>
+          <button class="tab" data-tab="uniques" role="menuitem" data-i18n="tab.uniques">Unique Locator</button>
+          <button class="tab" data-tab="tiers" role="menuitem" data-i18n="tab.tiers">Season Tiers S</button>
+          <button class="tab" data-tab="loot" role="menuitem"><span data-i18n="tab.loot">Loot Filter Generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></button>
+        </div>
+      </div>
       <button class="tab" data-tab="chars" role="tab" data-i18n="tab.chars">Characters</button>
       <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch notes Nanerization</button>
     </nav>
