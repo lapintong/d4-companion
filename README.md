@@ -15,7 +15,7 @@
 
 ## English
 
-![Events tab with the World Boss, Legion and Helltide countdowns](docs/images/en-events.png)
+![Events calendar tab with the World Boss, Legion and Helltide countdowns](docs/images/en-events.png)
 
 ### Install
 
@@ -31,7 +31,7 @@ installs it for you. With the portable version, it opens the download page.
 
 ### What it does
 
-- **Events**: live countdowns for World Boss, Helltide (base game and Nahantu / Skovos) and Legion, in your local time.
+- **Events calendar**: a countdown to the end of the season (estimated until Blizzard announces the date), and live countdowns for World Boss, Helltide (base game and Nahantu / Skovos) and Legion, in your local time.
   Click the bell on a card to be warned 1 to 60 minutes before. Alerts keep working when the app is hidden in the tray.
 - **Custom time trackers**: a vendor timer that reads the restock countdown from the vendor's shop on your screen, or your
   own timer with a name and a duration. Both can repeat.
@@ -103,7 +103,7 @@ export a character.
 
 ## Français
 
-![Onglet Événements avec les comptes à rebours du Boss mondial, de la Légion et des Marées infernales](docs/images/fr-events.png)
+![Onglet Calendrier des événements avec les comptes à rebours du Boss mondial, de la Légion et des Marées infernales](docs/images/fr-events.png)
 
 ### Installation
 
@@ -119,7 +119,7 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
 
 ### Fonctionnalités
 
-- **Événements** : comptes à rebours du Boss mondial, des Marées infernales (jeu de base et Nahantu / Skovos) et de
+- **Calendrier des événements** : un compte à rebours jusqu'à la fin de la saison (estimé tant que Blizzard n'a pas annoncé la date), et les comptes à rebours du Boss mondial, des Marées infernales (jeu de base et Nahantu / Skovos) et de
   l'Événement de Légion, à votre heure locale. Cliquez sur la cloche d'une carte pour être prévenu de 1 à 60 minutes avant.
   Les alertes continuent quand l'application est réduite dans la zone de notification.
 - **Minuteurs personnalisés** : un minuteur de marchand qui lit à l'écran le délai avant le réapprovisionnement de sa

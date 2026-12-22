@@ -15,7 +15,7 @@
       <span data-i18n="app.title">D4 Companion</span>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events</button>
+      <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events calendar</button>
       <button class="tab" data-tab="pit" role="tab" data-i18n="tab.pit">Pit Timer</button>
       <button class="tab" data-tab="uniques" role="tab" data-i18n="tab.uniques">Unique Locator</button>
       <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
@@ -35,6 +35,24 @@
   <main>
     <!-- ===================== EVENTS ===================== -->
     <section id="tab-events" class="panel active">
+      <h2 class="sec-head" data-i18n="sn.head">Season</h2>
+      <article id="season-card" class="ecard season">
+        <div class="ehead">
+          <div class="eico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></div>
+          <div><div class="etitle" id="sn-title"></div><div class="esub" id="sn-sub"></div></div>
+          <span class="pill" id="sn-pill"></span>
+        </div>
+        <div class="sn-row">
+          <div class="ecount"><span class="big" id="sn-big">--</span><span class="cap" id="sn-cap"></span></div>
+          <div class="etimes">
+            <div><span data-i18n="sn.started">Started</span><b id="sn-start"></b></div>
+            <div><span id="sn-end-label"></span><b id="sn-end"></b></div>
+          </div>
+        </div>
+        <div class="bar"><i id="sn-bar"></i></div>
+        <p class="hint" id="sn-note" data-i18n="sn.note"></p>
+      </article>
+
       <h2 class="sec-head" data-i18n="evs.world">World event tracker</h2>
       <div class="events-layout">
         <div id="cards" class="cards"></div>
@@ -437,6 +455,7 @@
   </div>
 
   <script src="../schedule.js"></script>
+  <script src="../season.js"></script>
   <script src="../timers.js"></script>
   <script src="../vendorocr.js"></script>
   <script src="../i18n.js"></script>

@@ -126,6 +126,10 @@ main { flex: 1; min-height: 0; position: relative; }
 .ecard[data-id="legion"] { --c: var(--c-legion); }
 .ecard[data-id^="helltide"]:not([data-id="helltide2"]) { --c: var(--c-helltide); }
 
+.season { --c: #e8c15a; margin-bottom: 24px; }
+.season .hint { margin: 0; }
+.sn-row { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 4px 24px; }
+
 .ehead { display: flex; align-items: center; gap: 12px; position: relative; }
 .eico {
   width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none;

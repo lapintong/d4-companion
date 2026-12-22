@@ -24,6 +24,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Part | Code |
 |---|---|
 | Event rules | `src/schedule.js` |
+| End-of-season countdown | `src/season.js` |
 | Custom and vendor timers | `src/timers.js`, `src/vendorread.js`, `src/vendorocr.js` |
 | Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |
 | Unique Locator | `src/uniques.js` (data), `src/tooltips.js` (stats from Wowhead) |
@@ -59,6 +60,8 @@ User data is in `%APPDATA%\D4 Companion`: `settings.json`, `unique-stats.json` (
   `node build/make-treedb.js <d4data> <season>`. French texts come from `build/treedb-fr.json`; `OLD=<file>` lists the ones that no
   longer match. The seasonal subtab shows whatever board this file holds, and choices saved on an older tree are not counted.
 - `src/schedule.js`: check the event times in game.
+- `src/season.js`: number, EN/FR name, start and end of the season. Leave `confirmed: false` while the end is an estimate, and set the
+  real date with `confirmed: true` once Blizzard announces it (check the wording of `sn.note` too).
 - The loot filter code format comes from community work on in-game exports, so a game patch can break it.
 - The README names the current season and patch, and shows screenshots from `docs/images/`.
 

@@ -1,4 +1,4 @@
-/* global D4Schedule, D4I18n, D4Timers, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
+/* global D4Schedule, D4Season, D4I18n, D4Timers, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -208,6 +208,35 @@
         r.nexts.innerHTML = upcomingStarts.map((t) => `<span class="t">${fmtTime(t)}</span>`).join(' ');
       }
     }
+  }
+
+  // -------------------------------------------------------------------------------------
+  // end of season: to the second once Blizzard has announced the date, in days while it is an estimate
+  // -------------------------------------------------------------------------------------
+  function updateSeason(now) {
+    const sn = D4Season.CURRENT;
+    const st = D4Season.status(sn, now);
+    const over = st.over && sn.confirmed; // an estimated date going by doesn't mean the season ended
+    const fmt = new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric' });
+    const fmtDate = (ts) => fmt.format(ts).replace(/^1 (?=\p{L})/u, settings.language === 'fr' ? '1er ' : '1 ');
+    const withTime = (ts) => `${fmtDate(ts)} · ${fmtTime(ts)}`;
+    const set = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+
+    set('#sn-title', T('sn.title', { n: sn.number }));
+    set('#sn-sub', sn.name[settings.language] || sn.name.en);
+    set('#sn-pill', T(over ? 'sn.over' : sn.confirmed ? 'sn.confirmed' : 'sn.estimated'));
+    let big;
+    if (over) big = T('sn.isOver');
+    else if (sn.confirmed) big = T('sn.exact', { d: st.days, time: st.clock });
+    else if (st.daysLeft > 1) big = T('sn.about', { n: st.daysLeft });
+    else big = T(st.daysLeft === 1 ? 'sn.aboutOne' : 'sn.anyDay');
+    set('#sn-big', big);
+    set('#sn-cap', over || (!sn.confirmed && !st.daysLeft) ? '' : T('sn.until'));
+    set('#sn-start', withTime(sn.start));
+    set('#sn-end-label', T(sn.confirmed ? 'sn.ends' : 'sn.endsEst'));
+    set('#sn-end', sn.confirmed ? withTime(sn.end) : fmtDate(sn.end));
+    $('#sn-bar').style.width = `${st.progress * 100}%`;
+    $('#sn-note').hidden = sn.confirmed;
   }
 
   function updateCardControls() {
@@ -1696,6 +1725,7 @@
     const now = Date.now();
     updateClocks(now);
     updateCards(now);
+    updateSeason(now);
     updateTimerCards(now);
     updateTimeline(now);
     if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
