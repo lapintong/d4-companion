@@ -20,6 +20,7 @@ const Overlay = require('./src/overlay.js');
 const RefSources = require('./src/refsources.js');
 const RefData = require('./src/refdata.js');
 const { D4B_READ } = require('./src/refparse.js');
+const { D4B_TREES } = require('./src/refbuild.js');
 const REF_MODULES = { TL: require('./src/tierlist.js'), L: require('./src/lootfilter-data.js'), PN: require('./src/patchnotes.js'), U: require('./src/uniques.js') };
 let UNIQUE_IDS = new Set(REF_MODULES.U.ITEMS.map((it) => it.id));
 
@@ -930,8 +931,15 @@ ipcMain.handle('ref:page', async (e, url) => {
     return text.length > REF_MAX ? { error: 'too large' } : { text };
   } catch (err) { console.error('page not read', url, err.message); return { error: 'network' }; }
 });
-ipcMain.handle('ref:rendered', async (e, url) => {
+// full: also open the skill tree, Paragon and mercenaries tabs of every variant (reference build)
+let refQueue = Promise.resolve(); // one window: pages are displayed one after the other
+ipcMain.handle('ref:rendered', (e, url, full) => {
   if (!fromMain(e) || !RefSources.rendered(url)) return { error: 'refused' };
+  const job = refQueue.then(() => display(url, full === true));
+  refQueue = job;
+  return job;
+});
+async function display(url, full) {
   try {
     if (!refWin || refWin.isDestroyed()) {
       refWin = new BrowserWindow({ show: false, width: 1400, height: 1000, webPreferences: { session: refSes(), sandbox: true, contextIsolation: true, nodeIntegration: false, images: false, backgroundThrottling: false } });
@@ -941,9 +949,14 @@ ipcMain.handle('ref:rendered', async (e, url) => {
     }
     const w = refWin;
     let timer;
-    const late = new Promise((_r, no) => { timer = setTimeout(() => no(new Error('timeout')), 60000); });
+    const late = new Promise((_r, no) => { timer = setTimeout(() => no(new Error('timeout')), full ? 120000 : 60000); });
     try {
-      const data = await Promise.race([late, (async () => { await w.loadURL(url); return w.webContents.executeJavaScript(D4B_READ); })()]);
+      const data = await Promise.race([late, (async () => {
+        await w.loadURL(url);
+        const read = await w.webContents.executeJavaScript(D4B_READ);
+        if (read && full) read.trees = await w.webContents.executeJavaScript(D4B_TREES);
+        return read;
+      })()]);
       refDebug(url, JSON.stringify(data));
       return data ? { data } : { error: 'empty' };
     } finally { clearTimeout(timer); }
@@ -952,8 +965,8 @@ ipcMain.handle('ref:rendered', async (e, url) => {
     if (refWin && !refWin.isDestroyed()) refWin.destroy();
     return { error: 'network' };
   }
-});
-ipcMain.handle('ref:done', (e) => { if (fromMain(e) && refWin && !refWin.isDestroyed()) refWin.destroy(); return true; });
+}
+ipcMain.handle('ref:done', async (e) => { if (!fromMain(e)) return false; await refQueue; if (refWin && !refWin.isDestroyed()) refWin.destroy(); return true; });
 ipcMain.handle('ref:save', (e, pack) => {
   if (!fromMain(e)) return { error: 'refused' };
   try {

@@ -469,6 +469,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .st-star:has(input:checked) { color: var(--gold); border-color: rgba(233, 194, 122, .6); background: rgba(233, 194, 122, .12); }
 .st-star:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .st-meta { margin: 0; font-size: 12px; }
+.st-ref { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; width: fit-content; }
+.st-ref input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.st-card.isref .st-ref { font-weight: 600; }
+.st-card.isref { box-shadow: 0 0 0 1px var(--accent); }
+.st-refmsg { margin: -2px 0 0 23px; font-size: 12px; line-height: 1.45; color: var(--ok); } .st-refmsg.warn { color: var(--warn); }
 .st-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .st-actions a.btn { text-decoration: none; }
 .st-yt::before { content: "▶"; color: #ff4d4d; margin-right: 6px; font-size: 10px; }
@@ -859,7 +864,18 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .cx-bar b { font-weight: 600; font-size: 12.5px; }
 .cx-piece { font-size: 12.5px; } .cx-piece ul { list-style: none; margin: 4px 0 0; padding: 0; line-height: 1.6; }
 .cx-piece .ok { color: var(--ok); } .cx-piece .no { color: var(--muted); }
+.cx-piece .half { color: var(--warn); } .cx-piece small { font-size: 11.5px; opacity: 0.85; }
 .cx-compare a.btn { text-decoration: none; }
+.cx-compare > .row-end { flex-wrap: wrap; }
+.cx-compare .cx-fold { border-top: 1px solid var(--line); padding: 4px 0; } .cx-compare .cx-fold[open] { padding-bottom: 14px; }
+.cx-refpick { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.cx-fold .cx-n { margin-left: 8px; font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.cx-whatif { margin: 0 0 12px; } .cx-whatif h4 { margin-bottom: 2px; }
+.cx-w.up b { color: var(--ok); } .cx-w.down b { color: var(--bad); }
+.cx-reading { display: flex; align-items: center; gap: 12px; margin: 14px 0; font-size: 13.5px; }
+.cx-reading i { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--line2); border-top-color: var(--accent); animation: cx-turn 0.9s linear infinite; }
+@keyframes cx-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .cx-reading i { animation-duration: 4s; } }
 @media (max-width: 1100px) { .cx-two { grid-template-columns: minmax(0, 1fr); } }
 
 /* one card under the other: the columns of a wide window are undone, "late" cards come after both */

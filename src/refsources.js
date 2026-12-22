@@ -8,6 +8,7 @@ const PAGES = [
   /^https:\/\/mobalytics\.gg\/diablo-4\/builds\/[\w-]+$/,
   /^https:\/\/d4builds\.gg\/page-data\/(?:tierlist|builds\/[\w-]+)\/page-data\.json$/,
   /^https:\/\/www\.icy-veins\.com\/d4\/guides\/[\w-]+\/?$/,
+  /^https:\/\/www\.icy-veins\.com\/api\/d4-builds\/[0-9a-f]{6,24}$/, // the planner build shown in a guide, for the reference build
   /^https:\/\/news\.blizzard\.com\/(?:en-us|fr-fr)\/(?:feed\/diablo-4|article\/\d+\/[\w-]+)$/,
   /^https:\/\/raw\.githubusercontent\.com\/Freitag47\/diablo4-lootfilter-generator\/main\/data\/(?:uniques|talisman_sets)\.json$/,
   /^https:\/\/raw\.githubusercontent\.com\/josdemmers\/Diablo4Companion\/master\/D4Companion\/Data\/(?:Aspects|Uniques)\.(?:enUS|frFR)\.json$/,

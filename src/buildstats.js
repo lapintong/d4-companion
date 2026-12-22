@@ -509,7 +509,7 @@
       const pair = k.match(/^(\w+) and (\w+) damage multiplier$/);
       if (pair && (s === `${pair[1]} damage multiplier` || s === `${pair[2]} damage multiplier`)) return true;
       if (k === 'all stats' && MAIN.includes(s)) return true;
-      if (k === 'resistance to all elements' && /^\w+ resistance$/.test(s)) return true;
+      if (k === 'resistance to all elements' && /^(\w+ resistance|resistances)$/.test(s)) return true;
       return /^(lucky hit|evade|attacks)\b/.test(s) && k.startsWith(s);
     });
   }
@@ -521,15 +521,19 @@
     const open = new Set(slots);
     const pieces = [];
     const place = { weapon2h: ['weapon'], focus: ['offhand'], shield: ['offhand'], totem: ['offhand'], bludgeon: ['bludgeoning'], dual: ['dual1', 'dual2'], ring: ['ring1', 'ring2'], helm: ['helm'], chest: ['chest'], gloves: ['gloves'], pants: ['pants'], boots: ['boots'], amulet: ['amulet'] };
-    for (const [slot, item, stats] of build.gear || []) {
+    for (const [slot, item, stats, tempers] of build.gear || []) {
       const where = (place[slot] || [slot]).filter((s) => slots.includes(s));
       const options = where.filter((s) => free[s]);
-      const rate = (s) => { const it = char.gear[s]; const got = (stats || []).map(([n]) => it.stats.some((x) => x.key && x.kind !== 'base' && wants(n, x.key, char.cls))); const it2 = it.ref ? sameName(it.ref.en, item || '') : false; return { s, got, item: it2, n: got.filter(Boolean).length + (it2 ? 1.5 : 0) }; };
+      const rate = (s) => { const it = char.gear[s]; const got = (stats || []).map(([n]) => it.stats.find((x) => x.key && x.kind !== 'base' && wants(n, x.key, char.cls)) || null); const it2 = it.ref ? sameName(it.ref.en, item || '') : false; return { s, got, item: it2, n: got.filter(Boolean).length + (it2 ? 1.5 : 0) }; };
       const best = options.map(rate).sort((a, b) => b.n - a.n)[0];
       const at = best ? best.s : where.find((s) => open.has(s) && !free[s]) || where.find((s) => open.has(s)) || where[0] || slot;
       open.delete(at);
       if (best) delete free[best.s];
-      pieces.push({ slot, worn: best ? best.s : null, place: at, item: item || null, hasItem: !!(best && best.item), stats: (stats || []).map(([n], i) => ({ name: n, ok: !!(best && best.got[i]) })) });
+      // a tempering stat has its own line on the item: the lines that already answer the guide's stats don't count twice
+      const worn = best ? char.gear[best.s] : null, rest = worn ? worn.stats.filter((x) => x.key && x.kind !== 'base' && !best.got.includes(x)) : [];
+      const greater = (x) => !!x && (!!x.ga || worn.rarity === 'mythic'); // every stat of a mythic item is a greater one
+      const tempered = (tempers || []).map((n) => { const k = rest.findIndex((x) => wants(n, x.key, char.cls)); if (k >= 0) rest.splice(k, 1); return { name: n, ok: k >= 0 }; });
+      pieces.push({ slot, worn: best ? best.s : null, place: at, item: item || null, hasItem: !!(best && best.item), stats: (stats || []).map(([n, , key], i) => ({ name: n, ok: !!(best && best.got[i]), key: !!key, ga: !!best && greater(best.got[i]) })), tempers: tempered });
     }
     const st = pieces.flatMap((p) => p.stats);
     const its = pieces.filter((p) => p.item);
@@ -562,5 +566,5 @@
   }
   const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
 
-  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, mercsStats, globalStats, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, mainKey, charmStats, mercStats, mercsStats, globalStats, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
 });

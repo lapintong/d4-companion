@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld('d4', {
   // website data (Settings)
   refPack: () => ipcRenderer.sendSync('ref:get'),
   refPage: (url) => ipcRenderer.invoke('ref:page', url),
-  refRendered: (url) => ipcRenderer.invoke('ref:rendered', url),
+  refRendered: (url, full) => ipcRenderer.invoke('ref:rendered', url, full === true),
   refDone: () => ipcRenderer.invoke('ref:done'),
   refSave: (pack) => ipcRenderer.invoke('ref:save', pack),
   refReset: () => ipcRenderer.invoke('ref:reset'),

@@ -1399,8 +1399,30 @@
     return box;
   }
 
+  // the build that Global Stats compares a character with: one for each class
+  const Ref = window.D4Reference;
+  function refTick(b) {
+    const label = mk('label', 'st-ref');
+    label.title = T('st.refTitle', { cls: T(`uq.cls.${b.cls}`) });
+    const box = mk('input');
+    box.type = 'checkbox';
+    box.checked = Ref.has(b.id);
+    box.addEventListener('change', () => { if (box.checked) Ref.mark(b); else Ref.unmark(b.cls); });
+    label.append(box, mk('span', null, T('st.ref')));
+    return label;
+  }
+  function refText(b) {
+    if (!Ref.has(b.id)) return null;
+    if (Ref.busy(b.cls)) return { text: T('st.refReading', { site: TL.SOURCES[b.src].name }) };
+    const { build } = Ref.get(b.cls);
+    if (Ref.failed(b.cls)) return { warn: true, text: T(build ? 'st.refOld' : 'st.refFailed', { site: TL.SOURCES[b.src].name }) };
+    if (!build) return { text: T('st.refSoon') };
+    return { text: T(build.variants.length > 1 ? 'st.refReadyN' : 'st.refReady', { n: build.variants.length, cls: T(`uq.cls.${b.cls}`) }) };
+  }
+  document.addEventListener('d4:refbuild', renderTiers);
+
   function buildCard(b, inFavs) {
-    const card = mk('article', `st-card c-${b.cls}${stFavs[b.id] ? ' fav' : ''}`);
+    const card = mk('article', `st-card c-${b.cls}${stFavs[b.id] ? ' fav' : ''}${Ref.has(b.id) ? ' isref' : ''}`);
     const head = mk('div', 'st-card-head');
     const star = mk('label', 'st-star');
     star.title = T('st.favTitle');
@@ -1430,6 +1452,10 @@
 
     const meta = [b.author ? T('st.by', { author: b.author }) : null, b.updated ? T('st.updated', { date: stDate(b.updated) }) : null].filter(Boolean).join(' · ');
     if (meta) card.appendChild(mk('p', 'st-meta muted', meta));
+
+    card.appendChild(refTick(b));
+    const refState = refText(b);
+    if (refState) card.appendChild(mk('p', `st-refmsg${refState.warn ? ' warn' : ''}`, refState.text));
 
     const open = stOpen.has(b.id);
     const actions = mk('div', 'st-actions');

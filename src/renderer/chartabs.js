@@ -1,4 +1,4 @@
-/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Paragon, D4Tiers, D4Uniques */
+/* global D4App, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Paragon, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -1099,7 +1099,7 @@
       el('div', { class: 'cx-cols' },
         el('div', {}, weightCard(g, st),
           mult.length ? el('div', { class: 'card-plain cx-late' }, el('h3', {}, T('cx.gl.mult')), el('p', { class: 'hint' }, T('cx.gl.multHint')), rowsBox(mult)) : null),
-        el('div', {}, compareCard(),
+        el('div', {}, compareCard(st),
           el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.sum')), el('p', { class: 'hint' }, T('cx.gl.sumHint')), rows.length ? rowsBox(rows) : el('p', { class: 'hint' }, T('cx.recapNone'))))),
       g.effects.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.cond')), el('p', { class: 'hint' }, T('cx.gl.condHint')), effectsBox(g.effects, { fold: true })) : null];
   }
@@ -1177,33 +1177,112 @@
   const sizes = (st) => { if (st.hit == null && st.dot == null) localStorage.removeItem(sizeKey(st)); else localStorage.setItem(sizeKey(st), JSON.stringify([st.hit ?? null, st.dot ?? null])); };
   const readSizes = (st) => { let v = null; try { v = JSON.parse(localStorage.getItem(sizeKey(st))); } catch { /* none */ } [st.hit, st.dot] = Array.isArray(v) ? v : [null, null]; };
 
+  // names of the guides: a build read in full can hold some that the shipped data doesn't have
   const uniqueFr = new Map(D4Uniques.ITEMS.map((u) => [u.en, u.fr]));
-  const gearName = (en) => (fr() ? uniqueFr.get(en) || TL.GEAR_FR[en] || en : en);
-  const names = { stat: (n) => (fr() ? TL.STAT_FR[n] || n : n), charm: (n) => (fr() ? TL.CHARM_FR[n] || uniqueFr.get(n) || n : n), skill: (n) => (fr() ? TL.SKILL_FR[n] || n : n) };
-  function compareCard() {
-    const st = (state.compare = state.compare || { step: 0 });
-    const builds = TL.BUILDS.filter((b) => b.cls === char.cls);
+  const french = (book, n) => book[n] || uniqueFr.get(n) || D4Reference.fr(char.cls, n) || n;
+  const gearName = (en) => (fr() ? uniqueFr.get(en) || french(TL.GEAR_FR, en) : en);
+  const names = { stat: (n) => (fr() ? french(TL.STAT_FR, n) : n), charm: (n) => (fr() ? french(TL.CHARM_FR, n) : n), skill: (n) => (fr() ? french(TL.SKILL_FR, n) : n) };
+  const Ref = D4Reference;
+  document.addEventListener('d4:refbuild', (e) => { if (sub === 'global' && char && e.detail === char.cls) render(); });
+
+  const PARTS = ['stats', 'greater', 'tempers', 'items', 'charms', 'skills', 'paragon', 'glyphs', 'mercs'];
+  /** The character against the reference build of its class: the one ticked in Season Tiers S, or chosen here. */
+  function compareCard(opt) {
+    const st = (state.compare = state.compare || { open: false, pick: null });
+    const cls = char.cls, ref = Ref.get(cls), gear = Object.keys(char.gear).length > 0;
     const card = (...kids) => el('div', { class: 'card-plain cx-compare' }, el('h3', {}, T('cx.cp.title')), ...kids.flat().filter(Boolean));
-    if (st.step === 0) return card(el('p', { class: 'hint' }, T('cx.cp.hint')), el('div', { class: 'row-end' }, btn('primary', T('cx.cp.go'), () => { st.step = 1; render(); }, { disabled: !builds.length || !Object.keys(char.gear).length })), !Object.keys(char.gear).length ? el('p', { class: 'hint' }, T('cx.cp.noGear')) : null);
-    if (st.step === 1) return card(el('p', {}, T('cx.cp.ask', { n: builds.length, cls: T(`uq.cls.${char.cls}`), date: day(TL.CHECKED) })), el('div', { class: 'row-end' }, btn('small ghost', T('ch.cancel'), () => { st.step = 0; render(); }), btn('primary', T('cx.cp.yes'), () => { st.step = 2; st.id = null; render(); })));
-    const all = builds.map((b) => ({ b, r: B.compare(char, b) })).sort((x, y) => (y.r.parts.stats ? 1 : 0) - (x.r.parts.stats ? 1 : 0) || (y.r.score || 0) - (x.r.score || 0));
-    const cur = all.find((x) => x.b.id === st.id) || all[0];
-    const label = ({ b, r }) => `${b.name[lang()] || b.name.en} · ${TL.SOURCES[b.src].name}${r.parts.stats ? ` · ${r.score}%` : ''}`;
-    const pick = el('select', { class: 'select', on: { change: () => { st.id = pick.value; render(); } } }, all.map((x) => el('option', { value: x.b.id }, label(x))));
-    pick.value = cur.b.id;
-    const { b, r } = cur;
-    const parts = ['stats', 'items', 'charms', 'skills'];
-    const mark = (ok, t) => el('li', { class: ok ? 'ok' : 'no' }, `${ok ? '✓' : '✗'} ${t}`);
-    const link = el('a', { class: 'btn small ghost', href: b.url, target: '_blank', rel: 'noopener noreferrer' }, T('cx.cp.open', { site: TL.SOURCES[b.src].name }));
-    if (!r.parts.stats) return card(el('label', { class: 'cx-inline' }, el('span', {}, T('cx.cp.build')), pick), el('p', { class: 'ch-warn' }, T('cx.cp.noStats', { site: TL.SOURCES[b.src].name })), link);
-    return card(el('label', { class: 'cx-inline' }, el('span', {}, T('cx.cp.build')), pick),
+    const tiers = btn('small ghost', T('cx.cp.tiers'), () => D4App.openTab('tiers'));
+    // the builds of the class, with the ticked one even when the site no longer lists it
+    const listed = TL.BUILDS.filter((b) => b.cls === cls), builds = ref && !listed.some((b) => b.id === ref.entry.id) ? [ref.entry, ...listed] : listed;
+    const choice = (value, change) => {
+      const s = el('select', { class: 'select', 'aria-label': T('cx.cp.build'), on: { change: () => change(builds.find((b) => b.id === s.value)) } }, builds.map((b) => el('option', { value: b.id }, `${b.name[lang()] || b.name.en} · ${TL.SOURCES[b.src].name}`)));
+      s.value = value;
+      return el('label', { class: 'cx-inline' }, el('span', {}, T('cx.cp.build')), s);
+    };
+    const run = async (entry) => {
+      st.open = true;
+      if (entry) await Ref.mark(entry); else if (!Ref.fresh(cls)) await Ref.read(cls); else render();
+    };
+    const go2 = (entry) => btn('primary', T('cx.cp.go'), () => run(entry), { disabled: !gear || !(entry || ref) });
+    const noGear = gear ? null : el('p', { class: 'hint' }, T('cx.cp.noGear'));
+
+    if (!ref) {
+      if (!builds.length) return card(el('p', { class: 'hint' }, T('cx.cp.noBuild')), tiers);
+      const cur = builds.find((b) => b.id === st.pick) || builds[0];
+      return card(el('p', { class: 'hint' }, T('cx.cp.none', { cls: T(`uq.cls.${cls}`) })), choice(cur.id, (b) => { st.pick = b.id; render(); }), el('div', { class: 'row-end' }, tiers, go2(cur)), noGear);
+    }
+    const site = TL.SOURCES[ref.entry.src].name, busy = Ref.busy(cls), { build } = ref;
+    const pick = choice(ref.entry.id, (b) => run(b));
+    if (!st.open || !gear) return card(el('p', { class: 'hint' }, T('cx.cp.hint')), choice(ref.entry.id, (b) => Ref.mark(b)), build ? el('p', { class: 'hint' }, readLine(ref)) : null, el('div', { class: 'row-end' }, tiers, go2(null)), noGear);
+    if (busy) return card(pick, el('div', { class: 'cx-reading', role: 'status' }, el('i', {}), el('span', {}, T('cx.cp.reading', { site }))));
+
+    const v = Ref.variant(cls), r = D4RefCompare.compare(char, v);
+    const again = btn('small ghost', T('cx.cp.again'), () => Ref.read(cls));
+    const link = el('a', { class: 'btn small ghost', href: ref.entry.url, target: '_blank', rel: 'noopener noreferrer' }, T('cx.cp.open', { site }));
+    let variants = null;
+    if (build && build.variants.length > 1) {
+      const s = el('select', { class: 'select', on: { change: () => { Ref.choose(cls, s.value); render(); } } }, build.variants.map((x, i) => el('option', { value: x.title }, i === build.def ? `${x.title} (${T('cx.cp.fullest')})` : x.title)));
+      s.value = v.title;
+      variants = el('label', { class: 'cx-inline' }, el('span', {}, T('cx.cp.variant')), s);
+    }
+    const warn = (t) => el('div', { class: 'ch-warn' }, el('span', {}, t));
+    const head = [el('div', { class: 'cx-refpick' }, pick, variants),
+      Ref.failed(cls) ? warn(T(build ? 'cx.cp.oldCopy' : 'cx.cp.short', { site, date: build ? when(build.readAt) : '' })) : null,
+      build ? el('p', { class: 'hint' }, readLine(ref)) : null];
+    const foot = el('div', { class: 'row-end' }, tiers, link, again);
+    if (r.score === null) return card(head, warn(T('cx.cp.noStats', { site })), foot);
+    const mark = (ok, t, more) => el('li', { class: ok === null ? 'half' : ok ? 'ok' : 'no' }, `${ok === null ? '≈' : ok ? '✓' : '✗'} ${t}`, more ? el('small', {}, ` ${more}`) : null);
+    const fold = (id, title, x, ...kids) => { const d = el('details', { class: 'cx-fold', open: st[id] !== undefined ? st[id] : id === 'gear', on: { toggle: () => { st[id] = d.open; } } }, el('summary', {}, title, x ? el('span', { class: 'cx-n' }, `${num(x.have)}/${num(x.of)}`) : null), ...kids.flat().filter(Boolean)); return d; };
+    const piece = (name, ...rows) => el('div', { class: 'cx-piece' }, el('b', {}, name), el('ul', {}, rows.flat().filter(Boolean)));
+    const statLine = (s) => mark(s.ok && s.key && !s.ga ? null : s.ok, names.stat(s.name), s.key ? T(s.ga ? 'cx.cp.gaOk' : s.ok ? 'cx.cp.gaWant' : 'cx.cp.gaKey') : '');
+    return card(head,
       el('div', { class: 'cx-score' }, el('div', { class: `cx-big k-${B.rank(r.score)}` }, el('b', {}, `${r.score}%`), el('span', {}, T('cx.cp.rank', { r: B.rank(r.score) }))),
-        el('div', { class: 'cx-bars' }, parts.map((p) => { const x = r.parts[p]; const v = x ? Math.round((x.have / x.of) * 100) : 0; return el('div', { class: 'cx-bar' }, el('span', {}, T(`cx.cp.${p}`)), el('i', { class: x ? '' : 'none' }, el('u', { style: `width:${v}%` })), el('b', {}, x ? `${x.have}/${x.of}` : T('cx.cp.na'))); }))),
-      el('p', { class: 'hint' }, T('cx.cp.how')),
-      el('details', { class: 'cx-fold', open: true }, el('summary', {}, T('cx.cp.detail')), el('div', { class: 'ch-gear cx-pieces' }, r.pieces.map((p) => el('div', { class: 'cx-piece' }, el('b', {}, T(`ch.s.${p.worn || p.place}`)), el('ul', {}, p.item ? mark(p.hasItem, gearName(p.item)) : null, p.stats.map((s) => mark(s.ok, names.stat(s.name)))))),
-        r.charms ? el('div', { class: 'cx-piece' }, el('b', {}, T('cx.tab.charms')), el('ul', {}, r.charms.map((c) => mark(c.ok, names.charm(c.name))))) : null,
-        r.skills ? el('div', { class: 'cx-piece' }, el('b', {}, T('cx.tab.skills')), el('ul', {}, r.skills.map((c) => mark(c.ok, names.skill(c.name))))) : null)),
-      el('p', { class: 'hint' }, T('cx.cp.limits', { site: TL.SOURCES[b.src].name, date: day(TL.CHECKED) })), el('div', { class: 'row-end' }, link));
+        el('div', { class: 'cx-bars' }, PARTS.map((p) => { const x = r.parts[p]; const w = x ? Math.round((x.have / x.of) * 100) : 0; return el('div', { class: 'cx-bar' }, el('span', {}, T(`cx.cp.${p}`)), el('i', { class: x ? '' : 'none' }, el('u', { style: `width:${w}%` })), el('b', {}, x ? `${num(x.have)}/${num(x.of)}` : T('cx.cp.na'))); }))),
+      whatIfBox(v, opt),
+      fold('gear', T('cx.cp.detail'), null, el('div', { class: 'ch-gear cx-pieces' }, r.pieces.map((p) => piece(T(`ch.s.${p.worn || p.place}`), p.item ? mark(p.hasItem, gearName(p.item)) : null, p.stats.map(statLine), p.tempers.map((t) => mark(t.ok, names.stat(t.name), T('cx.cp.temper'))))),
+        r.charms ? piece(T('cx.tab.charms'), r.charms.map((c) => mark(c.ok, names.charm(c.name)))) : null,
+        r.skills && !r.tree ? piece(T('cx.tab.skills'), r.skills.map((c) => mark(c.ok, names.skill(c.name)))) : null)),
+      r.tree ? treeFold(r.tree, fold, mark, piece) : null,
+      r.paragon ? fold('paragon', T('cx.cp.paragonAll'), r.parts.paragon, el('div', { class: 'ch-gear cx-pieces' }, r.paragon.boards.map((b) => boardPiece(b, mark, piece))), r.paragon.unused.length ? el('p', { class: 'hint' }, T('cx.cp.unused', { list: r.paragon.unused.map(L).join(', ') })) : null) : null,
+      r.mercs ? fold('mercs', T('cx.tab.mercs'), r.parts.mercs, el('div', { class: 'ch-gear cx-pieces' }, piece(T('cx.me.hired'), r.mercs.filter((x) => ['hired', 'node'].includes(x.what)).map((x) => mark(x.ok, mercLine(x)))), r.mercs.some((x) => x.what === 'second') ? piece(T('cx.me.second'), r.mercs.filter((x) => !['hired', 'node'].includes(x.what)).map((x) => mark(x.ok, mercLine(x)))) : null)) : null,
+      v.gems.length ? fold('gems', T('cx.cp.gems'), null, el('p', { class: 'hint' }, T('cx.cp.gemsHint')), el('div', { class: 'ch-gear cx-pieces' }, v.gems.map(([slot, list]) => el('div', { class: 'cx-piece' }, el('b', {}, T(TL.SLOTS[slot] || 'st.slot.weapon')), el('div', {}, list.map((g) => (fr() ? D4RefBuild.gemFr(g) : g)).join(', ')))))) : null,
+      missingBox(r, v, build), el('p', { class: 'hint' }, T('cx.cp.how')), el('p', { class: 'hint' }, T('cx.cp.limits', { site })), v.lost ? el('p', { class: 'hint' }, T(v.lost > 1 ? 'cx.cp.lostN' : 'cx.cp.lost', { n: v.lost })) : null, foot);
+  }
+  const when = (ms) => new Date(ms).toLocaleString(fr() ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const readLine = ({ entry, build }) => [build.author || entry.author ? T('st.by', { author: build.author || entry.author }) : '', build.updated ? T('st.updated', { date: day(build.updated) }) : '', T('cx.cp.readAt', { date: when(build.readAt) })].filter(Boolean).join(' · ');
+  const mercLine = (x) => (x.what === 'hired' || x.what === 'second' ? L(Db.MERCS[x.id].n) : x.what === 'when' ? (x.when === 'cast' && !x.cast ? T('cx.cp.castAny') : T(`cx.me.when.${x.when}`, { skill: names.skill(x.cast) })) : L(x.name));
+  /** What stays out of the score because the character hasn't recorded it yet, with the way to do it. */
+  function missingBox(r, v, build) {
+    const todo = [[v.tree || v.skills.length, r.parts.skills, 'skills'], [v.boards, r.parts.paragon, 'paragon'], [v.talisman, r.parts.charms, 'charms'], [v.mercs, r.parts.mercs, 'mercs']].filter(([has, part]) => has && !part).map((x) => x[2]);
+    const out = [];
+    if (todo.length) out.push(el('div', { class: 'cx-inline' }, el('span', {}, T('cx.cp.todo')), todo.map((s) => btn('small ghost', T(`cx.tab.${s}`), () => go(s)))));
+    if (build && !v.tree && !v.boards) out.push(el('p', { class: 'hint' }, T('cx.cp.noTrees')));
+    return out.length ? el('div', {}, out) : null;
+  }
+  /** The points of the guide's tree that the character doesn't have, skill by skill, then its points spent elsewhere. */
+  function treeFold(t, fold, mark, piece) {
+    const nodes = Db.CLASSES[char.cls].tree.nodes, groups = new Map();
+    const skill = (n) => nodes.find((x) => x.t === 'skill' && x.p === n.p);
+    const put = (n, line) => { const s = (n.t === 'mod' && skill(n)) || (n.t === 'skill' ? n : null), k = s ? L(s.n) : T('cx.cp.passives'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(line); };
+    for (const x of [...t.nodes].sort((a, b) => a.i - b.i)) { const n = nodes[x.i], full = x.have >= x.want; put(n, mark(full ? true : x.have ? null : false, L(n.n), x.want > 1 || x.have > 1 ? `${x.have}/${x.want}` : '')); }
+    return fold('tree', T('cx.cp.treeAll'), t, el('div', { class: 'ch-gear cx-pieces' }, [...groups].map(([name, lines]) => piece(name, lines))),
+      t.extra.length ? el('p', { class: 'hint' }, T('cx.cp.extra', { list: t.extra.map((x) => { const n = nodes[x.i], s = n.t === 'mod' && skill(n); return `${s ? `${L(s.n)}${fr() ? ' : ' : ': '}` : ''}${L(n.n)}${x.have > 1 ? ` (${x.have})` : ''}`; }).join(', ') })) : null);
+  }
+  function boardPiece(b, mark, piece) {
+    const g = b.glyph, short = g && g.ok && g.level && (g.mine.level || 1) < g.level;
+    return piece(L(b.name), mark(b.have === b.of ? true : b.have ? null : false, T(b.owned ? 'cx.cp.nodes' : 'cx.cp.noBoard', { n: b.have, of: b.of })),
+      g ? mark(g.ok ? (short ? null : true) : false, L(g.name), g.ok ? (g.level ? T('cx.cp.lvl', { n: g.mine.level || 1, of: g.level }) : '') : [g.level ? T('cx.cp.lvl1', { n: g.level }) : '', g.mine && g.mine.name ? T('cx.cp.instead', { name: L(g.mine.name) }) : ''].filter(Boolean).join(' · ')) : null,
+      b.owned ? [...b.named.map((n) => mark(false, L(n))), b.others ? el('li', { class: 'no' }, T(b.others > 1 ? 'cx.cp.othersN' : 'cx.cp.others', { n: b.others })) : null, b.extra ? el('li', { class: 'no' }, T(b.extra > 1 ? 'cx.cp.moreN' : 'cx.cp.more', { n: b.extra })) : null] : null);
+  }
+  /** The same attack with the guide's points, boards and mercenaries on the player's own gear. */
+  function whatIfBox(v, opt) {
+    const w = D4RefCompare.whatIf(char, v, opt);
+    if (!w) return null;
+    const pct = (n) => { const p = Math.round((n - 1) * 100); return p ? `${p > 0 ? '+' : '−'}${num(Math.abs(p))}%` : '='; };
+    const cell = (n, name) => el('div', { class: `cx-w ${n > 1.004 ? 'up' : n < 0.996 ? 'down' : ''}` }, el('b', {}, pct(n)), el('span', {}, name));
+    return el('div', { class: 'cx-whatif' }, el('h4', {}, T('cx.cp.whatIf')), el('p', { class: 'hint' }, T('cx.cp.whatIfHint', { skill: w.skill ? names.skill(w.skill) : T('cx.we.noSkill') })),
+      el('div', { class: 'cx-ws' }, w.parts.map((p) => cell(p.times, T(`cx.cp.if.${p.part}`))), w.parts.length > 1 ? cell(w.all, T('cx.cp.if.all')) : null),
+      w.otherSkill ? el('p', { class: 'hint' }, T('cx.cp.ifSkill', { skill: names.skill(w.skill) })) : null, w.levels ? el('p', { class: 'hint' }, T('cx.cp.ifLevels')) : null);
   }
   const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(fr() ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
