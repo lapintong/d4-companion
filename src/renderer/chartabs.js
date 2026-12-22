@@ -7,7 +7,7 @@
   const { T, toast, chime, statText, lang, openTab } = D4App;
   const { el, btn, nf } = D4Chars;
   const $ = (sel, root = document) => root.querySelector(sel);
-  const box = $('#cx-main'), pop = $('#ch-pop'), bar = $('#cx-tabs');
+  const box = $('#cx-main'), pop = $('#ch-pop'), sheet = $('#ch-main'), panel = $('#tab-chars');
   const SUBS = ['chars', 'skills', 'paragon', 'charms', 'mercs', 'season', 'global'];
   const GROUPS = ['core', 'offense', 'defense', 'skills', 'other'];
   const fr = () => lang() === 'fr';
@@ -21,42 +21,28 @@
   let key = null;
   let char = null;
 
-  // ---- subtabs ----
+  // ---- subtabs: they belong to the open character ----
   function go(id) {
     api.charsCancel();
     waiting = null;
     pop.hidden = true;
     sub = id;
-    render();
+    const y = panel.scrollTop;
     if (id === 'chars') D4Chars.rearm();
+    render();
+    panel.scrollTop = y;
   }
-  function renderBar() {
-    bar.replaceChildren(...SUBS.map((s) => el('button', { type: 'button', role: 'tab', class: `cx-tab${s === sub ? ' on' : ''}`, 'aria-selected': String(s === sub), on: { click: () => go(s) } }, T(`cx.tab.${s}`))));
-  }
-  async function render() {
-    renderBar();
-    $('#ch-page').hidden = sub !== 'chars';
+  const tabs = () => el('nav', { class: 'cx-tabs', role: 'tablist' }, SUBS.map((s) => el('button', { type: 'button', role: 'tab', class: `cx-tab${s === sub ? ' on' : ''}`, 'aria-selected': String(s === sub), on: { click: () => go(s) } }, T(`cx.tab.${s}`))));
+  function render() {
+    sheet.hidden = sub !== 'chars';
     box.hidden = sub === 'chars';
     if (sub === 'chars') { box.replaceChildren(); return; }
-    const all = D4Chars.list();
     char = D4Chars.char();
-    if (!char && all.length) { await D4Chars.openChar(all[0].id); char = D4Chars.char(); }
-    if (!char) {
-      box.replaceChildren(el('div', { class: 'card-plain' }, el('h3', {}, T(`cx.tab.${sub}`)), el('p', { class: 'hint' }, T('cx.noChar')),
-        el('div', { class: 'row-end' }, btn('primary', T('ch.new'), () => { go('chars'); $('#ch-new').click(); }))));
-      return;
-    }
     const views = { skills: viewSkills, paragon: viewParagon, charms: viewCharms, mercs: viewMercs, season: viewSeason, global: viewGlobal };
-    const y = box.dataset.sub === sub ? $('#tab-chars').scrollTop : 0;
-    box.dataset.sub = sub;
-    box.replaceChildren(who(all), ...views[sub]().flat().filter(Boolean));
-    $('#tab-chars').scrollTop = y;
+    const y = panel.scrollTop;
+    box.replaceChildren(el('div', { class: 'card-plain' }, D4Chars.head()), ...views[sub]().flat().filter(Boolean));
+    panel.scrollTop = y;
     keyLines();
-  }
-  function who(all) {
-    const pick = el('select', { class: 'select', 'aria-label': T('cx.who'), on: { change: async () => { await D4Chars.openChar(pick.value); state = {}; render(); } } }, all.map((c) => el('option', { value: c.id }, c.name)));
-    pick.value = char.id;
-    return el('div', { class: 'cx-who' }, el('span', {}, T('cx.who')), pick, el('small', {}, char.cls ? T(`uq.cls.${char.cls}`) : ''));
   }
   let state = {}; // what is open in the current subtabs, for the current character
 
@@ -535,9 +521,16 @@
 
   // ---- wiring ----
   document.addEventListener('d4:language', render);
-  document.addEventListener('d4:char', () => { state = {}; });
+  D4Chars.tabs = tabs;
+  let shown = null;
+  document.addEventListener('d4:char', () => {
+    const c = D4Chars.char();
+    if ((c && c.id) !== shown) { shown = c && c.id; state = {}; }
+    waiting = null;
+    if (!c || D4Chars.mode() !== 'view') sub = 'chars'; // a capture or an edit of the character itself is open
+    render();
+  });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
     if (t.dataset.tab === 'chars' && sub !== 'chars' && waiting) arm(waiting.kind, waiting.which, waiting.rest, waiting.done);
   }));
-  renderBar();
 })();

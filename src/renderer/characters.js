@@ -94,7 +94,6 @@
     const c = list.find((x) => x.id === id);
     if (!c) return;
     api.charsCancel();
-    if (!char || char.id !== c.id) document.dispatchEvent(new CustomEvent('d4:char'));
     char = c;
     draft = null; result = null; merging = false; lastExport = null;
     const p = await api.charsPictures(id);
@@ -109,6 +108,7 @@
     mode = m;
     pop.hidden = true;
     render();
+    document.dispatchEvent(new CustomEvent('d4:char')); // the character's subtabs follow
   }
 
   function render() {
@@ -124,7 +124,6 @@
     return k;
   }
 
-  const page = $('#ch-page');
   const wait = { box: $('#vt-wait'), title: $('#vt-wait-title'), hint: $('#vt-wait-hint') };
   async function captureIn5(kind) {
     onResult(await countdown(kind === 'char' ? T('ch.waitChar') : T('ch.waitItem', { slot: slotName(slot) }), () => api.charsCapture(kind, merging)));
@@ -412,15 +411,20 @@
   }
 
   // ---- the character: picture with its gear, recap, totals, export ----
+  // Top of the open character's section, in every subtab: the subtab bar, then whose character it is
+  const head = (...actions) => [
+    D4Chars.tabs(),
+    el('div', { class: 'row-between' },
+      el('div', {}, el('h2', { class: 'ch-title' }, char.name), el('p', { class: 'hint ch-sub' }, [char.title, char.cls && T(`uq.cls.${char.cls}`)].filter(Boolean).join(' · '))),
+      el('div', { class: 'ch-actions' }, actions)),
+  ];
   function viewChar() {
     const missing = slots().filter((s) => !char.gear[s]);
     return [
       el('div', { class: 'card-plain' },
-        el('div', { class: 'row-between' },
-          el('div', {}, el('h2', { class: 'ch-title' }, char.name), el('p', { class: 'hint ch-sub' }, [char.title, char.cls && T(`uq.cls.${char.cls}`)].filter(Boolean).join(' · '))),
-          el('div', { class: 'ch-actions' },
-            btn('small ghost', T('ch.view.editChar'), () => { draft = { id: char.id, name: char.name, title: char.title, cls: char.cls, stats: { ...char.stats }, image: pics.portrait, read: true }; show('charForm'); }),
-            missing.length ? btn('small primary', T('ch.view.continue'), () => startGear(missing[0])) : null)),
+        head(
+          btn('small ghost', T('ch.view.editChar'), () => { draft = { id: char.id, name: char.name, title: char.title, cls: char.cls, stats: { ...char.stats }, image: pics.portrait, read: true }; show('charForm'); }),
+          missing.length ? btn('small primary', T('ch.view.continue'), () => startGear(missing[0])) : null),
         el('div', { class: 'ch-sheet' }, doll(), el('div', { class: 'ch-side' }, sheetStats(), el('p', { class: 'hint' }, T('ch.view.hover'))))),
       el('div', { class: 'card-plain' }, el('h3', {}, T('ch.gear')), el('div', { class: 'ch-gear' }, slots().map(gearCard))),
       el('div', { class: 'card-plain' }, el('h3', {}, T('ch.recap')), el('p', { class: 'hint' }, T('ch.recapHint')), recap()),
@@ -517,9 +521,10 @@
 
   // ---- what the other subtabs use (chartabs.js) ----
   window.D4Chars = {
-    el, btn, nf, statRow, openChar, countdown,
+    el, btn, nf, statRow, countdown, head,
+    tabs: () => null, // chartabs.js puts its bar here
+    mode: () => mode,
     closeWait: () => { wait.box.hidden = true; },
-    list: () => list,
     char: () => char,
     pics: () => pics,
     setChar: (c) => { char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
@@ -533,9 +538,9 @@
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
     pop.hidden = true;
     if (t.dataset.tab !== 'chars') api.charsCancel();
-    else if (page.hidden) return; // another subtab is open
+    else if (main.hidden) return; // another subtab is open
     else if (mode === 'char' || (mode === 'item' && armedFor !== slot)) arm(mode);
   }));
   document.addEventListener('d4:language', () => { renderList(); if (mode !== 'edit' && mode !== 'charForm') render(); });
-  (async () => { sites = await api.charsSites(); await refresh(); })();
+  (async () => { sites = await api.charsSites(); await refresh(); if (list.length && !mode) openChar(list[0].id); })();
 })();
