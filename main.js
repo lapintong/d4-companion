@@ -622,7 +622,7 @@ const changing = (idOf, subOf, fn) => (e, ...args) => {
 };
 ipcMain.handle('chars:save', changing((c) => c.id, () => 'chars', (patch) => chars().save(patch)));
 ipcMain.handle('chars:setItem', changing((c) => c.id, (a) => (a[4] === 'charm' ? 'charms' : 'chars'), (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
-ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => (a[1] === 'setExtra' ? 'charms' : a[1]), (id, part, value) => chars().savePart(id, part, value)));
+ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => (a[1] === 'setExtra' ? 'charms' : a[1]), (id, part, value, shot) => chars().savePart(id, part, value, shot)));
 ipcMain.handle('chars:saveTalisman', changing((c) => c.id, () => 'charms', (id, image) => chars().saveTalisman(id, image)));
 ipcMain.handle('chars:remove', changing((_r, args) => args[0], () => 'chars', (id) => chars().remove(id)));
 ipcMain.handle('chars:sites', () => CharExport.SITES);

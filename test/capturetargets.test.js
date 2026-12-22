@@ -11,12 +11,15 @@ const char = { cls: 'sorcerer', stats: {}, gear: { helm: { name: 'x' } }, skills
 
 // what is left to capture, and what can be updated
 const ids = (done) => T.targets(char).flatMap((g) => g.items).filter((t) => t.done === done).map((t) => t.id);
-assert.deepEqual(ids(true), ['gear:helm', 'skills', 'board:0', 'charm:seal']);
+assert.deepEqual(ids(true), ['gear:helm', 'board:0', 'charm:seal']);
 assert.ok(ids(false).includes('char') && ids(false).includes('gear:boots') && ids(false).includes('board:4') && ids(false).includes('season'));
-assert.equal(ids(false).length + 4, 1 + 10 + 1 + 5 + 8 + 4 + 1);
+assert.equal(ids(false).length + 3, 1 + 10 + 1 + 5 + 8 + 4 + 1);
 assert.equal(T.nextOf(char, 'gear:helm').id, 'gear:chest');
 assert.equal(T.nextOf(char, 'board:4').id, 'board:1');
-assert.equal(T.nextOf(char, 'skills'), null);
+assert.equal(T.nextOf(char, 'skills').id, 'skills', 'the rest of the tree comes before anything else');
+assert.deepEqual(T.progress(char).skills, [0, 3]);
+assert.deepEqual(T.parts(tree, tree.nodes.map((_n, i) => i), true).map((p) => [p.id, p.done]), [['top', true], ['middle', true], ['bottom', true]]);
+assert.equal(T.nextOf({ ...char, skills: { for: sig, picks: { 3: 1 }, seen: tree.nodes.map((_n, i) => i) } }, 'skills').id, 'board:1');
 assert.equal(T.find(char, 'gear:nose'), null);
 assert.ok(!T.targets({ gear: {} }).some((g) => g.group === 'paragon'), 'no boards without a class');
 for (const g of T.targets(char)) for (const lang of ['en', 'fr']) assert.ok(I.STRINGS[lang][`ov.g.${g.group}`]);
@@ -32,6 +35,7 @@ assert.deepEqual(T.cleanArea({ x: 0.9, y: -1, w: 0.5, h: 3 }), { x: 0.5, y: 0, w
 
 // a new picture replaces what it shows and keeps the rest
 assert.deepEqual(T.mergeTree(tree, { for: sig, picks: { 1: 2, 5: 1 }, seen: [1, 5] }, { picks: { 6: 1 }, seen: [5, 6] }), { for: sig, picks: { 1: 2, 6: 1 }, seen: [1, 5, 6] });
+assert.equal(T.mergeTree(tree, { for: sig, picks: { 5: 11 }, seen: [5] }, { picks: { 5: 1 }, seen: [5], unsure: [5] }).picks[5], 11);
 assert.deepEqual(T.mergeTree(tree, { for: 'old', picks: { 1: 2 }, seen: [1] }, { picks: { 6: 1 }, seen: [6] }).picks, { 6: 1 });
 assert.deepEqual(T.mergeTree(tree, { for: sig, picks: { 1: 2 }, seen: [1] }, { picks: {}, seen: [6] }, true).picks, {});
 

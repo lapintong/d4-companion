@@ -116,14 +116,15 @@ function readTree(px, w, h, tree, view, area) {
   const p = place(px, w, h, tree, v);
   if (!p) return null;
   const k = p.k * p.z;
-  const seen = [], on = [], ranks = [], debug = [];
+  const seen = [], on = [], ranks = [], debug = [], roots = [];
   const c = { ...(v.clip || { x0: 0, x1: 1, y0: 0.03, y1: 0.97 }) };
   if (area) { c.x0 = Math.max(c.x0, area.x); c.x1 = Math.min(c.x1, area.x + area.w); c.y0 = Math.max(c.y0, area.y); c.y1 = Math.min(c.y1, area.y + area.h); }
   for (const n of p.nodes) {
-    if (n.t === 'dot' || n.t === 'root') continue;
+    if (n.t === 'dot') continue;
     const x = p.tx + n.x * v.sx * k, y = p.ty + v.up * n.y * v.sy * k, r = sizeOf(v, n) * k;
     if (x - r < c.x0 * w || x + r > c.x1 * w || y - r < c.y0 * h || y + r > c.y1 * h) continue;
     if ((v.hidden || []).some((b) => x + r > b.x0 * w && x - r < b.x1 * w && y + r > b.y0 * h && y - r < b.y1 * h)) continue;
+    if (n.t === 'root') { roots.push(n.i); continue; }
     const red = redRing(px, w, h, x, y, r);
     seen.push(n.i);
     debug.push([n.i, Math.round(x), Math.round(y), +red.toFixed(3)]);
@@ -131,7 +132,7 @@ function readTree(px, w, h, tree, view, area) {
     on.push(n.i);
     if (n.m > 1) ranks.push(view === 'season' ? { i: n.i, x: x - 8 * k, y: y + 38 * k, w: 78 * k, h: 34 * k } : { i: n.i, x: x - 15 * k, y: y + 28 * k, w: 54 * k, h: 24 * k });
   }
-  return { seen, on, ranks, fit: p.score, at: { x: p.tx, y: p.ty, z: p.z }, debug };
+  return { seen, on, ranks, roots, map: { x: p.tx, y: p.ty, kx: v.sx * k, ky: v.up * v.sy * k, k }, fit: p.score, at: { x: p.tx, y: p.ty, z: p.z }, debug };
 }
 
 module.exports = { VIEWS, readTree, bigMods };

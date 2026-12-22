@@ -63,7 +63,10 @@ async function readTree(img, kind, which, cache, area) {
   if (!tree) return { error: 'tree' };
   const { width, height } = img.getSize();
   const r = Trees.readTree(img.toBitmap(), width, height, tree, kind, area);
-  const image = jpeg(kind === 'skills' ? img : crop(img, { x: width - 0.645 * height, y: 0, w: 0.645 * height, h: height }), 900);
+  // the part of the screen with the tree, at full size: the simulator takes the icons of the choices from it
+  const v = kind === 'skills' ? Trees.VIEWS.skills.clip : { x0: Math.max(0, 1 - (0.645 * height) / width), x1: 1, y0: 0, y1: 1 };
+  const box = { x: Math.round(v.x0 * width), y: Math.round(v.y0 * height), w: Math.round((v.x1 - v.x0) * width), h: Math.round((v.y1 - v.y0) * height) };
+  const image = jpeg(crop(img, box), 2200);
   if (!r || r.fit < 0.12 || !r.seen.length) return { found: false, image };
   const picks = {}, unsure = [];
   for (const i of r.on) picks[i] = 1;
@@ -72,7 +75,9 @@ async function readTree(img, kind, which, cache, area) {
     try { n = await readRank(img, q, tree.nodes[q.i].m, cache); } catch (e) { console.error('rank not read', e.message); }
     if (n) picks[q.i] = kind === 'skills' ? n : Math.min(n, tree.nodes[q.i].m); else unsure.push(q.i);
   }
-  return { found: true, picks, seen: r.seen, unsure, fit: r.fit, image };
+  const f = Math.min(1, 2200 / box.h); // a very high screen: the picture is kept smaller
+  const map = { x: (r.map.x - box.x) * f, y: (r.map.y - box.y) * f, kx: r.map.kx * f, ky: r.map.ky * f, k: r.map.k * f };
+  return { found: true, picks, seen: r.seen, unsure, fit: r.fit, image, map: { ...map, roots: r.roots, on: r.on } };
 }
 
 // Blackens what is outside the area. A little is kept around it: a board's frame can be right on its edge.
@@ -94,7 +99,9 @@ function readBoard(img, cls, area) {
   const r = Boards.readBoard(masked(img, area), width, height, Db.CLASSES[cls].boards, Db.NODES);
   if (!r) return { found: false, image: jpeg(img, 900) };
   const pad = r.box.side * 0.02;
-  return { found: true, board: r.board, rot: r.rot, on: r.on, sure: r.sure, image: jpeg(crop(img, { x: r.box.x - pad, y: r.box.y - pad, w: r.box.side + 2 * pad, h: r.box.side + 2 * pad }), 800) };
+  const x = Math.max(0, Math.round(r.box.x - pad)), y = Math.max(0, Math.round(r.box.y - pad)), side = r.box.side + 2 * pad;
+  const f = Math.min(1, 1500 / side);
+  return { found: true, board: r.board, rot: r.rot, on: r.on, sure: r.sure, image: jpeg(crop(img, { x, y, w: side, h: side }), 1500), map: { x: (r.box.x - x) * f, y: (r.box.y - y) * f, side: r.box.side * f, rot: r.rot, board: r.board, on: r.on } };
 }
 
 module.exports = { readTree, readBoard, treeOf };

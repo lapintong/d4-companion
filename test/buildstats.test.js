@@ -110,7 +110,20 @@ const kept = S.setItem(id, 'charm1', two.charm1, null, 'charm').charms.charm1;
 assert.deepEqual([kept.charm, kept.set, kept.ref.kind], [true, set, 'charm']);
 assert.throws(() => S.savePart(id, 'gear', {}));
 assert.throws(() => S.savePart(id, '__proto__', {}));
+// every screenshot is kept until another one shows all it shows
+const pic = `data:image/jpeg;base64,${Buffer.from([255, 216, 255, 217]).toString('base64')}`;
+const shoot = (key, seen, more) => (S.savePart(id, 'skills', { for: 'x', picks: {}, seen }, { key, image: pic, seen, map: { x: 1, y: 2, kx: 3, ky: 4, k: 1 }, ...more }).shots[key] || []).map((s) => s.seen);
+assert.deepEqual(shoot('skills', [1, 2]), [[1, 2]]);
+assert.deepEqual(shoot('skills', [2, 3]), [[1, 2], [2, 3]]);
+assert.equal(S.pictures(id).shots.skills.length, 2);
+assert.deepEqual(shoot('skills', [1, 2, 4]), [[2, 3], [1, 2, 4]]);
+assert.deepEqual(shoot('skills', [9], { fresh: true }), [[9]]);
+shoot('board-0', []);
+assert.equal(shoot('board-0', []).length, 1);
+shoot('../x', [1]);
+assert.deepEqual(fs.readdirSync(path.join(root, id)).filter((f) => f.startsWith('shot-')).map((f) => f.replace(/\d+\.jpg$/, '')).sort(), ['shot-board-0-', 'shot-skills-']);
 assert.equal(S.save({ id, cls: 'rogue' }).skills, undefined); // the tree belonged to the class
+assert.deepEqual(S.get(id).shots || {}, {});
 fs.rmSync(root, { recursive: true, force: true });
 
 console.log('build stats tests passed');

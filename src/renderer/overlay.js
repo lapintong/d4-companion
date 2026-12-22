@@ -40,6 +40,7 @@
     if (t.kind === 'board') { const b = (char.paragon || [])[t.slot]; const d = b && boardOf(b.id); return `${T('cx.pa.board', { n: t.slot + 1 })}${d ? ` · ${L(d.n)}` : ''}`; }
     if (t.kind === 'merc') return L(Db.MERCS[t.which].n);
     if (t.kind === 'season') return L(Db.SEASON.name);
+    if (t.kind === 'skills' && t.missing && t.some) return `${T('ov.skills')} (${T(`cx.gu.${t.missing}`)})`;
     return T({ char: 'ov.char', talisman: 'ov.talisman' }[t.kind] || 'ov.skills');
   }
   const treeOf = (t) => (t.kind === 'skills' ? Db.CLASSES[t.which].tree : t.kind === 'merc' ? Db.MERCS[t.which].tree : Db.SEASON.tree);
@@ -63,13 +64,13 @@
       n ? btn('primary', T('ov.next', { name: nameOf(n) }), () => pick(n)) : null,
       el('div', { class: 'ov-big' },
         row(n ? '' : 'primary', 'new', T('ov.new'), T('ov.newSub', { n: all.filter((t) => !t.done).length })),
-        row('', 'update', T('ov.update'), T('ov.updateSub', { n: all.filter((t) => t.done).length }))),
+        row('', 'update', T('ov.update'), T('ov.updateSub', { n: all.filter((t) => t.done || t.some).length }))),
     ];
   }
 
   function choose() {
     const isNew = view.mode === 'new';
-    const groups = Targets.targets(char).map((g) => ({ ...g, items: g.items.filter((t) => t.done !== isNew) })).filter((g) => g.items.length);
+    const groups = Targets.targets(char).map((g) => ({ ...g, items: g.items.filter((t) => (isNew ? !t.done : t.done || t.some)) })).filter((g) => g.items.length);
     return [
       el('div', { class: 'ov-row' }, el('b', { style: 'flex: 1; align-self: center' }, T(isNew ? 'ov.new' : 'ov.update')), el('button', { class: 'btn small ghost', style: 'flex: none', type: 'button', on: { click: () => show({ name: 'home' }) } }, T('ov.back'))),
       el('p', { class: 'hint' }, T(groups.length ? (isNew ? 'ov.pickNew' : 'ov.pickUpdate') : isNew ? 'ov.allDone' : 'ov.noneYet')),
@@ -121,7 +122,7 @@
     const done = view.slot !== t.slot ? T(`ch.s.${view.slot}`) : nameOf(t);
     said = { text: `✓ ${T('ov.saved', { name: done })}${more ? ` ${more}` : ''}` };
     const same = view.slot !== t.slot && !Targets.find(char, t.id).done ? t : null; // another piece was captured instead of this one
-    next = same || (more ? t : Targets.nextOf(char, t.id));
+    next = same || Targets.nextOf(char, t.id);
     show({ name: 'home' });
   }
 
@@ -175,12 +176,13 @@
     const merged = Targets.mergeTree(tree, saved, res);
     const named = tree.nodes.map((n, i) => i).filter((i) => tree.nodes[i].n);
     const part = Math.round((named.filter((i) => merged.seen.includes(i)).length / named.length) * 100);
+    const shot = { key: t.kind === 'merc' ? `merc-${t.which}` : t.kind, image: res.image, map: res.map, seen: res.seen };
     const list = Object.entries(res.picks).map(([i, n]) => [tree.nodes[i], n]).filter(([x]) => x.t !== 'dot' && x.n);
     return {
       body: [el('p', { class: list.length ? 'ov-ok' : 'ch-warn' }, T('cx.gotN', { n: list.length })),
         res.unsure.length ? warn(T('cx.unsure', { list: res.unsure.map((i) => L(tree.nodes[i].n)).join(', ') })) : null,
         !list.length ? null : el('div', { class: 'ch-item' }, list.map(([x, n]) => el('p', { class: 'ch-stat' }, L(x.n), x.m > 1 ? el('b', {}, ` ${n}/${x.m}`) : null))), el('p', { class: 'hint' }, T('ov.fixLater'))],
-      save: () => keep(t.kind === 'merc' ? api.charsSavePart(char.id, 'mercs', { hired: t.which, ...(char.mercs || {}), [t.which]: merged }) : api.charsSavePart(char.id, t.kind, merged),
+      save: () => keep(t.kind === 'merc' ? api.charsSavePart(char.id, 'mercs', { hired: t.which, ...(char.mercs || {}), [t.which]: merged }, shot) : api.charsSavePart(char.id, t.kind, merged, shot),
         t.kind === 'skills' && part < 100 ? T('ov.part', { p: part }) : ''),
     };
   }
@@ -210,7 +212,7 @@
         const b = all[t.slot];
         // left unanswered, the glyph is asked again in the Paragon subtab
         if (!open || view.glyph === '') { b.glyph = null; b.glyphOk = true; } else if (view.glyph) { b.glyph = { id: view.glyph, level: view.level }; b.glyphOk = true; }
-        keep(api.charsSavePart(char.id, 'paragon', all));
+        keep(api.charsSavePart(char.id, 'paragon', all, { key: `board-${t.slot}`, image: res.image, map: res.map }));
       },
     };
   }

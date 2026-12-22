@@ -32,6 +32,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
 | Characters: page and gear | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
 | Characters: other subtabs | `src/renderer/chartabs.js`; `src/treecapture.js` with `src/treeread.js` (skill, mercenary and seasonal trees) and `src/boardread.js` (Paragon boards); `src/charmread.js` (charms and sets); `src/buildstats.js` (recaps, global stats, comparison); `src/treedb.js` (game data) |
+| Look of the trees and boards | `src/renderer/gamelook.js` draws them on a canvas; icons are cut from the player's screenshots (`shot-<key>-<n>.jpg` in the character's folder, what each one shows is in `shots` of `character.json`, see `keepShot` in `src/charstore.js`). Never ship the game's icons |
 | Capture overlay test | `test/e2e/overlay.js`: real mouse, on Windows through the "Test the capture overlay on Windows" workflow (Actions tab). Run it after any change to `src/overlay.js` |
 | Capture overlay | `src/overlay.js` (windows, dragging, area selector, F9), `src/renderer/overlay.*` and `src/renderer/area.*` (pages), `src/capturetargets.js` (what can be captured, usual areas, merging; also used by the Characters tab) |
 | Updates | `src/updater.js` |

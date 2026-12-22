@@ -39,6 +39,15 @@ function cleanTree(t) {
   for (const [k, v] of Object.entries(t.picks || {}).slice(0, 600)) if (/^\d{1,3}$/.test(k) && whole(v, 60)) picks[k] = Number(v);
   return { for: str(t.for, 24), picks, seen: indexes(t.seen, 999) };
 }
+// Kept screenshots of the trees and boards: what they show, and where it is on them. The simulators take icons from them.
+const SHOT_KEY = /^(skills|season|board-[0-4]|merc-\w{1,40})$/;
+const MAX_SHOTS = 8;
+function cleanMap(m) {
+  const out = {};
+  for (const k of ['x', 'y', 'kx', 'ky', 'k', 'side']) if (m && num(m[k]) !== null) out[k] = num(m[k]);
+  return { ...out, rot: whole(m && m.rot, 3) || 0, board: word(m && m.board), roots: indexes(m && m.roots, 999), on: indexes(m && m.on, 999) };
+}
+
 const PARTS = {
   skills: cleanTree,
   season: cleanTree,
@@ -69,6 +78,29 @@ function open(root) {
   }
   const picture = (id, name) => { try { return `data:image/jpeg;base64,${fs.readFileSync(path.join(dirOf(id), `${name}.jpg`)).toString('base64')}`; } catch { return null; } };
 
+  /** shot: { key, clear } forgets the pictures of this part, { key, image, seen, map, fresh } adds one. */
+  function keepShot(c, shot) {
+    const key = String(shot && shot.key);
+    if (!SHOT_KEY.test(key)) return;
+    const file = (n) => path.join(dirOf(c.id), `shot-${key}-${n}.jpg`);
+    const all = (c.shots = c.shots || {});
+    let list = Array.isArray(all[key]) ? all[key] : [];
+    const drop = (s) => fs.rmSync(file(s.n), { force: true });
+    if (shot.clear || shot.fresh) { list.forEach(drop); list = []; }
+    const bytes = imgBytes(shot.image);
+    if (bytes) {
+      const next = { n: Math.max(0, ...list.map((s) => s.n)) + 1, at: Date.now(), seen: indexes(shot.seen, 999), map: cleanMap(shot.map) };
+      // an older picture goes only when the new one shows everything it shows
+      const one = key.startsWith('board-');
+      const gone = (s) => one || s.seen.every((i) => next.seen.includes(i));
+      list.filter(gone).forEach(drop);
+      list = [...list.filter((s) => !gone(s)), next];
+      while (list.length > MAX_SHOTS) drop(list.shift());
+      fs.writeFileSync(file(next.n), bytes);
+    }
+    if (list.length) all[key] = list; else delete all[key];
+  }
+
   return {
     list() {
       let ids = [];
@@ -83,7 +115,9 @@ function open(root) {
       for (const slot of Object.keys(c.gear)) items[slot] = picture(id, `item-${slot}`);
       const charms = {};
       for (const slot of Object.keys(c.charms || {})) charms[slot] = picture(id, `charm-${slot}`);
-      return { portrait: picture(id, 'portrait'), talisman: picture(id, 'talisman'), items, charms };
+      const shots = {};
+      for (const [key, list] of Object.entries(c.shots || {})) if (SHOT_KEY.test(key)) shots[key] = list.map((s) => picture(id, `shot-${key}-${s.n}`));
+      return { shots, portrait: picture(id, 'portrait'), talisman: picture(id, 'talisman'), items, charms };
     },
     file: (id, name) => path.join(dirOf(id), `${name}.jpg`),
     /** Creates (no id) or updates a character's name, class, stats and picture. Its gear is left alone. */
@@ -96,7 +130,10 @@ function open(root) {
       if (patch.name !== undefined) c.name = str(patch.name, 40).trim();
       if (patch.title !== undefined) c.title = str(patch.title, 60);
       if (patch.cls !== undefined) {
-        if (c.cls && c.cls !== patch.cls) { delete c.skills; delete c.paragon; } // they belong to the class
+        if (c.cls && c.cls !== patch.cls) { // they belong to the class
+          delete c.skills; delete c.paragon;
+          for (const key of ['skills', 0, 1, 2, 3, 4]) keepShot(c, { key: key === 'skills' ? key : `board-${key}`, clear: true });
+        }
         c.cls = str(patch.cls, 16);
       }
       if (patch.stats) { c.stats = {}; for (const [k, v] of Object.entries(patch.stats)) if (/^[a-zA-Z]{3,20}$/.test(k) && num(v) !== null) c.stats[k] = num(v); }
@@ -105,11 +142,12 @@ function open(root) {
       c.updated = now;
       return write(c);
     },
-    /** One part of the character: skills, paragon, setExtra, mercs or season. null removes it. */
-    savePart(id, part, value) {
+    /** One part of the character: skills, paragon, setExtra, mercs or season. null removes it. shot: its screenshot, see keepShot. */
+    savePart(id, part, value, shot) {
       if (!Object.prototype.hasOwnProperty.call(PARTS, part)) throw new Error('bad part');
       const c = read(id);
       if (value === null) delete c[part]; else c[part] = PARTS[part](value);
+      if (shot) keepShot(c, shot);
       c.updated = Date.now();
       return write(c);
     },

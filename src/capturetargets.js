@@ -9,6 +9,29 @@
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const picked = (saved, tree) => Object.keys(B.picksOf(saved, tree)).length > 0;
 
+  // ---- how much of a tree has been seen ----
+  // The skill tree is about three screens high: top, middle and bottom. The other trees fit on one.
+  const TALL = 3;
+  /** -> [{ id, seen: share of its nodes, done }] from top to bottom. `seen`: node indexes. */
+  function parts(tree, seen, tall) {
+    const known = new Set(seen || []);
+    const ys = tree.nodes.map((n) => n.y), lo = Math.min(...ys), hi = Math.max(...ys);
+    const n = tall ? TALL : 1;
+    return Array.from({ length: n }, (_x, k) => {
+      const mine = tree.nodes.map((x, i) => i).filter((i) => tree.nodes[i].n && Math.min(n - 1, Math.floor(((tree.nodes[i].y - lo) / (hi - lo)) * n)) === k);
+      const share = mine.filter((i) => known.has(i)).length / mine.length;
+      return { id: tall ? ['top', 'middle', 'bottom'][k] : 'all', nodes: mine, seen: share, done: share > 0.93 };
+    });
+  }
+  /** Choices that change a skill (three at a time) are drawn as big diamonds, the others as small rounds. */
+  function bigMods(tree) {
+    const n = {};
+    for (const x of tree.nodes) if (x.t === 'mod' && x.g) n[x.g] = (n[x.g] || 0) + 1;
+    return new Set(tree.nodes.map((x, i) => (x.t === 'mod' && n[x.g] >= 3 ? i : -1)).filter((i) => i >= 0));
+  }
+  const seenOf = (saved, tree) => (saved && saved.for === B.sigOf(tree) ? saved.seen : []);
+  const skillParts = (char) => parts(Db.CLASSES[char.cls].tree, seenOf(char.skills, Db.CLASSES[char.cls].tree), true);
+
   /**
    * Everything that can be captured for this character: [{ group, items: [{ id, kind, slot, which, done }] }]
    *  id: 'char', 'gear:<slot>', 'talisman', 'skills', 'board:<0-4>', 'charm:<slot>', 'merc:<id>' or 'season'
@@ -20,20 +43,29 @@
     return [
       { group: 'char', items: [one('char', 'char', null, null, Object.keys(char.stats || {}).length)] },
       { group: 'gear', items: R.slotsFor(char.cls).map((s) => one('item', `gear:${s}`, s, null, has(char.gear, s))) },
-      { group: 'skills', items: cls ? [one('skills', 'skills', null, char.cls, picked(char.skills, cls.tree))] : [] },
+      { group: 'skills', items: cls ? [one('skills', 'skills', null, char.cls, picked(char.skills, cls.tree) && !skillParts(char).some((p) => !p.done))].map((t) => ({ ...t, some: picked(char.skills, cls.tree), missing: (skillParts(char).find((p) => !p.done) || {}).id || null })) : [] },
       { group: 'paragon', items: cls ? [0, 1, 2, 3, 4].map((i) => one('board', `board:${i}`, i, char.cls, (char.paragon || [])[i])) : [] },
       { group: 'charms', items: [one('talisman', 'talisman', null, null, char.talisman), ...Charms.SLOTS.map((s) => one('charm', `charm:${s}`, s, null, has(char.charms, s)))] },
       { group: 'mercs', items: Object.keys(Db.MERCS).map((m) => one('merc', `merc:${m}`, m, m, picked(has(char.mercs, m) ? char.mercs[m] : null, Db.MERCS[m].tree))) },
       { group: 'season', items: [one('season', 'season', null, 'season', picked(char.season, Db.SEASON.tree))] },
     ].filter((g) => g.items.length);
   }
+  /** How far each group is: { group: [done, total] }. The skill tree counts one per part. */
+  function progress(char) {
+    return Object.fromEntries(targets(char).map((g) => {
+      const list = g.group === 'skills' ? skillParts(char) : g.items;
+      return [g.group, [list.filter((t) => t.done).length, list.length]];
+    }));
+  }
   const find = (char, id) => targets(char).flatMap((g) => g.items).find((t) => t.id === id) || null;
-  /** The next thing of the same family that hasn't been captured yet. */
+  /** The next thing that hasn't been captured yet: of the same family first, then of the next ones. */
   function nextOf(char, id) {
-    const g = targets(char).find((x) => x.items.some((t) => t.id === id));
-    if (!g) return null;
+    const groups = targets(char), at = groups.findIndex((x) => x.items.some((t) => t.id === id));
+    if (at < 0) return null;
+    const g = groups[at];
     const i = g.items.findIndex((t) => t.id === id);
-    return [...g.items.slice(i + 1), ...g.items.slice(0, i)].find((t) => !t.done) || null;
+    const later = [...groups.slice(at + 1), ...groups.slice(0, at)].flatMap((x) => x.items);
+    return [...g.items.slice(i + 1), ...g.items.slice(0, i + 1), ...later].find((t) => !t.done) || null;
   }
 
   // ---- the area of the screen, as shares of its width and height ----
@@ -62,7 +94,10 @@
     const keep = !fresh && saved && saved.for === B.sigOf(tree) ? saved : { picks: {}, seen: [] };
     const picks = { ...keep.picks };
     for (const i of res.seen) delete picks[i]; // this picture knows better
-    return { for: B.sigOf(tree), picks: { ...picks, ...res.picks }, seen: [...new Set([...(keep.seen || []), ...res.seen])] };
+    Object.assign(picks, res.picks);
+    // points that couldn't be read here (cut by the edge of the screen) but were before
+    for (const i of res.unsure || []) if (keep.picks[i]) picks[i] = keep.picks[i];
+    return { for: B.sigOf(tree), picks, seen: [...new Set([...(keep.seen || []), ...res.seen])] };
   }
   /** The bottom of a charm's details, captured after its top. */
   const mergeCharm = (a, b) => ({ ...R.mergeItems(a, b), charm: true, set: a.set ?? b.set, setCount: b.setCount ?? a.setCount, ref: a.ref });
@@ -80,5 +115,5 @@
     return fit.find((s) => !char.gear[s]) || fit[0] || null;
   }
 
-  return { targets, find, nextOf, area, cleanArea, mergeTree, mergeCharm, putBoard, rightSlot };
+  return { targets, parts, bigMods, seenOf, progress, find, nextOf, area, cleanArea, mergeTree, mergeCharm, putBoard, rightSlot };
 });

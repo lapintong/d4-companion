@@ -47,6 +47,9 @@ installs it for you. With the portable version, it opens the download page.
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
+- **Drawn like in the game**: the skill tree, Paragon boards, mercenaries and seasonal board look as they do in Diablo IV. The icons
+  come from your own screenshots, so a skill without its icon has not been captured yet. Every screenshot is kept, and each
+  subtab shows what is done, what is missing and what to capture next.
 - **Capture overlay**: a small window that stays above Diablo IV, switched on in each character. Pick a new capture or an
   update (a piece of gear, a charm, the skill tree, a Paragon board, a mercenary...), adjust the frame on the screen, then Capture
   or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
@@ -129,6 +132,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
   build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
+- **Dessiné comme en jeu** : l'arbre de compétences, les plateaux de Parangon, les mercenaires et le plateau saisonnier ont le même aspect
+  que dans Diablo IV. Les icônes viennent de vos propres captures : une compétence sans icône n'a donc pas encore été capturée. Chaque
+  capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.
 - **Superposition de capture** : une petite fenêtre qui reste au-dessus de Diablo IV, à activer dans chaque personnage.
   Choisissez une nouvelle capture ou une mise à jour (une pièce d'équipement, un charme, l'arbre de compétences, un plateau de
   Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Sa taille et sa transparence se règlent. Le jeu

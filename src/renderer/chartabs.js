@@ -1,8 +1,9 @@
-/* global D4App, D4Chars, D4Targets, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Tiers, D4Uniques */
+/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
   const R = D4ItemRead, Db = D4TreeDb, B = D4Build, Charms = D4Charms, TL = D4Tiers;
+  const Targets = D4Targets, Look = D4Look;
   const api = window.d4;
   const { T, toast, chime, statText, lang, openTab } = D4App;
   const { el, btn, nf } = D4Chars;
@@ -32,7 +33,15 @@
     render();
     panel.scrollTop = y;
   }
-  const tabs = () => el('nav', { class: 'cx-tabs', role: 'tablist' }, SUBS.map((s) => el('button', { type: 'button', role: 'tab', class: `cx-tab${s === sub ? ' on' : ''}`, 'aria-selected': String(s === sub), on: { click: () => go(s) } }, T(`cx.tab.${s}`))));
+  const tabs = () => el('nav', { class: 'cx-tabs', role: 'tablist' }, SUBS.map((s) => el('button', { type: 'button', role: 'tab', class: `cx-tab${s === sub ? ' on' : ''}`, 'aria-selected': String(s === sub), on: { click: () => go(s) } }, T(`cx.tab.${s}`), badge(s))));
+  // how much of each subtab has been captured
+  function badge(s) {
+    const c = D4Chars.char(), of = { chars: ['char', 'gear'], skills: ['skills'], paragon: ['paragon'], charms: ['charms'], mercs: ['mercs'], season: ['season'] }[s];
+    if (!c || !of) return null;
+    const p = Targets.progress(c);
+    const [n, all] = of.filter((k) => p[k]).reduce((a, k) => [a[0] + p[k][0], a[1] + p[k][1]], [0, 0]);
+    return all ? el('small', { class: n === all ? 'all' : '' }, n === all ? '✓' : `${n}/${all}`) : null;
+  }
   function render() {
     sheet.hidden = sub !== 'chars';
     box.hidden = sub === 'chars';
@@ -46,12 +55,34 @@
   }
   let state = {}; // what is open in the current subtabs, for the current character
 
-  async function save(part, value) {
-    const c = await api.charsSavePart(char.id, part, value);
+  async function save(part, value, shot) {
+    const c = await api.charsSavePart(char.id, part, value, shot);
     if (!c || c.error) { toast(T('ch.err.save'), '', '#ff7b7b'); return false; }
     char = c;
     D4Chars.setChar(c);
+    if (shot) { const p = await api.charsPictures(c.id); if (p && !p.error) D4Chars.pics().shots = p.shots; }
     return true;
+  }
+  const shotsOf = (key) => (char.shots || {})[key] || [];
+  const picsOf = (key) => (D4Chars.pics().shots || {})[key] || [];
+
+  // ---- the guide: what has been captured, what is missing, and every picture kept ----
+  /** steps: [{ name, done, part: share seen (0..1), pics: [src], on, click }] */
+  function guide(title, steps, hint, ...more) {
+    const left = steps.filter((x) => !x.done).length;
+    return el('div', { class: 'card-plain cx-guide' }, el('div', { class: 'row-between' }, el('h3', {}, title), el('b', { class: left ? 'cx-left' : 'cx-all' }, left ? T('cx.gu.count', { n: steps.length - left, total: steps.length }) : `✓ ${T('cx.gu.done')}`)),
+      hint ? el('p', { class: 'hint' }, hint) : null,
+      el('div', { class: 'cx-steps' }, steps.map((x) => el('div', { class: `cx-step${x.done ? ' done' : x.part ? ' some' : ''}${x.on ? ' on' : ''}` },
+        el('button', { type: 'button', class: 'cx-stepname', disabled: !x.click, on: { click: () => x.click() } }, `${x.done ? '✓' : x.part ? '◐' : '○'} ${x.name}`, x.part && !x.done ? el('small', {}, x.note ? T('cx.gu.glyph') : `${Math.round(x.part * 100)}%`) : null),
+        el('div', { class: 'cx-thumbs' }, x.pics.length ? x.pics.map((src) => el('button', { type: 'button', class: 'cx-thumb', title: T('cx.gu.zoom'), 'aria-label': T('cx.gu.zoom'), on: { click: () => zoom(src) } }, el('img', { src, alt: x.name }))) : el('span', { class: 'cx-nopic' }, T(x.done ? 'cx.gu.noPic' : 'cx.gu.missing')))))), more);
+  }
+  function zoom(src) {
+    const back = el('div', { class: 'modal cx-zoom', role: 'dialog', tabIndex: -1 }, el('img', { src, alt: '' }));
+    const key = (e) => { if (e.key === 'Escape') shut(); };
+    const shut = () => { back.remove(); document.removeEventListener('keydown', key); };
+    back.addEventListener('click', shut);
+    document.addEventListener('keydown', key);
+    document.body.append(back);
   }
 
   // ---- capture ----
@@ -137,27 +168,21 @@
     return e;
   }
   const nodeText = (n, rank) => L(n.ranks ? n.ranks[Math.max(0, Math.min(rank, n.ranks.length) - 1)] : n.d);
-  /** opt: { kx, ky: screen units per game unit, up: y goes up, size, names, change(picks) } */
+  /** opt: { kind, kx, ky: screen units per game unit, up: y goes up, size, shots, pics, change(picks) } */
   function treeView(tree, picks, opt) {
     const { kx, ky } = opt;
     const P = tree.nodes.map((n) => [n.x * kx, n.y * ky * (opt.up ? -1 : 1)]);
-    const pad = 60 * opt.size;
+    const pad = 80 * opt.size;
     const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
-    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) - x0 + pad, h = Math.max(...ys) - y0 + pad * 1.2;
-    const lit = (i) => picks[i] > 0 || !tree.nodes[i].n;
-    const S = { skill: 27, pass: 21, mod: 11, dot: 5, root: 13 };
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) - x0 + pad, h = Math.max(...ys) - y0 + pad;
+    const big = Targets.bigMods(tree);
+    const S = opt.kind === 'skills' ? { skill: 32, mod: 15 } : opt.kind === 'merc' ? { skill: 46, pass: 38 } : { pass: 40 };
     const nodes = tree.nodes.map((n, i) => {
-      const r = S[n.t] * opt.size, [x, y] = P[i];
+      if (!n.n) return null;
+      const r = (big.has(i) ? 21 : S[n.t]) * opt.size, [x, y] = P[i];
       const rank = picks[i] || 0;
-      if (!n.n) return svg('circle', { cx: x, cy: y, r, class: `cx-n t-${n.t}` });
-      const shape = n.t === 'skill' ? svg('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r, rx: 5 * opt.size }) : n.t === 'mod' ? svg('rect', { x: x - r * 0.8, y: y - r * 0.8, width: r * 1.6, height: r * 1.6, transform: `rotate(45 ${x} ${y})` }) : svg('circle', { cx: x, cy: y, r });
+      const shape = n.t === 'skill' ? svg('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r }) : big.has(i) || (opt.kind === 'season' && n.m === 3) ? svg('rect', { x: x - r * 0.72, y: y - r * 0.72, width: r * 1.44, height: r * 1.44, transform: `rotate(45 ${x} ${y})` }) : svg('circle', { cx: x, cy: y, r });
       const g = svg('g', { class: `cx-n t-${n.t}${rank ? ' on' : ''}`, tabindex: 0, role: 'button', 'aria-pressed': String(!!rank), 'aria-label': `${L(n.n)}${n.m > 1 ? ` ${rank}/${n.m}` : ''}` }, shape);
-      if (n.t !== 'mod' && opt.names) {
-        g.append(svg('text', { x, y: y + 4 * opt.size, class: 'cx-rank', 'font-size': 12.5 * opt.size }, n.m > 1 ? `${rank}/${n.m}` : rank ? '✓' : ''));
-        const words = L(n.n).split(' ');
-        const rows = words.reduce((a, t) => { const last = a[a.length - 1]; if (last && `${last} ${t}`.length <= 15) a[a.length - 1] = `${last} ${t}`; else a.push(t); return a; }, []);
-        rows.forEach((t, k) => g.append(svg('text', { x, y: y + r + (12 + 11.5 * k) * opt.size, class: 'cx-label', 'font-size': 11 * opt.size }, t)));
-      }
       const set = (to) => {
         const next = { ...picks };
         if (to > 0) { next[i] = Math.min(to, n.t === 'skill' ? 60 : n.m); if (n.g !== undefined) tree.nodes.forEach((o, k) => { if (k !== i && o.g === n.g) delete next[k]; }); } else delete next[i];
@@ -172,10 +197,14 @@
       });
       return g;
     });
-    const s = svg('svg', { viewBox: `${x0} ${y0} ${w} ${h}`, width: w, height: h, class: `cx-tree${opt.fit ? ' fit' : ''}` },
-      tree.links.map(([a, b]) => svg('line', { x1: P[a][0], y1: P[a][1], x2: P[b][0], y2: P[b][1], class: `cx-link${lit(a) && lit(b) && (picks[a] || picks[b]) ? ' on' : ''}` })), nodes);
+    const s = svg('svg', { viewBox: `${x0} ${y0} ${w} ${h}`, class: 'cx-tree' }, nodes);
+    const draw = el('div', { class: `cx-draw${opt.fit ? ' fit' : ''}` });
+    draw.style.width = `${w}px`;
+    draw.style.aspectRatio = `${w} / ${h}`;
+    draw.append(s);
+    Look.open(opt.shots, opt.pics).then((shots) => draw.prepend(Look.tree(tree, P.map(([x, y]) => [x - x0, y - y0]), picks, { kind: opt.kind, w, h, unit: opt.size, shots, big, names: (n) => L(n.n) })));
     const view = el('div', { class: 'cx-treebox' });
-    view.append(s);
+    view.append(draw);
     const first = Object.keys(picks).map(Number).filter((i) => P[i]);
     setTimeout(() => {
       if (opt.at) { view.scrollTop = opt.at[0]; view.scrollLeft = opt.at[1]; } else {
@@ -190,43 +219,47 @@
   }
 
   /** A tree subtab: capture first when it is empty, then the simulator and what it gives. */
-  function treePart({ id, tree, saved, kind, which, store, view, text }) {
+  function treePart({ id, tree, saved, kind, which, store, view, text }) { // id: also the key of its pictures
     const st = (state[id] = state[id] || {});
     const old = saved && saved.for !== sigOf(tree) && Object.keys(saved.picks || {}).length;
     const cur = saved && !old ? saved : { picks: {}, seen: [] };
     const empty = !Object.keys(cur.picks).length;
-    const put = async (picks, seen, shot) => {
-      if (!(await store({ for: sigOf(tree), picks, seen: seen || cur.seen }))) return;
-      Object.assign(st, { open: false }, shot || {});
+    const tall = kind === 'skills';
+    const put = async (picks, seen, more, shot) => {
+      if (!(await store({ for: sigOf(tree), picks, seen: seen || cur.seen }, shot))) return;
+      Object.assign(st, { open: false }, more || {});
       render();
     };
     const got = (res) => {
       if (!res.found) { st.miss = res.image; st.open = true; render(); return; }
       // what this picture shows replaces what was known about those nodes; the rest of the tree is kept
-      const { picks, seen } = D4Targets.mergeTree(tree, cur, res, st.fresh);
+      const { picks, seen } = Targets.mergeTree(tree, cur, res, st.fresh);
+      const shot = { key: id, image: res.image, map: res.map, seen: res.seen, fresh: st.fresh };
       st.fresh = false;
       toast(T('cx.got'), T('cx.gotN', { n: Object.keys(res.picks).length }), '#43d19e');
-      put(picks, seen, { shot: res.image, unsure: res.unsure, miss: null, now: Object.keys(res.picks).map(Number) });
+      // straight on to the next part, until the whole tree has been seen
+      put(picks, seen, { unsure: [...(st.unsure || []).filter((i) => !res.seen.includes(i)), ...res.unsure.filter((i) => !cur.picks[i])], miss: null, now: true, open: Targets.parts(tree, seen, tall).some((x) => !x.done) }, shot);
     };
     const out = [];
     if (old) out.push(el('div', { class: 'ch-warn' }, el('span', {}, T('cx.old'))));
-    if ((empty && !st.hand) || st.open) {
-      out.push(captureCard({ title: text.title, steps: text.steps, kind, which, done: got, go: text.go, hint: text.hint, cancel: () => { st.open = false; st.hand = true; st.miss = null; render(); },
+    const seenNow = st.fresh ? [] : cur.seen;
+    const parts = Targets.parts(tree, seenNow, tall);
+    const next = parts.find((x) => !x.done);
+    const shots = shotsOf(id), pics = picsOf(id);
+    out.push(guide(text.title, parts.map((x) => ({ name: T(`cx.gu.${x.id}`), done: x.done, part: x.seen, on: !!next && x === next, pics: pics.filter((src, i) => src && x.nodes.filter((k) => shots[i].seen.includes(k)).length > x.nodes.length * 0.15), click: null })), T(tall ? 'cx.gu.hintTall' : 'cx.gu.hint')));
+    if (((empty && !cur.seen.length && !st.hand) || st.open) && next) {
+      out.push(captureCard({ title: tall ? T('cx.gu.next', { part: T(`cx.gu.${next.id}`) }) : null, steps: tall ? [T(`cx.gu.do.${next.id}`), T('cx.sk.2'), ...(next.id === 'bottom' ? [] : [T('cx.sk.3')])] : text.steps, kind, which, done: got, go: text.go, hint: text.hint, cancel: () => { st.open = false; st.hand = true; st.miss = null; render(); },
         extra: st.miss ? el('div', { class: 'cx-miss' }, el('p', { class: 'ch-warn' }, text.miss), el('img', { class: 'ch-tipshot', src: st.miss, alt: '' })) : null }));
     }
-    const named = tree.nodes.map((n, i) => i).filter((i) => tree.nodes[i].n);
-    const seenN = named.filter((i) => cur.seen.includes(i)).length;
     let sure = false;
-    const clear = btn('small ghost', T('cx.clear'), () => { if (!sure) { sure = true; clear.textContent = T('cx.clearSure'); return; } Object.assign(st, { shot: null, unsure: [], fresh: false }); put({}, []); });
+    const clear = btn('small ghost', T('cx.clear'), () => { if (!sure) { sure = true; clear.textContent = T('cx.clearSure'); return; } Object.assign(st, { unsure: [], fresh: false, hand: false }); put({}, [], {}, { key: id, clear: true }); });
     out.push(el('div', { class: 'card-plain' },
       el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, text.sim), el('p', { class: 'hint' }, T('cx.simHint'))),
-        el('div', { class: 'ch-actions' }, empty ? null : clear,
-          empty || st.open ? null : btn('small', T('ch.again'), () => { st.open = true; st.fresh = true; render(); }),
-          empty || st.open || seenN >= named.length ? null : btn('small primary', T('cx.more'), () => { st.open = true; render(); }))),
-      !empty && seenN && seenN < named.length ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.part', { p: Math.round((seenN / named.length) * 100) }))) : null,
+        el('div', { class: 'ch-actions' }, empty && !cur.seen.length ? null : clear,
+          !cur.seen.length || st.open ? null : btn('small', T('ch.again'), () => { st.open = true; st.fresh = true; render(); }),
+          !cur.seen.length || st.open || !next ? null : btn('small primary', T('cx.more'), () => { st.open = true; render(); }))),
       (st.unsure || []).length && !empty ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.unsure', { list: st.unsure.map((i) => L(tree.nodes[i].n)).join(', ') }))) : null,
-      el('div', { class: st.shot ? 'cx-two' : '' }, treeView(tree, cur.picks, { ...view, at: st.now ? null : st.at, scrolled: (p) => { st.at = p; }, change: (p) => put(p) }),
-        st.shot ? el('figure', { class: 'cx-shot' }, el('img', { src: st.shot, alt: '' }), el('figcaption', { class: 'hint' }, T('cx.check'))) : null)));
+      treeView(tree, cur.picks, { ...view, kind, shots, pics, at: st.now ? null : st.at, scrolled: (p) => { st.at = p; }, change: (p) => put(p)  })));
     st.now = null;
     return { nodes: out, picks: cur.picks };
   }
@@ -234,7 +267,7 @@
   function viewSkills() {
     const C = Db.CLASSES[char.cls];
     if (!C) return [needClass()];
-    const p = treePart({ id: 'skills', tree: C.tree, saved: char.skills, kind: 'skills', which: char.cls, store: (v) => save('skills', v), view: { kx: 0.1003, ky: 0.1868, size: 1, names: true },
+    const p = treePart({ id: 'skills', tree: C.tree, saved: char.skills, kind: 'skills', which: char.cls, store: (v, shot) => save('skills', v, shot), view: { kx: 0.1003, ky: 0.1868, size: 1 },
       text: { title: T('cx.sk.title'), steps: [T('cx.sk.1'), T('cx.sk.2'), T('cx.sk.3')], go: T('cx.sk.go'), hint: T('cx.sk.wait'), miss: T('cx.sk.miss'), sim: T('cx.sk.sim') } });
     const s = B.treeStats(C.tree, p.picks);
     return [...p.nodes, recapCard(T('cx.sk.recap', { n: s.points }), s, T('cx.recapNone'))];
@@ -247,8 +280,8 @@
     const st = (state.mercs = state.mercs || { id: ids.includes(mercs.hired) ? mercs.hired : ids[0] });
     const id = st.id, m = Db.MERCS[id];
     const name = L(m.n);
-    const put = (patch) => save('mercs', { hired: mercs.hired || id, ...mercs, ...patch });
-    const p = treePart({ id: `merc-${id}`, tree: m.tree, saved: has(mercs, id) ? mercs[id] : null, kind: 'merc', which: id, store: (v) => put({ [id]: v }), view: { kx: 0.17, ky: 0.2, fit: true, size: 1.05, names: true },
+    const put = (patch, shot) => save('mercs', { hired: mercs.hired || id, ...mercs, ...patch }, shot);
+    const p = treePart({ id: `merc-${id}`, tree: m.tree, saved: has(mercs, id) ? mercs[id] : null, kind: 'merc', which: id, store: (v, shot) => put({ [id]: v }, shot), view: { kx: 0.1252, ky: 0.2295, fit: true, size: 1 },
       text: { title: T('cx.me.title', { name }), steps: [T('cx.me.1', { name }), T('cx.sk.2')], go: T('cx.me.go', { name }), hint: T('cx.me.wait', { name }), miss: T('cx.me.miss'), sim: T('cx.me.sim', { name }) } });
     const hired = mercs.hired === id;
     const s = B.mercStats(char.mercs, id);
@@ -262,7 +295,7 @@
   function viewSeason() {
     const S = Db.SEASON;
     const saved = char.season || null;
-    const p = treePart({ id: 'season', tree: S.tree, saved, kind: 'season', which: 'season', store: (v) => save('season', v), view: { kx: 0.13, ky: 0.2, up: true, fit: true, size: 1.05, names: true },
+    const p = treePart({ id: 'season', tree: S.tree, saved, kind: 'season', which: 'season', store: (v, shot) => save('season', v, shot), view: { kx: 0.1237, ky: 0.2335, up: true, fit: true, size: 1 },
       text: { title: T('cx.se.title', { name: L(S.name) }), steps: [T('cx.se.1', { name: L(S.name) }), T('cx.sk.2')], go: T('cx.se.go'), hint: T('cx.se.wait', { name: L(S.name) }), miss: T('cx.se.miss', { name: L(S.name) }), sim: L(S.name) } });
     const s = B.treeStats(S.tree, p.picks);
     return [el('div', { class: 'card-plain cx-season' }, el('b', {}, T('cx.se.now', { n: S.number, name: L(S.name) })), el('p', { class: 'hint' }, T('cx.se.hint'))), ...p.nodes, recapCard(T('cx.se.recap', { n: s.points }), s, T('cx.recapNone'))];
@@ -270,7 +303,7 @@
 
   // ---- Paragon ----
   function boardView(def, b, glyphLevel, change) {
-    const U = 26, N = B.N;
+    const U = 40, N = B.N;
     const range = glyphLevel ? B.inRange(def, glyphLevel) : new Set();
     const s = svg('svg', { viewBox: `0 0 ${N * U} ${N * U}`, class: 'cx-board' });
     const on = new Set(b.on);
@@ -278,9 +311,8 @@
       const c = Number(k), n = Db.NODES[id];
       const at = B.turned(c, b.rot);
       const x = (at % N) * U, y = Math.floor(at / N) * U;
-      const g = svg('g', { class: `cx-cell r-${n.r}${on.has(c) ? ' on' : ''}${range.has(c) ? ' in' : ''}`, tabindex: -1, role: 'button', 'aria-pressed': String(on.has(c)), 'aria-label': n.n ? L(n.n) : T(`cx.pa.k.${n.r}`) },
-        svg('rect', { x: x + 2, y: y + 2, width: U - 4, height: U - 4, rx: n.r === 'g' || n.r === 's' ? 11 : 4 }));
-      if (n.r === 's' || n.r === 'g' || n.r === 'l') g.append(svg('text', { x: x + U / 2, y: y + U / 2 + 5, class: 'cx-rank', 'font-size': 14 }, n.r === 's' ? '◎' : n.r === 'l' ? '★' : '⌂'));
+      const g = svg('g', { class: `cx-cell r-${n.r}${on.has(c) ? ' on' : ''}`, tabindex: -1, role: 'button', 'aria-pressed': String(on.has(c)), 'aria-label': n.n ? L(n.n) : T(`cx.pa.k.${n.r}`) },
+        svg('circle', { cx: x + U / 2, cy: y + U / 2, r: U * 0.42 }));
       g.addEventListener('click', () => { const next = new Set(on); if (next.has(c)) next.delete(c); else next.add(c); change([...next]); });
       tip(g, () => {
         const need = n.q ? n.q.map(([a, base, per]) => `${num(base + per * b.at)} ${T(`ch.st.${a}`)}`).join(' + ') : '';
@@ -290,39 +322,44 @@
       });
       s.append(g);
     }
-    return el('div', { class: 'cx-boardbox' }, s);
+    const draw = el('div', { class: 'cx-draw fit' }, s);
+    // the icons of every board already captured can be used: many nodes are on several boards
+    const kept = [0, 1, 2, 3, 4].map((i) => `board-${i}`);
+    Look.open(kept.flatMap(shotsOf), kept.flatMap(picsOf)).then((shots) => draw.prepend(Look.board(def, b, range, Look.boardIcons(char.cls, shots), U, fr())));
+    return el('div', { class: 'cx-boardbox' }, draw);
   }
 
   function viewParagon() {
     const C = Db.CLASSES[char.cls];
     if (!C) return [needClass()];
     const all = Array.from({ length: 5 }, (_x, i) => { const b = (char.paragon || [])[i]; return b && C.boards.some((x) => x.id === b.id) ? b : null; });
-    const st = (state.paragon = state.paragon || { at: Math.max(0, all.findIndex((b) => !b)), shots: {} });
+    const st = (state.paragon = state.paragon || { at: Math.max(0, all.findIndex((b) => !b)) });
     const at = st.at, b = all[at];
     const def = b && C.boards.find((x) => x.id === b.id);
-    const put = async (patch, more) => {
+    const key = `board-${at}`;
+    const put = async (patch, more, shot) => {
       const next = [...all];
       next[at] = patch === null ? null : { ...(b || { id: null, rot: 0, on: [], glyph: null, glyphOk: false }), ...patch };
-      if (!(await save('paragon', next))) return;
+      if (!(await save('paragon', next, shot))) return;
       Object.assign(st, more || {});
       render();
     };
     const got = (res) => {
       if (!res.found) { st.miss = res.image; st.open = true; render(); return; }
       const twice = all.findIndex((x, i) => x && i !== at && x.id === res.board);
-      st.shots[at] = res.image;
       const name = L(C.boards.find((x) => x.id === res.board).n);
       toast(T('cx.pa.got', { n: at + 1 }), name, '#43d19e');
-      put(D4Targets.putBoard(all, at, res)[at], { miss: null, open: false, twice: twice >= 0 ? { at, n: twice + 1, name } : null });
+      put(Targets.putBoard(all, at, res)[at], { miss: null, open: false, twice: twice >= 0 ? { at, n: twice + 1, name } : null }, { key, image: res.image, map: res.map });
     };
-    const steps = el('div', { class: 'ch-progress' }, all.map((x, i) => {
+    const go = (i) => { st.at = i; st.open = false; st.miss = null; render(); };
+    const steps = all.map((x, i) => {
       const d = x && C.boards.find((y) => y.id === x.id);
-      return el('button', { type: 'button', class: `chip${i === at ? ' on' : ''}${x && x.glyphOk ? ' done' : ''}`, on: { click: () => { st.at = i; st.open = false; st.miss = null; render(); } } }, `${x ? (x.glyphOk ? '✓ ' : '? ') : ''}${T('cx.pa.board', { n: i + 1 })}${d ? ` · ${L(d.n)}` : ''}`);
-    }));
-    const pick = el('select', { class: 'select', on: { change: () => { if (pick.value) { st.shots[at] = null; put({ id: pick.value, rot: 0, on: [], glyph: null, glyphOk: false }, { open: false, miss: null }); } } } },
+      return { name: `${T('cx.pa.board', { n: i + 1 })}${d ? ` · ${L(d.n)}` : ''}`, done: !!(x && x.glyphOk), part: x && !x.glyphOk ? 0.5 : 0, note: true, on: i === at, pics: picsOf(`board-${i}`).filter(Boolean), click: () => go(i) };
+    });
+    const pick = el('select', { class: 'select', on: { change: () => { if (pick.value) put({ id: pick.value, rot: 0, on: [], glyph: null, glyphOk: false }, { open: false, miss: null }, { key, clear: true }); } } },
       el('option', { value: '' }, T('cx.pa.choose')), C.boards.map((x) => el('option', { value: x.id }, L(x.n))));
     pick.value = b ? b.id : '';
-    const out = [el('div', { class: 'card-plain' }, el('h3', {}, T('cx.pa.title')), el('p', { class: 'hint' }, T('cx.pa.hint')), steps, el('label', { class: 'cx-inline' }, el('span', {}, T('cx.pa.byHand')), pick))];
+    const out = [guide(T('cx.pa.title'), steps, T('cx.pa.hint'), el('label', { class: 'cx-inline' }, el('span', {}, T('cx.pa.byHand')), pick))];
     if (!b || st.open) {
       out.push(captureCard({ title: T('cx.pa.cap', { n: at + 1 }), steps: [at === 0 ? T('cx.pa.1first') : T('cx.pa.1', { n: at + 1 }), T('cx.pa.2'), T('cx.sk.2')], kind: 'board', which: char.cls, done: got, go: T('cx.pa.go', { n: at + 1 }), hint: T('cx.pa.wait', { n: at + 1 }),
         cancel: b ? () => { st.open = false; st.miss = null; render(); } : null, extra: st.miss ? el('div', { class: 'cx-miss' }, el('p', { class: 'ch-warn' }, T('cx.pa.miss')), el('img', { class: 'ch-tipshot', src: st.miss, alt: '' })) : null }));
@@ -343,10 +380,9 @@
       };
       out.push(el('div', { class: 'card-plain' },
         el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, `${T('cx.pa.board', { n: at + 1 })} · ${L(def.n)}`), el('p', { class: 'hint' }, T('cx.pa.points', { n: info ? info.points : 0 }))),
-          el('div', { class: 'ch-actions' }, btn('small ghost', T('cx.pa.turn'), () => put({ rot: (b.rot + 1) % 4 })), btn('small ghost', T('cx.pa.drop'), () => { st.shots[at] = null; put(null); }), st.open ? null : btn('small', T('ch.again'), () => { st.open = true; render(); }))),
+          el('div', { class: 'ch-actions' }, btn('small ghost', T('cx.pa.turn'), () => put({ rot: (b.rot + 1) % 4 })), btn('small ghost', T('cx.pa.drop'), () => put(null, {}, { key, clear: true })), st.open ? null : btn('small', T('ch.again'), () => { st.open = true; render(); }))),
         st.twice && st.twice.at === at ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.pa.twice', { name: st.twice.name, n: st.twice.n }))) : null,
-        el('div', { class: 'cx-boardrow' }, boardView(def, { ...b, at }, b.glyphOk && b.glyph && open ? lvl : 0, (on) => put({ on })),
-          st.shots[at] ? el('figure', { class: 'cx-shot' }, el('img', { src: st.shots[at], alt: '' }), el('figcaption', { class: 'hint' }, T('cx.pa.check'))) : null),
+        el('div', { class: 'cx-boardrow' }, boardView(def, { ...b, at }, b.glyphOk && b.glyph && open ? lvl : 0, (on) => put({ on }))),
         glyphPick(C, b, open, info, next, cont)));
     }
     out.push(recapCard(T('cx.pa.recap', { n: stats.points }), stats, T('cx.pa.none'), T(Object.keys(char.stats || {}).length ? 'cx.pa.recapHint' : 'cx.pa.recapHint2')));
@@ -396,7 +432,7 @@
     const nameOf = (it) => (it.ref ? it.ref[lang()] || it.ref.en : it.name) || T('cx.c.unnamed');
     const start = (s) => { st.picOpen = false; st.slot = s; st.res = null; st.edit = null; st.rest = false; st.open = true; render(); };
     const got = (res) => {
-      if (st.rest && st.res && st.res.item && res.item) st.res = { ...st.res, item: D4Targets.mergeCharm(st.res.item, res.item) };
+      if (st.rest && st.res && st.res.item && res.item) st.res = { ...st.res, item: Targets.mergeCharm(st.res.item, res.item) };
       else st.res = { item: res.item && { ...res.item, point: res.panel || (mine[slot] && mine[slot].point) || null }, image: res.image };
       st.rest = false; st.miss = !res.item; st.edit = null;
       render();
