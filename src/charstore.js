@@ -69,7 +69,9 @@ const PARTS = {
   season: cleanTree,
   mercs(m) {
     const out = { hired: word(m && m.hired) };
-    for (const [k, v] of Object.entries(m || {}).slice(0, 12)) if (k !== 'hired' && word(k) && k !== '__proto__') out[k] = cleanTree(v);
+    const s = m && m.second; // the reinforcement: another mercenary, for one skill
+    if (s && word(s.id) && s.id !== out.hired) out.second = { id: word(s.id), skill: s.skill ? str(s.skill, 60) : null, when: word(s.when), cast: s.cast ? str(s.cast, 60) : null };
+    for (const [k, v] of Object.entries(m || {}).slice(0, 12)) if (k !== 'hired' && k !== 'second' && word(k) && k !== '__proto__') out[k] = cleanTree(v);
     return out;
   },
   // a board and a glyph can only be used once
@@ -78,6 +80,7 @@ const PARTS = {
     glyph: b.glyph && word(b.glyph.id) ? { id: word(b.glyph.id), level: whole(b.glyph.level, 200) || 1 } : null,
   } : null))),
   skillTree: cleanTree, // the skill tree as it was captured
+  mercTrees: (t) => Object.fromEntries(Object.entries(t || {}).slice(0, 12).filter(([k]) => word(k) && k !== '__proto__').map(([k, v]) => [k, cleanTree(v)]).filter(([, v]) => v)), // the mercenaries' trees as they were captured
   // where each Paragon board sits in the whole tree, in boards
   paragonTree: (t) => ({ pos: Array.from({ length: 5 }, (_x, i) => { const p = ((t && t.pos) || [])[i]; return Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && Math.abs(n) <= 9) ? [...p] : null; }) }),
   // the whole talisman at once, and the talisman as it was captured

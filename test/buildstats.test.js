@@ -101,6 +101,45 @@ const boardOf = (level) => [null, { id: def.id, rot: 0, on: Object.keys(def.cell
 const withGlyph = (level) => B.globalStats({ ...char, paragon: boardOf(level) });
 assert.ok(withGlyph(80).total.damage > withGlyph(20).total.damage, 'a higher glyph level weighs more');
 assert.ok(withGlyph(80).weights.find((w) => w.src === 'paragon').damage > 1);
+
+// ---- one attack simulated ----
+{
+  const spear = tree.nodes.findIndex((n) => B.both(n.n)[0] === 'Lightning Spear'), meteor = tree.nodes.findIndex((n) => B.both(n.n)[0] === 'Meteor');
+  const with_ = (i, rank) => ({ ...char, skills: { for: B.sigOf(tree), picks: { [i]: rank }, seen: [] } });
+  // the guide's example: 120% at rank 1, 240% at rank 10, 372% at rank 20
+  assert.deepEqual([1, 10, 20].map((r) => B.skillHit(with_(spear, r), 'Lightning Spear').hit), [120, 240, 372]);
+  const one = { ...with_(spear, 1), stats: { weaponDamage: 1000, intelligence: 0, strength: 0, willpower: 0, dexterity: 0 }, charms: {} };
+  const s = B.globalStats(one, { skill: 'Lightning Spear' }).sim;
+  const state = (c, v) => s.states.find((x) => x.crit === c && x.vul === v);
+  near(state(false, false).avg, 1200);
+  near(state(false, true).avg, 1440);
+  near(state(true, false).avg, 1200 * 1.5 * 1.3);
+  near(s.steps.low.total, 960);
+  near(s.steps.high.total, 1200 * 1.2 * 1.95 * 1.2);
+  near(s.steps.avg.total, 1440 * (1 + 0.145 * 0.95));
+  assert.equal(s.dot, null);
+  // the range written on the weapon
+  const armed = { ...one, gear: { ...one.gear, weapon: { lang: 'en', type: 'wand', stats: [{ kind: 'base', key: null, v: [], text: '[1,000 - 3,000] Damage per Hit' }] } } };
+  assert.deepEqual(B.weaponSpread(armed), { low: 0.5, high: 1.5, read: true });
+  near(B.globalStats(armed, { skill: 'Lightning Spear' }).sim.steps.low.total, 600);
+  // bonuses to damage over time: not on the hit, and no critical strike over time
+  const burn = B.globalStats({ ...one, ...{ skills: with_(meteor, 1).skills }, gear: { ring1: item(['x50% Damage Over Time Multiplier', '+20% Critical Strike Chance']) } }, { skill: 'Meteor', off: ['Vulnerable'] }).sim;
+  near(burn.states[0].avg, 2400);
+  near(burn.dot.avg, 600 * 1.5);
+  near(burn.dot.high, 600 * 1.2 * 1.5 * 1.2);
+  near(burn.all.avg, burn.steps.avg.total + burn.dot.avg);
+  assert.ok(Number.isFinite(B.globalStats(one, { skill: '', hit: 0, dot: 50 }).sim.vulnerable.gain));
+  near(burn.dot.boost, 1.5);
+  // conditions: left out of the lowest hit, always in the highest
+  const cond = { ...one, mercs: { hired: 'berserkercrone', berserkercrone: { for: B.sigOf(Db.MERCS.berserkercrone.tree), picks: { [Db.MERCS.berserkercrone.tree.nodes.findIndex((n) => B.both(n.n)[0] === 'Rampage')]: 1 }, seen: [] } } };
+  const [a, b] = [false, true].map((sure) => B.globalStats(cond, { skill: 'Lightning Spear', sure }).sim);
+  near(a.steps.low.total, 960);
+  near(a.steps.avg.total / b.steps.avg.total, 1.15);
+  near(a.steps.high.total, b.steps.high.total);
+  // without a character page: in % of the weapon's damage; the player's own figure for the skill
+  const bare = B.globalStats({ ...one, stats: {}, gear: {} }, { skill: 'Lightning Spear', hit: 50 }).sim;
+  assert.deepEqual([bare.unit, Math.round(bare.states[0].avg)], ['percent', 50]);
+}
 assert.equal(withGlyph(80).weights.find((w) => w.src === 'season').damage, 1);
 assert.equal(B.attributes({ ...char, stats: { strength: 1, intelligence: 2000, willpower: 3, dexterity: 4 } }).intelligence, 2000); // the page counts everything
 for (const k of ['x#% Pyromancy Damage', 'x#% Core Damage']) assert.notEqual(B.wording(k)[1], k);

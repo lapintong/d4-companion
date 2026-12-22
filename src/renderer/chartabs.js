@@ -1,8 +1,8 @@
-/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Paragon, D4Tiers, D4Uniques */
+/* global D4App, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Paragon, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
-  const R = D4ItemRead, Db = D4TreeDb, B = D4Build, Charms = D4Charms, TL = D4Tiers;
+  const R = D4ItemRead, Db = D4TreeDb, B = D4Build, Charms = D4Charms, Mercs = D4Mercs, TL = D4Tiers;
   const Targets = D4Targets, Look = D4Look;
   const api = window.d4;
   const { T, toast, chime, statText, lang, openTab } = D4App;
@@ -300,7 +300,7 @@
           !cur.seen.length || st.open ? null : btn('small', T('ch.again'), () => { st.open = true; st.fresh = true; render(); }),
           !cur.seen.length || st.open || !next ? null : btn('small primary', T('cx.more'), () => { st.open = true; render(); }))),
       (st.unsure || []).length && !empty ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.unsure', { list: st.unsure.map((i) => L(tree.nodes[i].n)).join(', ') }))) : null,
-      treeView(tree, cur.picks, { ...view, kind, shots, pics, at: st.now ? null : st.at, scrolled: (p) => { st.at = p; }, change: (p) => put(p)  })));
+      treeView(tree, cur.picks, { ...view, kind, shots, pics, at: st.now ? null : st.at, scrolled: (p) => { st.at = p; }, change: (p) => put(p), set: kind === 'merc' ? (i, to) => put(Mercs.choose(tree, cur.picks, i, to > 0)) : null })));
     st.now = null;
     return { nodes: out, picks: cur.picks };
   }
@@ -315,22 +315,81 @@
   }
   const needClass = () => el('div', { class: 'card-plain ch-step' }, el('p', {}, T('cx.err.class')), D4Chars.classPicker());
 
+  /** Who is hired, who comes as reinforcement, for which skill and when. */
+  function mercPicker(mercs, set) {
+    const ids = Object.keys(Db.MERCS), name = (k) => L(Db.MERCS[k].n);
+    const select = (label, value, options, change) => {
+      const s = el('select', { class: 'select', on: { change: () => change(s.value) } }, options);
+      s.value = value || '';
+      return el('label', { class: 'cx-mfield' }, el('span', {}, label), s);
+    };
+    const option = (v, t) => el('option', { value: v }, t);
+    const hired = ids.includes(mercs.hired) ? mercs.hired : null, s = Mercs.second(mercs);
+    const skill = s && Mercs.skillsOf(s.id).find((x) => x.name === s.skill);
+    // the player's skills: those of the captured tree, or all those of the class
+    const C = Db.CLASSES[char.cls];
+    const mine = C ? C.tree.nodes.filter((n, i) => n.t === 'skill' && B.picksOf(char.skills, C.tree)[i]) : [];
+    const casts = mine.length ? mine : C ? C.tree.nodes.filter((n) => n.t === 'skill') : [];
+    const cast = s && s.when === 'cast' && C && C.tree.nodes.find((n) => n.t === 'skill' && n.n[0] === s.cast);
+    if (cast && !casts.includes(cast)) casts.push(cast);
+    const second = (patch) => set({ ...mercs, second: { ...s, ...patch } });
+    return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.me.pick')), el('p', { class: 'hint' }, T('cx.me.pickHint')),
+      el('div', { class: 'cx-mrow' }, select(T('cx.me.hired'), hired, [option('', T('cx.me.nobody')), ids.map((k) => option(k, name(k)))].flat(), (v) => set(Mercs.hire(mercs, v))),
+        select(T('cx.me.second'), s && s.id, [option('', T('cx.me.nobody')), ...ids.filter((k) => k !== hired).map((k) => option(k, name(k)))], (v) => set({ ...mercs, second: v ? { ...s, id: v, skill: null } : null })),
+        s ? [select(T('cx.me.skill'), s.skill, [option('', T('cx.me.choose')), ...Mercs.skillsOf(s.id).map((x) => option(x.name, L(x.node.n)))], (v) => second({ skill: v || null })),
+          select(T('cx.me.when'), cast ? `cast:${s.cast}` : s.when === 'cast' ? '' : s.when, [option('', T('cx.me.choose')), ...['any', 'hurt', 'cc'].map((k) => option(k, T(`cx.me.when.${k}`))), ...casts.map((n) => option(`cast:${n.n[0]}`, T('cx.me.when.cast', { skill: L(n.n) })))],
+            (v) => second(v.startsWith('cast:') ? { when: 'cast', cast: v.slice(5) } : { when: v || null, cast: null }))] : null),
+      skill ? el('div', { class: 'cx-glyphtext' }, el('b', {}, `${L(skill.node.n)} · ${name(s.id)}`), lines(Mercs.short(L(skill.node.d))), el('p', { class: 'hint' }, T(Mercs.gives(s.id, s.skill).length ? 'cx.me.gives' : 'cx.me.givesNone'))) : null);
+  }
+  /** The two trees, to look around in and edit: the hired mercenary's, and the reinforcement's, of which one skill counts. */
+  function mercTrees(mercs, st, set) {
+    const card = (id, slot) => {
+      const m = Db.MERCS[id], name = L(m.n), key = `merc-${id}`, tree = m.tree;
+      const mine = (st.trees[`${slot}-${id}`] = st.trees[`${slot}-${id}`] || { undo: [], redo: [] });
+      const view = { kx: 0.1252, ky: 0.2295, size: 1 };
+      if (slot === 'hired') {
+        const cur = { for: sigOf(tree), picks: B.picksOf(mercs[id], tree), seen: (has(mercs, id) && mercs[id] && mercs[id].seen) || [] };
+        return skillTreeCard(tree, cur, mine, view, (picks) => set({ ...mercs, [id]: { ...cur, picks } }), shotsOf(key), picsOf(key), { kind: 'merc', whole: true, points: Mercs.POINTS, caught: has(char.mercTrees, id) ? char.mercTrees[id] : null,
+          title: T('cx.me.hiredTree', { name }), hint: T('cx.me.hiredHint'), pick: T('cx.me.hiredPick'), choose: (i, to) => Mercs.choose(tree, cur.picks, i, to > 0) });
+      }
+      const s = Mercs.second(mercs), at = Mercs.skillsOf(id).find((x) => x.name === s.skill);
+      const cur = { for: sigOf(tree), picks: at ? { [at.i]: 1 } : {}, seen: [] };
+      return skillTreeCard(tree, cur, mine, view, (picks) => { const k = Object.keys(picks)[0]; set({ ...mercs, second: { ...s, skill: k === undefined ? null : tree.nodes[k].n[0] } }); }, shotsOf(key), picsOf(key), { kind: 'merc', whole: true, points: false, caught: null,
+        title: T('cx.me.secondTree', { name }), hint: T('cx.me.secondHint'), pick: T('cx.me.secondPick'), choose: (i, to) => (tree.nodes[i].t !== 'skill' ? cur.picks : to > 0 ? { [i]: 1 } : {}) });
+    };
+    const s = Mercs.second(mercs);
+    return el('div', { class: 'cx-mtrees' }, mercs.hired ? card(mercs.hired, 'hired') : null, s ? card(s.id, 'second') : null);
+  }
   function viewMercs() {
     const ids = Object.keys(Db.MERCS);
     const mercs = char.mercs || {};
-    const st = (state.mercs = state.mercs || { id: ids.includes(mercs.hired) ? mercs.hired : ids[0] });
+    const st = (state.mercs = state.mercs || { id: ids.includes(mercs.hired) ? mercs.hired : ids[0], open: !!char.mercTrees, trees: {} });
     const id = st.id, m = Db.MERCS[id];
     const name = L(m.n);
-    const put = (patch, shot) => save('mercs', { hired: mercs.hired || id, ...mercs, ...patch }, shot);
+    const s2 = Mercs.second(mercs);
+    const set = async (v) => { if (await save('mercs', v)) render(); };
+    // the first mercenary captured is taken as the hired one
+    const put = async (patch, shot) => {
+      if (!(await save('mercs', { ...mercs, hired: mercs.hired || (s2 && s2.id === id ? null : id), ...patch }, shot))) return false;
+      if (shot && char.mercTrees) await save('mercTrees', { ...char.mercTrees, [id]: shot.clear ? null : patch[id] }); // what "back to my captures" goes back to
+      return true;
+    };
+    const filled = (k) => Object.keys(B.picksOf(has(mercs, k) ? mercs[k] : null, Db.MERCS[k].tree)).length > 0;
+    const out = [mercPicker(mercs, set)];
+    if (char.mercTrees) out.push(tabsOf(st, 'cx.me.tab', 'cx.st.captures'));
+    else if (ids.includes(mercs.hired) && filled(mercs.hired)) {
+      out.push(readyCard('cx.me.ready', s2 ? 'cx.me.readyHint' : 'cx.me.readyOne', 'cx.me.go2', async () => {
+        const caught = Object.fromEntries(ids.filter((k) => filled(k) && shotsOf(`merc-${k}`).length).map((k) => [k, mercs[k]]));
+        if (await save('mercTrees', caught)) { Object.assign(st, { open: true, trees: {} }); render(); }
+      }));
+    }
+    if (char.mercTrees && st.open) return [...out, mercs.hired || s2 ? mercTrees(mercs, st, set) : el('p', { class: 'hint' }, T('cx.me.pickFirst')), recapCard(T('cx.me.recapAll'), B.mercsStats(mercs), T('cx.recapNone'))];
     const p = treePart({ id: `merc-${id}`, tree: m.tree, saved: has(mercs, id) ? mercs[id] : null, kind: 'merc', which: id, store: (v, shot) => put({ [id]: v }, shot), view: { kx: 0.1252, ky: 0.2295, fit: true, size: 1 },
       text: { title: T('cx.me.title', { name }), steps: [T('cx.me.1', { name }), T('cx.sk.2')], go: T('cx.me.go', { name }), hint: T('cx.me.wait', { name }), miss: T('cx.me.miss'), sim: T('cx.me.sim', { name }) } });
-    const hired = mercs.hired === id;
-    const s = B.mercStats(char.mercs, id);
-    return [
-      el('div', { class: 'card-plain' }, el('h3', {}, T('cx.me.pick')), el('p', { class: 'hint' }, T('cx.me.pickHint')),
-        el('div', { class: 'ch-progress' }, ids.map((k) => el('button', { type: 'button', class: `chip${k === id ? ' on' : ''}${has(mercs, k) && Object.keys((mercs[k] && mercs[k].picks) || {}).length ? ' done' : ''}`, on: { click: () => { st.id = k; render(); } } }, `${mercs.hired === k ? '★ ' : ''}${L(Db.MERCS[k].n)}`))),
-        el('label', { class: 'chk cx-hired' }, el('input', { type: 'checkbox', checked: hired, on: { change: async (e) => { if (await save('mercs', { ...mercs, hired: e.target.checked ? id : null })) render(); } } }), el('span', {}, T('cx.me.hired', { name })))),
-      ...p.nodes, recapCard(T('cx.me.recap', { name }), s, T('cx.recapNone'))];
+    return [...out,
+      el('div', { class: 'card-plain' }, el('h3', {}, T('cx.me.which')), el('p', { class: 'hint' }, T('cx.me.whichHint')),
+        el('div', { class: 'ch-progress' }, ids.map((k) => el('button', { type: 'button', class: `chip${k === id ? ' on' : ''}${filled(k) ? ' done' : ''}`, on: { click: () => { st.id = k; render(); } } }, `${mercs.hired === k ? '★ ' : s2 && s2.id === k ? '◆ ' : ''}${L(Db.MERCS[k].n)}`)))),
+      ...p.nodes, recapCard(T('cx.me.recapAll'), B.mercsStats(mercs), T('cx.recapNone'))];
   }
 
   function viewSeason() {
@@ -539,7 +598,9 @@
   }
 
   // ---- the whole skill tree ----
-  function skillTreeCard(tree, cur, st, view, apply, shots, pics) {
+    /** opt: for another tree than the skill tree: { kind, choose(node, rank) -> picks, title, hint, pick, points, caught, whole } */
+  function skillTreeCard(tree, cur, st, view, apply, shots, pics, opt = {}) {
+    const title = opt.title || T('cx.st.title'), top = (n) => (n.t === 'skill' && !opt.kind ? 60 : n.m || 1);
     const nodes = tree.nodes;
     const travel = (from, to) => { const p = from.pop(); if (p) { to.push(cur.picks); apply(p); } };
     const change = (next) => { st.undo.push(cur.picks); st.redo = []; if (st.undo.length > 60) st.undo.shift(); apply(next); };
@@ -547,42 +608,43 @@
     /** Gives a node a rank: a choice needs its skill, only one choice of a group is kept, and a skill leaves with its choices. */
     const set = (i, to) => {
       const n = nodes[i], next = { ...cur.picks };
+      st.sel = i;
+      if (opt.choose) { const p = opt.choose(i, to); if (p === cur.picks) render(); else change(p); return; }
       if (to > 0) {
-        next[i] = Math.min(to, n.t === 'skill' ? 60 : n.m || 1);
+        next[i] = Math.min(to, top(n));
         if (n.g !== undefined) nodes.forEach((o, k) => { if (k !== i && o.g === n.g) delete next[k]; });
         const k = n.t === 'mod' ? skillOf(n) : -1;
         if (k >= 0 && !next[k]) next[k] = 1;
       } else { delete next[i]; if (n.t === 'skill') nodes.forEach((o, k) => { if (o.t === 'mod' && o.p === n.p) delete next[k]; }); }
-      st.sel = i;
       change(next);
     };
-    const { draw, w, h, P } = treeDrawing(tree, cur.picks, { ...view, kind: 'skills', shots, pics, st, set });
+    const { draw, w, h, P } = treeDrawing(tree, cur.picks, { ...view, kind: opt.kind || 'skills', shots, pics, st, set });
     draw.className = 'cx-world cx-draw';
     draw.style.width = `${w}px`;
     draw.style.height = `${h}px`;
-    const port = el('div', { class: 'cx-port', tabIndex: 0, 'aria-label': T('cx.st.title') }, draw);
+    const port = el('div', { class: 'cx-port', tabIndex: 0, 'aria-label': title }, draw);
     const v = viewer(st, port, draw, w, h, { undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo) });
     const mine = Object.keys(cur.picks).map(Number).filter((i) => P[i]);
     v.start(null, () => {
-      if (!mine.length) { v.whole(); return; }
+      if (!mine.length || opt.whole) { v.whole(); return; }
       const xs = mine.map((i) => P[i][0]), ys = mine.map((i) => P[i][1]), e = 130;
       v.fit(Math.min(...xs) - e, Math.min(...ys) - e, Math.max(...xs) - Math.min(...xs) + 2 * e, Math.max(...ys) - Math.min(...ys) + 2 * e);
     });
     // the chosen node, with its rank
     const i = st.sel, n = i !== undefined && nodes[i] && nodes[i].n ? nodes[i] : null;
     const bar = el('div', { class: 'cx-glyphbar' });
-    if (!n) bar.append(el('p', { class: 'hint' }, T('cx.st.pick')));
+    if (!n) bar.append(el('p', { class: 'hint' }, opt.pick || T('cx.st.pick')));
     else {
-      const rank = cur.picks[i] || 0, most = n.t === 'skill' ? 60 : n.m || 1, of = n.t === 'mod' ? nodes[skillOf(n)] : null;
+      const rank = cur.picks[i] || 0, most = top(n), of = n.t === 'mod' ? nodes[skillOf(n)] : null;
       const input = el('input', { class: 'uq-search cx-num', type: 'number', min: 0, max: most, value: rank, 'aria-label': T('cx.st.rank') });
       input.addEventListener('change', () => set(i, Math.min(most, Math.max(0, Math.floor(Number(input.value)) || 0))));
       bar.append(el('div', { class: 'cx-inline' }, el('b', {}, of ? `${L(of.n)} · ${L(n.n)}` : L(n.n)),
         most > 1 ? [el('span', {}, T('cx.st.rank')), btn('small ghost', '−', () => set(i, rank - 1), { disabled: !rank, 'aria-label': '−1' }), input, btn('small ghost', '+', () => set(i, rank + 1), { disabled: rank >= most, 'aria-label': '+1' })]
           : btn('small', T(rank ? 'cx.st.off' : 'cx.st.on'), () => set(i, rank ? 0 : 1))), el('div', { class: 'cx-glyphtext' }, lines(nodeText(n, rank || 1))));
     }
-    const caught = char.skillTree && char.skillTree.for === cur.for ? char.skillTree.picks : null;
+    const base = opt.kind ? opt.caught : char.skillTree, caught = base && base.for === cur.for ? base.picks : null;
     return el('div', { class: `card-plain cx-tree5${st.full ? ' full' : ''}` },
-      el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, T('cx.st.title')), el('p', { class: 'hint' }, T('cx.st.hint'))), el('b', { class: 'cx-pts' }, T('cx.pt.points', { n: B.treeStats(tree, cur.picks).points }))),
+      el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, title), el('p', { class: 'hint' }, opt.hint || T('cx.st.hint'))), opt.points === false ? null : el('b', { class: 'cx-pts' }, T('cx.pt.points', { n: `${B.treeStats(tree, cur.picks).points}${opt.points ? `/${opt.points}` : ''}` }))),
       el('div', { class: 'cx-tools' }, v.tools(), caught ? tool(T('cx.pt.capture'), T('cx.st.captureHint'), () => change({ ...caught })) : null), port, bar);
   }
 
@@ -1022,7 +1084,8 @@
   // ---- everything together, and the comparison with a guide ----
   function viewGlobal() {
     const st = (state.global = state.global || { off: readOff(), sure: false, skill: localStorage.getItem(`cx-skill-${char.id}`) ?? undefined });
-    const g = B.globalStats(char, st);
+    let g = B.globalStats(char, st);
+    if (st.of !== g.skill) { st.of = g.skill; readSizes(st); if (st.hit != null || st.dot != null) g = B.globalStats(char, st); }
     const total = R.slotsFor(char.cls).length;
     const src = [['chars', T('ch.pieces', { n: g.src.gear, total }), g.src.gear], ['skills', T('cx.gl.points', { n: g.src.skills }), g.src.skills], ['paragon', T('cx.gl.boards', { n: g.src.paragon }), g.src.paragon], ['charms', T('cx.gl.charms', { n: g.src.charms }), g.src.charms], ['mercs', T('cx.gl.points', { n: g.src.merc }), g.src.merc], ['season', T('cx.gl.points', { n: g.src.season }), g.src.season]];
     const rows = g.rows.filter((r) => !r.mult), mult = g.rows.filter((r) => r.mult);
@@ -1031,6 +1094,7 @@
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.title')), el('p', { class: 'hint' }, T('cx.gl.hint')),
         el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T('cx.gl.missing'))))),
         sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
+      damageCard(g, st),
       // two columns side by side in a wide window, one card under the other otherwise
       el('div', { class: 'cx-cols' },
         el('div', {}, weightCard(g, st),
@@ -1058,7 +1122,7 @@
     const pick = el('select', { class: 'select', on: { change: () => { st.skill = pick.value; localStorage.setItem(`cx-skill-${char.id}`, st.skill); render(); } } }, el('option', { value: '' }, T('cx.we.noSkill')), g.skills.map((n) => el('option', { value: n[0] }, L(n))));
     pick.value = g.skill;
     return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.we.title')), el('p', { class: 'hint' }, T('cx.we.hint')),
-      el('div', { class: 'cx-ws' }, big(x(t.damage), T('cx.we.damage'), t.hit ? T('cx.we.hit', { n: num(t.hit) }) : T('cx.we.noWeapon')),
+      el('div', { class: 'cx-ws' }, big(x(t.damage), T('cx.we.damage')),
         big(num(Math.round(t.attr)), main), big(`${num(B.round(t.chance))}%`, T('cx.we.crit')), big(num(Math.round(t.armor)), T('cx.we.armor')), big(num(Math.round(t.life)), T('cx.we.life'))),
       el('p', { class: 'hint' }, T('cx.we.formula', { stat: main, main: x(t.factors.main), add: x(t.factors.add), mult: x(t.factors.mult), crit: x(t.factors.crit), vul: x(t.factors.vulnerable), all: x(t.damage) })),
       el('div', { class: 'cx-wt' }, el('div', { class: 'head' }, [T('cx.we.from'), T('cx.we.share'), main, T('cx.we.crit'), T('cx.we.armor'), T('cx.we.life')].map((k) => el('span', {}, k))),
@@ -1068,6 +1132,50 @@
       g.skills.length ? el('label', { class: 'cx-inline' }, el('span', {}, T('cx.we.skill')), pick) : null,
       el('div', { class: 'ch-progress' }, chip(!st.sure, T('cx.we.cond'), () => { st.sure = !st.sure; render(); }), [...new Set(['Vulnerable', ...g.kinds])].map((k) => chip(!st.off.includes(k), kindName(k), () => flip(k)))));
   }
+
+  /** One attack simulated: the lowest, average and highest damage, for each kind of hit, and where it comes from. */
+  function damageCard(g, st) {
+    const s = g.sim, pc = s.unit === 'percent';
+    const v = (n) => (pc ? `${num(Math.round(n))}%` : num(Math.round(n))), x = (n) => (Math.abs(n - 1) < 0.005 ? '–' : `x${num(B.round(n))}`);
+    const name = g.skill && L(g.skills.find((n) => n[0] === g.skill) || g.skill);
+    const field = (what) => {
+      const e = el('input', { class: 'uq-search cx-num', type: 'number', min: 0, max: 100000, step: 'any', value: s.size[what], 'aria-label': T(`cx.dm.${what}In`) });
+      e.addEventListener('change', () => { const n = e.value === '' ? null : Math.max(0, Number(e.value) || 0); st[what] = n; sizes(st); render(); });
+      return el('label', {}, el('span', {}, T(`cx.dm.${what}In`)), e, el('span', {}, '%'));
+    };
+    const big = (n, label, sub, cls) => el('div', { class: `cx-w ${cls || ''}` }, el('b', {}, v(n)), el('span', {}, label), el('small', {}, sub));
+    const table = (cls, head, rows) => el('div', { class: `cx-dt ${cls}` }, el('div', { class: 'head' }, head.map((h) => el('span', {}, h))), rows.map(([c, ...cells]) => el('div', { class: c }, cells.map((y) => el('span', {}, y)))));
+    const three = [T('cx.dm.low'), T('cx.dm.avg'), T('cx.dm.high')];
+    const main = !s.size.hit && s.dot ? 'dot' : 'hit'; // some skills only deal damage over time
+    const step = (k) => [s.steps.low[k], s.steps.avg[k], s.steps.high[k]];
+    const say = (k, n) => el('span', {}, T(k), n ? el('small', {}, n) : null);
+    return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.dm.title')), el('p', { class: 'hint' }, T('cx.dm.hint', { skill: name || T('cx.we.noSkill') })),
+      pc ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.dm.noWeapon'))) : null,
+      el('div', { class: 'cx-ws' }, big(s.all.low, T('cx.dm.low'), T('cx.dm.lowHint'), 'low'), big(s.all.avg, T('cx.dm.avg'), T(s.marked ? 'cx.dm.avgHint' : 'cx.dm.avgHint2', { n: num(s.chance) })), big(s.all.high, T('cx.dm.high'), T('cx.dm.highHint'), 'high')),
+      el('div', { class: 'cx-inline' }, field('hit'), field('dot')),
+      el('p', { class: 'hint' }, T(st.hit != null || st.dot != null ? 'cx.dm.mine' : s.own ? 'cx.dm.own' : 'cx.dm.none', { skill: name, rank: s.own ? s.own.rank : 1 })),
+      el('h4', {}, T('cx.dm.kinds')),
+      table('four', [T('cx.dm.hit'), ...three], [
+        ...(s.size.hit || !s.dot ? s.states : []).map((k) => [k.crit && k.vul ? 'top' : '', T(`cx.dm.k${+k.crit}${+k.vul}`), v(k.low), v(k.avg), v(k.high)]),
+        ...(s.dot ? [['dot', say('cx.dm.dot', T('cx.dm.dotHint')), v(s.dot.low), v(s.dot.avg), v(s.dot.high)]] : []), ...(s.dot && s.size.hit ? [['total', T('cx.dm.both'), v(s.all.low), v(s.all.avg), v(s.all.high)]] : [])]),
+      el('h4', {}, T('cx.dm.from')),
+      table('four', ['', ...three], [
+        ['', say('ch.st.weaponDamage', T(s.spread.read ? 'cx.dm.spread' : 'cx.dm.spread2')), ...step('weapon').map(v)],
+        ['', T('cx.dm.skill'), ...[0, 1, 2].map(() => `${num(s.size[main])}%`)],
+        ['', T(`ch.st.${g.total.main}`), ...step('main').map(x)],
+        ['', T('cx.dm.add'), ...step('add').map(x)],
+        ['', T('cx.dm.mult'), ...step('mult').map(x)],
+        ...(main === 'dot' ? [] : [['', say('cx.dm.crit', T('cx.dm.critHint', { n: num(s.chance), all: num(B.round(s.crit.all)), base: num(s.crit.base), add: num(s.crit.add), times: num(s.crit.times) })), ...step('crit').map(x)]]),
+        ['', say('cx.dm.vul', T('cx.dm.vulHint', { base: num(s.vulnerable.base), times: num(s.vulnerable.times), gain: num(B.round((s.vulnerable.gain - 1) * 100)) })), ...step('vulnerable').map(x)],
+        ...(main === 'dot' ? [['', T('cx.dm.dotOnly'), ...[0, 1, 2].map(() => x(s.dot.boost))]] : []),
+        ['total', T('cx.dm.total'), ...(main === 'dot' ? [s.dot.low, s.dot.avg, s.dot.high] : step('total')).map(v)]]),
+      s.dot && main === 'hit' ? el('p', { class: 'hint' }, T('cx.dm.dotMore', { boost: num(B.round(s.dot.boost)) })) : null,
+      el('p', { class: 'hint' }, T('cx.dm.limits')));
+  }
+  // the skill's own damage when the player writes it, remembered for each character and skill
+  const sizeKey = (st) => `cx-size-${char.id}-${st.of || ''}`;
+  const sizes = (st) => { if (st.hit == null && st.dot == null) localStorage.removeItem(sizeKey(st)); else localStorage.setItem(sizeKey(st), JSON.stringify([st.hit ?? null, st.dot ?? null])); };
+  const readSizes = (st) => { let v = null; try { v = JSON.parse(localStorage.getItem(sizeKey(st))); } catch { /* none */ } [st.hit, st.dot] = Array.isArray(v) ? v : [null, null]; };
 
   const uniqueFr = new Map(D4Uniques.ITEMS.map((u) => [u.en, u.fr]));
   const gearName = (en) => (fr() ? uniqueFr.get(en) || TL.GEAR_FR[en] || en : en);

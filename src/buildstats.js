@@ -8,9 +8,9 @@
  * conditions of the parts marked `when` are met ("while Healthy", "after casting..."); `v` leaves these parts out.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'), require('./setbonus.js'));
-  else root.D4Build = factory(root.D4TreeDb, root.D4ItemDb, root.D4ItemRead, root.D4Charms, root.D4SetBonus);
-})(typeof self !== 'undefined' ? self : this, function (Db, Items, R, Charms, SetBonus) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'), require('./setbonus.js'), require('./mercs.js'));
+  else root.D4Build = factory(root.D4TreeDb, root.D4ItemDb, root.D4ItemRead, root.D4Charms, root.D4SetBonus, root.D4Mercs);
+})(typeof self !== 'undefined' ? self : this, function (Db, Items, R, Charms, SetBonus, Mercs) {
   const N = 21;
   const MAIN = ['strength', 'intelligence', 'willpower', 'dexterity'];
   const both = (t) => (Array.isArray(t) ? t : [t || '', t || '']);
@@ -286,10 +286,24 @@
     return { rows: sum.list(), sets, effects, rules: Charms.sealRules(charms) };
   }
 
-  /** mercs: { id: { picks } , hired: id }. Only the hired one follows the character. */
-  function mercStats(mercs, id) {
+  /** What one mercenary gives when hired. mercs: { id: { picks }, hired: id, second: { id, skill, when } } */
+  function mercStats(mercs, id, sum = adder()) {
     const m = Db.MERCS[id];
-    return m ? treeStats(m.tree, picksOf(mercs && mercs[id], m.tree)) : { rows: [], effects: [], points: 0 };
+    if (!m) return { rows: [], effects: [], points: 0 };
+    const s = treeStats(m.tree, picksOf(mercs && mercs[id], m.tree));
+    for (const e of s.effects) for (const g of Mercs.gives(id, e.name[0])) sum.add(keyOf(g.key) || g.key, g.v, e.name, { own: true, when: g.when });
+    return { rows: sum.list(), effects: s.effects, points: s.points };
+  }
+  /** What both mercenaries give: the hired one with its whole tree, the reinforcement with its one skill, when it comes. */
+  function mercsStats(mercs) {
+    const sum = adder();
+    const { effects, points } = mercStats(mercs, mercs && mercs.hired, sum);
+    const s = Mercs.second(mercs), skill = s && Mercs.skillsOf(s.id).find((x) => x.name === s.skill);
+    if (!skill) return { rows: sum.list(), effects, points };
+    const name = both(skill.node.n), who = both(Db.MERCS[s.id].n);
+    const label = [`${name[0]} (${who[0]}, reinforcement)`, `${name[1]} (${who[1]}, renfort)`];
+    for (const g of Mercs.gives(s.id, s.skill)) sum.add(keyOf(g.key) || g.key, g.v, label, { own: true, when: true });
+    return { rows: sum.list(), effects: [...effects, { name: label, text: both(skill.node.d).map(Mercs.short), type: 'skill' }], points: points + 1 };
   }
 
   // ---- everything together ----
@@ -311,7 +325,7 @@
     if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); out.skills = { ...s, n: s.points }; }
     if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, have); out.paragon = { ...p, n: p.boards.length }; }
     if (char.charms) out.charms = { ...talisman, n: Object.keys(char.charms).length };
-    if (char.mercs && char.mercs.hired) { const m = mercStats(char.mercs, char.mercs.hired); out.merc = { ...m, n: m.points }; }
+    if (char.mercs) { const m = mercsStats(char.mercs); if (char.mercs.hired || m.points) out.merc = { ...m, n: m.points }; }
     if (char.season) { const s = treeStats(Db.SEASON.tree, picksOf(char.season, Db.SEASON.tree)); out.season = { ...s, n: s.points }; }
     return out;
   }
@@ -340,12 +354,13 @@
     const single = (from.skills && from.skills.single) || [];
     const picked = effects.filter((e) => e.kind === 'skills' && e.type === 'skill');
     const gain = (e) => single.filter((x) => x.skill === e.name[0] && x.mult && damageKind(x.key) !== null).reduce((f, x) => f * (1 + x.v / 100), 1);
-    const best = [...picked].sort((a, b) => gain(b) - gain(a) || b.rank - a.rank)[0];
+    const power = (e) => { const h = skillHit(char, e.name[0]); return h ? h.hit + h.dot : 0; };
+    const best = [...picked].sort((a, b) => gain(b) - gain(a) || power(b) - power(a) || b.rank - a.rank)[0];
     const skill = opt && opt.skill !== undefined ? opt.skill : best ? best.name[0] : '';
     const extra = single.filter((x) => x.skill === skill).map((x) => ({ key: x.key, mult: x.mult, rest: [], parts: [{ v: x.v, own: true, when: false, src: 'skills' }] }));
     const src = Object.fromEntries(SOURCES.map((s) => [s, from[s] ? from[s].n : 0]));
     const rows = sum.list();
-    return { rows, effects, src, attributes: have, skill, skills: picked.map((e) => e.name), ...weigh(char, [...rows, ...extra], have, opt) };
+    return { rows, effects, src, attributes: have, skill, skills: picked.map((e) => e.name), sim: simulate(char, [...rows, ...extra], have, opt, skill), ...weigh(char, [...rows, ...extra], have, opt) };
   }
 
   /**
@@ -394,10 +409,80 @@
     const crit = ((A + critAdd / 100) / A) * 1.5 * critTimes;
     const factors = { main: 1 + (attr * (PER_10[char.cls] || 0)) / 1000, add: A, mult: (1 + bucket / 100) * times, crit: 1 + (chance / 100) * (crit - 1), vulnerable: vulnerable ? 1.2 * vulTimes : 1 };
     return {
-      factors, damage: Object.values(factors).reduce((a, b) => a * b, 1), attr, chance,
+      factors, damage: Object.values(factors).reduce((a, b) => a * b, 1), attr, chance, crit, critAdd, critTimes, vulTimes,
       armor: total('# Armor') * (1 + total('#% Total Armor', '#% Armor') / 100), life: total('# Maximum Life') * (1 + total('#% Maximum Life') / 100),
     };
   }
+  // ---- the damage of one attack ----
+  const DOT_ONLY = /^(Over Time|.* Over Time|Bleeding|Burning|Poisoning|Corrupting|Frostbite)$/;
+  const ON_TARGET = /^(to|while|when|for|per|on|against)\b/; // the enemy or the moment has to be right
+  const NAMED = /^(.+ )?Critical Strike( and Vulnerable)?$|^Overpower Critical$/; // "Pyromancy Critical Strike": only on such a hit
+  /** Smallest and biggest hit of the weapon around its average, as written on it ("[1,580 - 2,370] Damage per Hit"). */
+  function weaponSpread(char) {
+    for (const it of Object.values(char.gear || {})) for (const s of (it && it.stats) || []) {
+      const m = s.kind === 'base' && /damage per hit|d[ée]g[âa]ts par coup/i.test(s.text || '') && String(s.text).match(/([\d.,\s\u00a0\u202f]+)[-–]([\d.,\s\u00a0\u202f]+)/);
+      const [a, b] = m ? [m[1], m[2]].map((x) => Number(x.replace(/\D/g, ''))) : [];
+      if (a > 0 && b > a && b < a * 4) return { low: (2 * a) / (a + b), high: (2 * b) / (a + b), read: true };
+    }
+    return { low: 0.8, high: 1.2, read: false };
+  }
+  /** A skill's own damage in % of the weapon's, [hit, over time], at the rank taken: +10% of it per rank, +5% more every five. */
+  function skillHit(char, name) {
+    const C = Db.CLASSES[char.cls], nodes = C ? C.tree.nodes : [];
+    const i = nodes.findIndex((n) => n.t === 'skill' && both(n.n)[0] === name);
+    if (i < 0 || !nodes[i].w) return null;
+    const rank = Math.max(1, picksOf(char.skills, C.tree)[i] || 1), up = 1 + 0.1 * (rank - 1) + 0.05 * Math.floor(rank / 5);
+    return { rank, hit: round(nodes[i].w[0] * up), dot: round(nodes[i].w[1] * up) };
+  }
+  /**
+   * What one attack deals, in damage (or in % of the weapon's when the character page wasn't captured).
+   * opt.off and opt.sure as in measure; opt.hit, opt.dot: the skill's damage in %, instead of the game data's.
+   *   lowest: smallest weapon hit, no critical strike, target not Vulnerable, no condition met
+   *   average: average weapon hit, critical strikes at their chance, the rest as chosen by the player
+   *   highest: biggest weapon hit, critical strike, target Vulnerable, every condition met
+   */
+  function simulate(char, rows, have, opt, skill) {
+    const off = (opt && opt.off) || [], sure = !!(opt && opt.sure);
+    const own = skillHit(char, skill), size = { hit: opt && opt.hit != null ? opt.hit : own ? own.hit : 100, dot: opt && opt.dot != null ? opt.dot : own ? own.dot : 0 };
+    const weapon = (char.stats && char.stats.weaponDamage) || 0, spread = weaponSpread(char);
+    const kinds = [...new Set(rows.map((r) => damageKind(r.key)).filter(Boolean))];
+    const at = ({ crit = false, vul = false, bare = false, dot = false }) => {
+      const no = kinds.filter((k) => (!dot && DOT_ONLY.test(k)) || (k !== 'crit' && NAMED.test(k) && (!crit || (/Vulnerable/.test(k) && !vul))) || (bare && ON_TARGET.test(k)));
+      const m = measure(char, rows, have, { sure: bare || sure, off: [...off.filter((k) => k !== 'Vulnerable'), ...no, ...(vul ? [] : ['Vulnerable'])] });
+      const f = { main: m.factors.main, add: m.factors.add, mult: m.factors.mult, crit: crit ? m.crit : 1, vulnerable: m.factors.vulnerable };
+      return { ...m, f, all: Object.values(f).reduce((a, b) => a * b, 1) };
+    };
+    const marked = !off.includes('Vulnerable'), base = weapon || 100;
+    const chance = Math.min(100, Math.max(0, at({}).chance)) / 100;
+    const states = [[false, false], [false, true], [true, false], [true, true]].map(([crit, vul]) => {
+      const m = at({ crit, vul }), v = (base * size.hit * m.all) / 100;
+      return { crit, vul, low: v * spread.low, avg: v, high: v * spread.high, m };
+    });
+    const find = (crit, vul) => states.find((s) => s.crit === crit && s.vul === vul);
+    const least = at({ bare: true }), no = find(false, marked).m, yes = find(true, marked).m;
+    // the highest hit has every condition, also when the player leaves them out of the average
+    const full = sure ? simulate(char, rows, have, { ...opt, sure: false, hit: size.hit, dot: size.dot }, skill) : null;
+    const best = full ? full.steps.high : { weapon: base * spread.high, ...find(true, true).m.f, total: find(true, true).high };
+    const avg = no.all * (1 - chance) + yes.all * chance;
+    const steps = {
+      low: { weapon: base * spread.low, ...least.f, total: (base * spread.low * size.hit * least.all) / 100 },
+      avg: { weapon: base, ...no.f, crit: avg / no.all, total: (base * size.hit * avg) / 100 },
+      high: best,
+    };
+    const over = (o) => at({ ...o, dot: true }), whole = over({ vul: marked });
+    const dot = size.dot ? {
+      low: (base * spread.low * size.dot * over({ bare: true }).all) / 100, avg: (base * size.dot * whole.all) / 100, high: full ? full.dot.high : (base * spread.high * size.dot * over({ vul: true }).all) / 100,
+      boost: whole.all / no.all, // what the bonuses to damage over time alone add
+    } : null;
+    const all = Object.fromEntries(['low', 'avg', 'high'].map((k) => [k, steps[k].total + (dot ? dot[k] : 0)]));
+    return {
+      all, // the hit and what follows over time
+      unit: weapon ? 'damage' : 'percent', weapon, spread, size, own, chance: round(chance * 100), marked, states: states.map(({ m, ...s }) => s), steps, dot,
+      crit: { base: 1.5, add: round(yes.critAdd), times: round(yes.critTimes), all: yes.crit, avg: avg / no.all },
+      vulnerable: { base: 1.2, times: round(find(false, true).m.vulTimes), all: find(false, true).m.factors.vulnerable, gain: find(false, true).m.all / find(false, false).m.all },
+    };
+  }
+
   /** The totals that every subtab weighs on, and how much each one does. */
   function weigh(char, rows, have, opt) {
     const all = measure(char, rows, have, opt);
@@ -477,5 +562,5 @@
   }
   const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
 
-  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, globalStats, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, mercsStats, globalStats, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
 });

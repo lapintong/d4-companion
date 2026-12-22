@@ -707,7 +707,21 @@ input[type="range"] { accent-color: var(--accent); }
 .cx-head { align-items: flex-start; gap: 12px; }
 .cx-head .hint { margin-top: 4px; }
 .cx-head .ch-actions { flex-wrap: wrap; justify-content: flex-end; }
-.cx-hired { margin: 0; width: fit-content; }
+.cx-w.low b { color: var(--muted); }
+.cx-w.high b { color: var(--warn); }
+.cx-dt { overflow-x: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cx-dt > div { display: grid; grid-template-columns: minmax(170px, 2fr) repeat(3, minmax(90px, 1fr)); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cx-dt > .head { color: var(--muted); font-size: 12px; }
+.cx-dt > div > :not(:first-child) { text-align: right; }
+.cx-dt small { display: block; color: var(--muted); }
+.cx-dt > .top, .cx-dt > .total { font-weight: 600; }
+.cx-inline label { display: flex; gap: 8px; align-items: center; }
+.cx-mrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+.cx-mfield { display: grid; gap: 5px; font-size: 13px; }
+.cx-mfield .select { width: 100%; }
+.cx-mrow + .cx-glyphtext { margin-top: 12px; }
+.cx-mtrees { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 14px; }
+.cx-mtrees .cx-tree5:not(.full) .cx-port { height: 560px; }
 .cx-miss .ch-warn { display: block; }
 .cx-miss { margin: 8px 0; }
 .cx-two { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 14px; align-items: start; }

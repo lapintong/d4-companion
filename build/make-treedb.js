@@ -43,6 +43,8 @@ const BUDGET = {
 
 // ---- formulas ("SF_1 * Table(34,sLevel)"): a small calculator; anything unknown makes the result null ----
 function calc(src, env) {
+  // "(1 + Mod.UpgradeA ? SF_20 : 0)" is written for "1 + (Mod.UpgradeA ? SF_20 : 0)": the texts of the skills confirm it
+  src = String(src).replace(/\b1 \+ (Mod\.\w+ ?\? ?[\w.]+ ?: ?0)\)/g, '1 + ($1))');
   const toks = String(src).match(/"[^"]*"|\d*\.\d+|\d+\.?|[A-Za-z_][\w#]*|[<>=!]=|&&|\|\||[-+*/%()<>?:,.!{}]/g) || [];
   let i = 0;
   const peek = () => toks[i];
@@ -179,6 +181,27 @@ function tr(en, what, fr) {
 }
 const trText = (en, what, fr) => { const f = align(en, fr); if (en && fr && !f) frOld.push([en, fr]); return tr(en, what, f); };
 
+// ---- damage of the skills ----
+const nameHash = (s) => [...s.toLowerCase()].reduce((h, c) => (Math.imul(h, 33) + c.charCodeAt(0)) >>> 0, 0);
+// Those that the formulas don't give as the text does (one tick, twice the duration, a gear bonus): from Wowhead's tooltips
+const HITS = { Sorcerer_Blizzard: [0, 350], Sorcerer_Firewall: [0, 300], Sorcerer_FrozenOrb: [112, 48], Sorcerer_Inferno: [21, 85], Sorcerer_ChainLightning: [43, 0], Necromancer_Blight: [40, 210], Necromancer_BoneStorm: [400, 0], X1_Necromancer_Ultimate4: [300, 0], Druid_Hurricane: [360, 0], Rogue_PoisonTrap: [0, 540], Paladin_LanceDive_OLD: [80, 0] };
+/**
+ * What the skill's own text calls its damage, at rank 1 and without any upgrade, in % of the weapon's damage:
+ * [first hit, damage over time in all]. The first of each kind: the others belong to upgrades, combo points or a second part.
+ */
+function hitsOf(raw, p, env) {
+  const found = [0, 0];
+  for (const [, kind, name] of raw.matchAll(/\{(payload|dot):([^}]*)\}/gi)) {
+    const at = /^dot$/i.test(kind) ? 1 : 0;
+    if (found[at] || /UPGRADE|VARIANT|TERRAIN|_[123]CP$/i.test(name)) continue;
+    const part = (at ? p.arBuffs : p.arPayloads).find((x) => x.dwID === nameHash(name));
+    const v = part && calc((at ? part.tDOT : part).tDamage.tHitpointScalar.value, env);
+    const time = part && at ? calc(part.tDuration.value, env) : 1; // a buff's damage is per second
+    if (v > 0 && time > 0) found[at] = Math.round(v * time * 1000) / 10;
+  }
+  return found.some(Boolean) ? found : null;
+}
+
 // ---- skill trees (classes, mercenaries, War Plans) ----
 const REWARDS = new Map([...balance('SkillTreeRewards'), ...balance('Warplans_SkillTreeRewards')]);
 const modFr = (id, m) => { const x = WOW.mod[id]; const i = x ? meta('Power', powerById.get(id)).arMods.map((y) => y.dwModId).filter((y) => x[0].includes(y)).indexOf(m) : -1; return i < 0 ? null : x[1][i]; };
@@ -209,7 +232,8 @@ function tree(kit) {
       d = all.every((t) => t === all[0]) ? trText(all[0], 'skill text', frText) : all.map((t) => trText(t, 'skill text', frText));
       if (Array.isArray(d) && d !== all[0] && d.length === max && !all.every((t) => t === all[0])) return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), ranks: d, m: max };
     } else d = trText(text(raw, powerEnv(power)), 'skill text', frText);
-    return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), d, m: max };
+    const w = !passive && /^(?!Mercenary|NPC)/i.test(power) && p ? HITS[power] || hitsOf(raw, p, powerEnv(power)) : null;
+    return { ...base, t: passive ? 'pass' : 'skill', p: power, n: tr(s.name, 'skill', frName), d, m: max, ...(w ? { w } : {}) };
   });
   return { nodes, links: k.arConnections.map((c) => [c.nIndexNodeA, c.nIndexNodeB]) };
 }
