@@ -119,6 +119,9 @@ assert.deepEqual(same.gear[1].slice(0, 4), ['ring', 'Ring of Starless Skies', [[
 assert.equal(same.charms.length, 6);
 assert.ok(same.charms.some((c) => c[0] === 'Protean Heart') && !same.charms.some((c) => c[0] === 'Hellfire Torch'));
 assert.equal(N.stat('Resistance – Lightning'), 'Lightning Resistance');
+assert.equal(N.stat('Poison Damage'), 'Poison Damage');
+assert.equal(N.used.STAT_FR['Poison Damage'], 'Dégâts de poison');
+assert.ok(!N.missing.has('Poison Damage'));
 assert.deepEqual([mixed.charms, mixed.sets], [[['Hellfire Torch', []]], ['Fer of Two']]);
 
 // ---- loot filter ids ----

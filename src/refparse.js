@@ -70,6 +70,10 @@
       for (const [en, fr] of I.UNIQUES) { put(items, en, fr); put(charms, en, fr); }
       for (const [en, fr] of I.ASPECTS) put(items, /^of /i.test(en) ? `Aspect ${en}` : `${en} Aspect`, fr && fr !== en ? `Aspect ${fr}` : null);
     }
+    // tempers such as "Poison Damage" take the words of "Poison Damage Multiplier" ("Dégâts de poison [x]")
+    for (const [en, fr] of [...stats.values()]) {
+      if (/ Damage Multiplier$/.test(en) && / \[x\]$/.test(fr || '')) put(stats, en.replace(/ Multiplier$/, ''), fr.replace(/ \[x\]$/, ''));
+    }
     if (T) {
       for (const s of T.SETS || []) for (const c of s.charms || []) put(charms, c[0], c[1]);
       for (const c of [...(T.CHARMS || []), ...(T.SEALS || [])]) { const n = Array.isArray(c[0]) ? c[0] : c; put(charms, n[0], n[1]); }
