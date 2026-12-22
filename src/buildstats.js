@@ -3,7 +3,9 @@
  * them, and how close a character is to a guide's build. Shared by the renderer and the tests.
  *
  * A row is { key, text: [en, fr], v, mult, group, parts: [{ label: [en, fr], v }] }: `key` is the game's English
- * wording with "#" for the number, `mult` means "x" values, which multiply each other instead of adding up.
+ * wording with "#" for the number, `mult` means "x" values: those of items (own: false) add up within a row, those
+ * written in the effect of a node, set or skill (own: true) each multiply the rest. `up` is the value once the
+ * conditions of the parts marked `when` are met ("while Healthy", "after casting..."); `v` leaves these parts out.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./treedb.js'), require('./itemdb.js'), require('./itemread.js'), require('./charmread.js'));
@@ -28,7 +30,8 @@
     'x#% Critical Strike Damage': 'x#% aux dégâts critiques', '+#% Healing Received': '+#% de soins reçus', '#% Maximum Life': 'Maximum de vie augmenté de #%', '+#% Movement Speed': '+#% à la vitesse de déplacement',
     'x#% Attack Speed': 'x#% à la vitesse d’attaque', '#% Block Chance': '#% de chances de bloquer',
   };
-  const wording = (k) => [k, FR.get(k) || EXTRA[k] || k];
+  // "x#% Pyromancy Damage" is written like "+#% Pyromancy Damage"
+  const wording = (k) => [k, FR.get(k) || EXTRA[k] || (/^x#% /.test(k) && FR.get(`+${k.slice(1)}`) || k).replace(/^\+(?=#)/, 'x')];
 
   // ---- numbers inside a text ----
   const STATS = ['Attack Speed', 'Cast Speed', 'Movement Speed', 'Critical Strike Chance', 'Critical Strike Damage', 'Damage Reduction', 'Maximum Life', 'Lucky Hit Chance', 'Dodge Chance', 'Block Chance', 'Resource Generation', 'Cooldown Reduction', 'Healing Received', 'Fortify Generation', 'Barrier Generation', 'Vulnerable Damage', 'Overpower Damage', 'Damage Over Time', 'Armor', 'Damage'];
@@ -41,7 +44,7 @@
   function numbersIn(text, own) {
     const out = [];
     for (const raw of String(text || '').split(/\n|(?<=[.;:!])\s+(?=[A-Z•])/)) {
-      const s = raw.replace(/^[•\s]+/, '');
+      const s = raw.replace(/^[•\s]+/, '').replace(/\b(?:all of your|all|your) skills (deal|gain)\b/gi, 'You $1');
       const add = (sign, n, name, whole) => {
         const stat = STATS.find((x) => x.toLowerCase() === name.toLowerCase());
         const mult = sign === 'x' || (/^damage$/i.test(stat) && /increased/i.test(whole) && sign !== '+');
@@ -51,20 +54,47 @@
         const mine = own && s.toLowerCase().includes(own.toLowerCase());
         const skill = mine || /\bskills?\b|\bdamage (?:is|of)\b/i.test(s.replace(/\ball (?:of your )?skills\b/i, ''));
         const youDeal = /^(you deal|deal|you gain|gain|increases? your|your (?!.*skills)|damage )/i.test(s) && !WHEN.test(s.replace(/deals? x?\d/i, ''));
-        out.push({ key, v: num(n), mult, always: !skill && (youDeal || !WHEN.test(s)) });
+        // who gets it: "after casting a Defensive Skill, you deal x15%" is for the character, "Fireball deals x15%" isn't
+        const at = s.indexOf(whole), before = s.slice(0, at), after = s.slice(at + whole.length);
+        const last = (re) => Math.max(-1, ...[...before.matchAll(re)].map((m) => m.index));
+        const you = last(/\byou (?:also )?(?:gain|have|deal)\b|\bincreas\w+ your\b|\byour damage\b|\bgrants?\b/gi);
+        const it = Math.max(last(/\bskills?\b[^.,]*\b(?:deals?|gains?|have|take)\b|\bit (?:gains|deals|has)\b/gi), own ? last(new RegExp(`\\b${own.replace(/[^\w ]/g, '.')} (?:gains?|deals?|has|now deals)\\b`, 'gi')) : -1);
+        const yours = you >= 0 && you > it && !/^\s*(?:with|from)\b/i.test(after);
+        out.push({ key, v: num(n), mult, always: !skill && (youDeal || !WHEN.test(s)), own: (skill || it >= 0) && !yours });
       };
       // "Increase Cold damage by x8.4%": a stat of its own when the game has one, otherwise a bonus for a few skills only
       const typed = (sign, n, kind, whole) => {
         const name = kind[0].toUpperCase() + kind.slice(1);
         const key = keyOf(`${sign === 'x' ? 'x' : '+'}#% ${name} Damage${sign === 'x' ? ' Multiplier' : ''}`) || (/^non/i.test(kind) && sign === 'x' ? 'x#% Non-Physical Damage' : null);
-        if (key && num(n)) out.push({ key, v: num(n), mult: sign === 'x', always: !WHEN.test(s.replace(whole, '')) && !/^\s*(?:to|against|from|while|with)\b/i.test(s.slice(s.indexOf(whole) + whole.length)) });
+        if (key && num(n)) out.push({ key, v: num(n), mult: sign === 'x', own: !!own && s.toLowerCase().includes(own.toLowerCase()), always: !WHEN.test(s.replace(whole, '')) && !/^\s*(?:to|against|from|while|with)\b/i.test(s.slice(s.indexOf(whole) + whole.length)) });
       };
       const OF = '(?:Cold|Fire|Lightning|Poison|Shadow|Holy|Physical|Non-Physical|Vulnerable)';
       const kinds = [...s.matchAll(new RegExp(`\\b(?:(${OF}) and )?(${OF}) damage(?: is increased)? by ([+x]?)(\\d[\\d.,]*)%`, 'gi'))].flatMap((m) => [[m[3], m[4], m[2], m[0]], ...(m[1] ? [[m[3], m[4], m[1], m[0]]] : [])])
         .concat([...s.matchAll(new RegExp(`([+x]?)(\\d[\\d.,]*)% (?:increased |bonus |additional )?(${OF}) damage\\b`, 'gi'))].map((m) => [m[1], m[2], m[3], m[0]]));
       for (const k of kinds) typed(k[0], k[1].replace(/[.,]$/, ''), k[2], k[3]);
       if (kinds.length) continue;
+      // "Pyromancy and Shock Skills deal x20% increased damage": a stat for each of these kinds of skills
+      const types = s.match(/((?:[A-Z][\w-]+(?:, (?:and |or )?| and | or ))*[A-Z][\w-]+) Skills (?:deal|gain) ([+x]?)(\d[\d.,]*)% (?:increased |bonus |additional )?damage\b/);
+      if (types) {
+        const names = types[1].split(/, (?:and |or )?| and | or /).filter((t) => t !== 'Your' && t !== 'All');
+        if (names.length && names.every((t) => keyOf(`+#% ${t} Damage`))) { for (const t of names) out.push({ key: types[2] === '+' ? keyOf(`+#% ${t} Damage`) : `x#% ${t} Damage`, v: num(types[3]), mult: types[2] !== '+', own: false, always: !WHEN.test(s.replace(types[0], '')) }); continue; }
+      }
+      // the last line of a glyph: "Increase Conjuration Skill damage by x14%", "Increase damage to Elites by x14%"
+      const inc = s.match(/\bincreases? (?:your )?(?:([A-Z][\w ]*?)(?: skills?)? damage|damage ((?:to|while) [\w -]+?)) by x(\d[\d.,]*)%/i);
+      if (inc) {
+        const rest = inc[2] && inc[2].replace(/targets$/, 'Enemies').replace(/ form$/, '');
+        const names = inc[1] ? [`${inc[1]} Damage`, `${inc[1].replace(/s$/, '')} Damage`] : [`Damage ${rest}`, `Damage ${rest} Form`];
+        const key = /^to Vulnerable/i.test(rest || '') ? 'x#% Vulnerable Damage Multiplier' : names.map((x) => keyOf(`+#% ${x}`)).filter(Boolean).map((k) => k.replace(/^\+/, 'x'))[0];
+        if (key) { out.push({ key: keyOf(`${key} Multiplier`) || key, v: num(inc[3]), mult: true, own: false, always: !WHEN.test(inc[1] || rest || '') && !rest }); continue; }
+      }
       const used = [];
+      // "You deal x25% increased Critical Strike Damage to enemies..."
+      for (const m of s.matchAll(/x(\d[\d.,]*)% (?:increased |bonus |additional )?(Critical Strike Damage|Damage) to (?!you\b)(Vulnerable\b)?/gi)) {
+        used.push(m.index);
+        const n = m[1].replace(/[.,]$/, ''), k = out.length;
+        add('x', n, m[2], m[0]);
+        if (out.length > k) { out[k].always = false; if (m[3] && /^damage$/i.test(m[2])) out[k].key = 'x#% Vulnerable Damage Multiplier'; }
+      }
       for (const m of s.matchAll(new RegExp(`(^|[^\\w.,])([+x]?)(\\d[\\d.,]*)% (?:of your |increased |bonus |additional |more |total )*(${ONE})\\b(?! (?:to|from|over|bonus|immunity))`, 'gi'))) { used.push(m.index); add(m[2], m[3].replace(/[.,]$/, ''), m[4], m[0]); }
       if (!used.length) for (const m of s.matchAll(new RegExp(`(?<!\\b(?!increases?\\b|your|all|the|and)[\\w-]+ )\\b(${ONE})(?: is| are)?(?: further)?(?: increased)? by (?:an additional )?([+x]?)(\\d[\\d.,]*)%`, 'gi'))) add(m[2], m[3].replace(/[.,]$/, ''), m[1], 'increased');
     }
@@ -78,19 +108,27 @@
       add(key, v, label, extra = {}) {
         if (!Number.isFinite(v) || !v) return;
         const id = `${plus(key).toLowerCase()}|${extra.rest || ''}`;
-        if (!rows.has(id)) { const text = extra.text || wording(key); rows.set(id, { key, text, rest: extra.restV || [], mult: /^x#/.test(key), v: /^x#/.test(key) ? 1 : 0, parts: [], group: groupOf(key) }); }
-        const r = rows.get(id);
-        if (r.mult) r.v *= 1 + v / 100; else r.v += v;
-        const same = !r.mult && r.parts.find((p) => p.label[0] === both(label)[0]);
-        if (same) same.v += v; else r.parts.push({ label: both(label), v });
+        if (!rows.has(id)) { const text = extra.text || wording(key); rows.set(id, { key, text, rest: extra.restV || [], mult: /^x#/.test(key), parts: [], group: groupOf(key) }); }
+        const r = rows.get(id), own = !!extra.own, when = !!extra.when;
+        const same = !(r.mult && own) && r.parts.find((p) => p.label[0] === both(label)[0] && p.own === own && p.when === when && p.src === extra.src);
+        if (same) same.v += v; else r.parts.push({ label: both(label), v, own, when, src: extra.src });
+      },
+      /** What a text gives: numbers that always apply, and those that need a condition. */
+      text(t, own, label, times = 1) {
+        const list = numbersIn(t, own).filter((e) => e.always || !e.own);
+        // conditions of one text can exclude each other ("if they are the same..."): only the best one counts
+        for (const e of list) if (e.always || !e.mult || e === list.filter((x) => !x.always && x.key === e.key).sort((a, b) => b.v - a.v)[0]) this.add(e.key, e.v * times, label, { own: true, when: !e.always });
       },
       list() {
         const order = ['core', 'offense', 'defense', 'skills', 'other'];
-        return [...rows.values()].map((r) => ({ ...r, v: round(r.mult ? (r.v - 1) * 100 : r.v) }))
+        return [...rows.values()].map((r) => ({ ...r, v: valueOf(r, r.parts.filter((p) => !p.when)), up: valueOf(r, r.parts) }))
           .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || plus(a.key).replace(/^\W+/, '').localeCompare(plus(b.key).replace(/^\W+/, '')));
       },
     };
   }
+  /** Items' multipliers of one kind add up, each effect multiplies the rest. */
+  const factorOf = (parts) => parts.reduce((f, p) => (p.own ? f * (1 + p.v / 100) : f), 1 + parts.reduce((s, p) => s + (p.own ? 0 : p.v), 0) / 100);
+  const valueOf = (r, parts) => round(r.mult ? (factorOf(parts) - 1) * 100 : parts.reduce((s, p) => s + p.v, 0));
   function groupOf(key) {
     if (/ (Strength|Intelligence|Willpower|Dexterity|All Stats)$/.test(key)) return 'core';
     if (/^\+?# (Ranks? )?to /.test(key)) return 'skills';
@@ -109,6 +147,7 @@
     const sum = adder();
     const effects = [];
     let points = 0;
+    const single = []; // what changes one skill only
     const skillOf = new Map(tree.nodes.filter((n) => n.t === 'skill').map((n) => [n.p, n]));
     for (const [k, rank] of Object.entries(picks || {})) {
       const n = tree.nodes[k];
@@ -118,9 +157,10 @@
       const of = n.t === 'mod' ? skillOf.get(n.p) : null;
       effects.push({ i: Number(k), name: both(n.n), text, rank, max: n.m, type: n.t, of: of ? both(of.n) : null, skill: n.p });
       const own = both((of || n).n)[0];
-      for (const e of numbersIn(text[0], n.t === 'pass' && !of ? null : own)) if (e.always) sum.add(e.key, e.v * (!n.ranks && n.t === 'pass' ? rank : 1), of ? [`${both(of.n)[0]}: ${both(n.n)[0]}`, `${both(of.n)[1]} : ${both(n.n)[1]}`] : n.n);
+      sum.text(text[0], n.t === 'pass' && !of ? null : own, of ? [`${both(of.n)[0]}: ${both(n.n)[0]}`, `${both(of.n)[1]} : ${both(n.n)[1]}`] : n.n, !n.ranks && n.t === 'pass' ? rank : 1);
+      if (n.t === 'skill' || of) for (const e of numbersIn(text[0], own)) if (e.own) single.push({ ...e, skill: own });
     }
-    return { rows: sum.list(), effects, points };
+    return { rows: sum.list(), effects, points, single };
   }
 
   // ---- Paragon ----
@@ -178,7 +218,7 @@
           sum.add(a ? mainKey(a) : keyOf(t[0]) || t[0], x, name, a ? {} : { text: t });
         });
         if (n.d) effects.push({ name: both(n.n), text: both(n.d), board: name, type: 'legendary' });
-        if (n.d) for (const e of numbersIn(both(n.d)[0])) if (e.always) sum.add(e.key, e.v, n.n);
+        if (n.d) sum.text(both(n.d)[0], null, n.n);
       }
       if (active) {
         const lines = [];
@@ -200,7 +240,7 @@
           const key = names.map((n) => keyOf(`+#% ${n}`)).find(Boolean);
           if (key) sum.add(key, round(v), g.n);
         }
-        for (const l of lines.slice(1)) for (const e of numbersIn(l[0])) if (e.always) sum.add(e.key, e.v, g.n);
+        for (const l of lines.slice(1)) sum.text(l[0], null, g.n);
       }
       info.push(out);
     }
@@ -225,7 +265,7 @@
     for (const s of sets) for (const [need, t, on] of s.tiers) if (on) {
       const n = both(Db.SETS[s.set].n);
       effects.push({ name: [`${n[0]} (${need})`, `${n[1]} (${need})`], text: both(t), type: 'set' });
-      for (const e of numbersIn(both(t)[0])) if (e.always) sum.add(e.key, e.v, n);
+      sum.text(both(t)[0], null, n);
       const all = both(t)[0].match(/\+(\d+) All Stats/);
       if (all) for (const a of MAIN) sum.add(mainKey(a), Number(all[1]), n);
     }
@@ -240,35 +280,120 @@
 
   // ---- everything together ----
   const BASE = [['+#% Critical Strike Chance', 5], ['+#% Critical Strike Damage', 50]];
-  function globalStats(char) {
-    const sum = adder();
-    for (const [k, v] of BASE) sum.add(keyOf(k) || k, v, ['Base value', 'Valeur de base']);
-    const slot = (s) => [`slot:${s}`, `slot:${s}`];
-    itemRows(char.gear, sum, slot);
-    const src = { gear: Object.keys(char.gear || {}).length, skills: 0, paragon: 0, charms: 0, merc: 0, season: 0 };
-    const effects = [];
-    const from = (kind, tag, res) => {
-      for (const r of res.rows) for (const p of r.parts) sum.add(r.key, p.v, tag ? [`${tag[0]}: ${p.label[0]}`, `${tag[1]} : ${p.label[1]}`] : p.label, { text: r.text, rest: (r.rest || []).join('/'), restV: r.rest });
-      effects.push(...res.effects.map((e) => ({ ...e, kind })));
-    };
+  const CLASS_MAIN = { barbarian: 'strength', druid: 'willpower', necromancer: 'intelligence', rogue: 'dexterity', sorcerer: 'intelligence', spiritborn: 'dexterity', paladin: 'strength', warlock: 'willpower' };
+  // Damage given by 10 points of the main attribute, in % (patch 3.2.1)
+  const PER_10 = { barbarian: 0.8, druid: 1.625, necromancer: 1.625, paladin: 1.625, sorcerer: 1.625, rogue: 1.25, spiritborn: 1.25, warlock: 1.25 };
+  const SOURCES = ['gear', 'skills', 'paragon', 'charms', 'merc', 'season'];
+
+  /** What each subtab gives. have: the attributes to judge Paragon's rare nodes on. */
+  function sources(char, have) {
     const C = Db.CLASSES[char.cls];
-    if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); src.skills = s.points; from('skills', null, s); }
-    if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, char.stats); src.paragon = p.boards.length; from('paragon', ['Paragon', 'Parangon'], p); }
-    if (char.charms) { const c = charmStats(char.charms, char.setExtra); src.charms = Object.keys(char.charms).length; from('charms', null, c); }
-    if (char.mercs && char.mercs.hired) { const m = mercStats(char.mercs, char.mercs.hired); src.merc = m.points; from('merc', null, m); }
-    if (char.season) { const s = treeStats(Db.SEASON.tree, picksOf(char.season, Db.SEASON.tree)); src.season = s.points; from('season', null, s); }
+    const gear = adder();
+    itemRows(char.gear, gear, (s) => [`slot:${s}`, `slot:${s}`]);
+    const out = { gear: { rows: gear.list(), effects: [], n: Object.keys(char.gear || {}).length } };
+    if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); out.skills = { ...s, n: s.points }; }
+    if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, have); out.paragon = { ...p, n: p.boards.length }; }
+    if (char.charms) out.charms = { ...charmStats(char.charms, char.setExtra), n: Object.keys(char.charms).length };
+    if (char.mercs && char.mercs.hired) { const m = mercStats(char.mercs, char.mercs.hired); out.merc = { ...m, n: m.points }; }
+    if (char.season) { const s = treeStats(Db.SEASON.tree, picksOf(char.season, Db.SEASON.tree)); out.season = { ...s, n: s.points }; }
+    return out;
+  }
+  const rowSum = (rows, key) => { const r = (rows || []).find((x) => plus(x.key) === plus(key) && !x.rest.length); return r ? r.v : 0; };
+
+  /** The four attributes: the character page when it was captured (it counts everything), else the sum of all subtabs. */
+  function attributes(char) {
+    const page = char.stats || {};
+    if (MAIN.every((a) => page[a] != null)) return Object.fromEntries(MAIN.map((a) => [a, page[a]]));
+    const all = Object.values(sources(char, page));
+    return Object.fromEntries(MAIN.map((a) => [a, page[a] != null ? page[a] : round(all.reduce((s, x) => s + rowSum(x.rows, mainKey(a)), 0))]));
+  }
+
+  function globalStats(char, opt) {
+    const sum = adder();
+    for (const [k, v] of BASE) sum.add(keyOf(k) || k, v, ['Base value', 'Valeur de base'], { src: 'base' });
+    const have = attributes(char);
+    const from = sources(char, have);
+    const effects = [];
+    for (const [kind, res] of Object.entries(from)) {
+      const tag = kind === 'paragon' ? ['Paragon', 'Parangon'] : null;
+      for (const r of res.rows) for (const p of r.parts) sum.add(r.key, p.v, tag ? [`${tag[0]}: ${p.label[0]}`, `${tag[1]} : ${p.label[1]}`] : p.label, { text: r.text, rest: (r.rest || []).join('/'), restV: r.rest, own: p.own, when: p.when, src: kind });
+      effects.push(...res.effects.map((e) => ({ ...e, kind })));
+    }
+    // the main attack: what changes this skill alone counts too. Unless chosen, the skill that is improved the most.
+    const single = (from.skills && from.skills.single) || [];
+    const picked = effects.filter((e) => e.kind === 'skills' && e.type === 'skill');
+    const gain = (e) => single.filter((x) => x.skill === e.name[0] && x.mult && damageKind(x.key) !== null).reduce((f, x) => f * (1 + x.v / 100), 1);
+    const best = [...picked].sort((a, b) => gain(b) - gain(a) || b.rank - a.rank)[0];
+    const skill = opt && opt.skill !== undefined ? opt.skill : best ? best.name[0] : '';
+    const extra = single.filter((x) => x.skill === skill).map((x) => ({ key: x.key, mult: x.mult, rest: [], parts: [{ v: x.v, own: true, when: false, src: 'skills' }] }));
+    const src = Object.fromEntries(SOURCES.map((s) => [s, from[s] ? from[s].n : 0]));
     const rows = sum.list();
-    // conditional multipliers: what the build's texts promise, all conditions met
-    let always = 1, all = 1;
-    const rowOf = (k) => rows.find((r) => r.key === k);
-    for (const r of rows) if (r.mult && /Damage(?: Multiplier)?$/.test(r.key) && /^x#% (All )?Damage/.test(r.key)) always *= 1 + r.v / 100;
-    all = always;
-    for (const e of effects) if (e.kind !== 'season') for (const x of numbersIn(e.text[0], e.of ? e.of[0] : e.type === 'skill' ? e.name[0] : null)) if (!x.always && x.mult && x.key === 'x#% Damage') all *= 1 + x.v / 100;
-    return { rows, effects, src, damage: { always: round(always), all: round(all) }, crit: rowOf(keyOf('+#% Critical Strike Chance')) };
+    return { rows, effects, src, attributes: have, skill, skills: picked.map((e) => e.name), ...weigh(char, [...rows, ...extra], have, opt) };
+  }
+
+  /**
+   * Which damage a row is about: "+#% Fire Damage" -> 'Fire', "+#% Damage to Elites" -> 'to Elites', '' when it
+   * always counts, null when the row isn't damage of the character.
+   */
+  function damageKind(key) {
+    const m = key.match(/^([+x])#% (.*)$/);
+    if (!m || /Reduction|Double Damage|Duration|Chance|Thorns/.test(key)) return null;
+    const t = m[2].replace(/ Multiplier$/, '');
+    if (!/\bDamage\b/.test(t)) return null;
+    if (/^(All )?Damage$/.test(t)) return '';
+    if (/^Critical Strike Damage$/.test(t)) return 'crit';
+    return t.replace(/ Damage$/, '').replace(/^Damage (?=\w)/, '').replace(/ #/g, '') || '';
+  }
+  const ELEMENTS = /^(Cold|Fire|Lightning|Poison|Shadow|Holy|Physical|Non-Physical|)$/;
+
+  /**
+   * What the rows amount to together. opt.off: kinds of damage that don't apply to the player's attack; opt.sure: true
+   * to leave out what needs a condition.
+   *   damage = (1 + main attribute) x (1 + sum of "+") x (1 + sum of items' "x" of all damage and of its element)
+   *            x every other "x" x critical strikes on average x Vulnerable
+   */
+  function measure(char, rows, have, opt, without) {
+    const off = new Set((opt && opt.off) || []);
+    const partsOf = (r) => r.parts.filter((p) => p.src !== without && !(opt && opt.sure && p.when));
+    const total = (...keys) => rows.filter((r) => keys.includes(plus(r.key)) && !r.rest.length).reduce((s, r) => s + partsOf(r).reduce((x, p) => x + p.v, 0), 0);
+    const main = CLASS_MAIN[char.cls];
+    // the page's attribute counts every subtab: without one of them, its share goes
+    const lost = without ? rows.filter((r) => r.key === mainKey(main) || plus(r.key) === plus(mainKey(main))).reduce((s, r) => s + r.parts.filter((p) => p.src === without).reduce((x, p) => x + p.v, 0), 0) : 0;
+    const attr = main ? Math.max(0, have[main] - lost) : 0;
+    let add = 0, critAdd = 0, bucket = 0, times = 1, critTimes = 1, vulTimes = 1;
+    const vulnerable = !off.has('Vulnerable');
+    for (const r of rows) {
+      const kind = damageKind(r.key);
+      if (kind === null || (kind !== 'crit' && off.has(kind))) continue;
+      const parts = partsOf(r);
+      if (!r.mult) { const v = parts.reduce((s, p) => s + (p.src === 'base' ? 0 : p.v), 0); if (kind === 'crit') critAdd += v; else add += v; continue; }
+      const own = factorOf(parts.filter((p) => p.own)), items = parts.reduce((s, p) => s + (p.own ? 0 : p.v), 0);
+      if (kind === 'crit') critTimes *= own * (1 + items / 100);
+      else if (kind === 'Vulnerable') vulTimes *= own * (1 + items / 100);
+      else if (ELEMENTS.test(kind)) { bucket += items; times *= own; } else times *= own * (1 + items / 100);
+    }
+    const A = 1 + add / 100;
+    const chance = Math.min(100, total('#% Critical Strike Chance'));
+    const crit = ((A + critAdd / 100) / A) * 1.5 * critTimes;
+    const factors = { main: 1 + (attr * (PER_10[char.cls] || 0)) / 1000, add: A, mult: (1 + bucket / 100) * times, crit: 1 + (chance / 100) * (crit - 1), vulnerable: vulnerable ? 1.2 * vulTimes : 1 };
+    return {
+      factors, damage: Object.values(factors).reduce((a, b) => a * b, 1), attr, chance,
+      armor: total('# Armor') * (1 + total('#% Total Armor', '#% Armor') / 100), life: total('# Maximum Life') * (1 + total('#% Maximum Life') / 100),
+    };
+  }
+  /** The totals that every subtab weighs on, and how much each one does. */
+  function weigh(char, rows, have, opt) {
+    const all = measure(char, rows, have, opt);
+    const kinds = [...new Set(rows.map((r) => damageKind(r.key)).filter((k) => k && k !== 'crit'))].sort();
+    const weights = SOURCES.map((s) => {
+      const m = measure(char, rows, have, opt, s);
+      return { src: s, damage: round(all.damage / m.damage), attr: round(all.attr - m.attr), chance: round(all.chance - m.chance), armor: Math.round(all.armor - m.armor), life: Math.round(all.life - m.life) };
+    });
+    const hit = char.stats && char.stats.weaponDamage ? Math.round(char.stats.weaponDamage * all.damage) : null;
+    return { total: { ...all, main: CLASS_MAIN[char.cls] || null, hit }, weights, kinds };
   }
 
   // ---- comparison with a guide ----
-  const CLASS_MAIN = { barbarian: 'strength', druid: 'willpower', necromancer: 'intelligence', rogue: 'dexterity', sorcerer: 'intelligence', spiritborn: 'dexterity', paladin: 'strength', warlock: 'willpower' };
   const statName = (k) => R.plain(k).replace(/\([^)]*\)/g, ' ').replace(/[+x]?#%?/g, ' ').replace(/\branks? to\b/g, 'to').replace(/\bper (?:5 seconds|second)\b/g, 'regeneration').replace(/\bup to a\b/g, ' ').replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim();
   function wants(stat, key, cls) {
     const k = statName(key);
@@ -335,5 +460,5 @@
   }
   const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
 
-  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, globalStats, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, charmStats, mercStats, globalStats, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
 });

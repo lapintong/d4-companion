@@ -108,6 +108,11 @@
     all[at] = { id: res.board, rot: res.rot, on: res.on, glyph: old && old.id === res.board ? old.glyph : null, glyphOk: false };
     return all;
   }
+  /** The board of the list that a capture is about: a board can only be used once. */
+  function boardSlot(list, at, res) {
+    const same = (list || []).findIndex((b) => b && b.id === res.board);
+    return same >= 0 ? same : at;
+  }
   /** Where this item should go instead of `slot`, or null when it fits there. */
   function rightSlot(char, slot, it) {
     if (!it.slotKind || R.fits(it.slotKind, slot)) return null;
@@ -115,5 +120,5 @@
     return fit.find((s) => !char.gear[s]) || fit[0] || null;
   }
 
-  return { targets, parts, bigMods, seenOf, progress, find, nextOf, area, cleanArea, mergeTree, mergeCharm, putBoard, rightSlot };
+  return { targets, parts, bigMods, seenOf, progress, find, nextOf, area, cleanArea, mergeTree, mergeCharm, putBoard, boardSlot, rightSlot };
 });

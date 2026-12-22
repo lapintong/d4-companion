@@ -48,6 +48,17 @@ function cleanMap(m) {
   return { ...out, rot: whole(m && m.rot, 3) || 0, board: word(m && m.board), roots: indexes(m && m.roots, 999), on: indexes(m && m.on, 999) };
 }
 
+function once(list) {
+  const boards = new Set(), glyphs = new Set();
+  return list.map((b) => {
+    if (!b || boards.has(b.id)) return null;
+    boards.add(b.id);
+    if (!b.glyph) return b;
+    if (glyphs.has(b.glyph.id)) return { ...b, glyph: null, glyphOk: false };
+    glyphs.add(b.glyph.id);
+    return b;
+  });
+}
 const PARTS = {
   skills: cleanTree,
   season: cleanTree,
@@ -56,10 +67,11 @@ const PARTS = {
     for (const [k, v] of Object.entries(m || {}).slice(0, 12)) if (k !== 'hired' && word(k) && k !== '__proto__') out[k] = cleanTree(v);
     return out;
   },
-  paragon: (list) => (Array.isArray(list) ? list : []).slice(0, 5).map((b) => (b && word(b.id) ? {
+  // a board and a glyph can only be used once
+  paragon: (list) => once((Array.isArray(list) ? list : []).slice(0, 5).map((b) => (b && word(b.id) ? {
     id: word(b.id), rot: whole(b.rot, 3) || 0, on: indexes(b.on, 440), glyphOk: !!b.glyphOk,
     glyph: b.glyph && word(b.glyph.id) ? { id: word(b.glyph.id), level: whole(b.glyph.level, 200) || 1 } : null,
-  } : null)),
+  } : null))),
   setExtra(e) {
     const out = {};
     for (const [k, v] of Object.entries(e || {}).slice(0, 60)) if (/^\d{1,3}$/.test(k) && Number.isInteger(Number(v)) && Math.abs(v) <= 5) out[k] = Number(v);
@@ -98,7 +110,20 @@ function open(root) {
       while (list.length > MAX_SHOTS) drop(list.shift());
       fs.writeFileSync(file(next.n), bytes);
     }
+    else if (shot.map && list.length) list[list.length - 1].map = cleanMap(shot.map); // the same picture, better understood
     if (list.length) all[key] = list; else delete all[key];
+  }
+  /** Two boards change places: so do their pictures. */
+  function swapShots(c, a, b) {
+    const all = c.shots || {}, [ka, kb] = [`board-${a}`, `board-${b}`], dir = dirOf(c.id);
+    const lists = [all[ka] || [], all[kb] || []];
+    const file = (key, n, end = '') => path.join(dir, `shot-${key}-${n}.jpg${end}`);
+    const move = (from, to) => { if (fs.existsSync(from)) fs.renameSync(from, to); };
+    for (const s of lists[0]) move(file(ka, s.n), file(ka, s.n, '.tmp'));
+    for (const s of lists[1]) move(file(kb, s.n), file(ka, s.n));
+    for (const s of lists[0]) move(file(ka, s.n, '.tmp'), file(kb, s.n));
+    c.shots = { ...all, [ka]: lists[1], [kb]: lists[0] };
+    for (const k of [ka, kb]) if (!c.shots[k].length) delete c.shots[k];
   }
 
   return {
@@ -148,6 +173,17 @@ function open(root) {
       const c = read(id);
       if (value === null) delete c[part]; else c[part] = PARTS[part](value);
       if (shot) keepShot(c, shot);
+      c.updated = Date.now();
+      return write(c);
+    },
+    /** Board `a` becomes board `b`, and the other way round. */
+    swapBoards(id, a, b) {
+      if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n < 5)) throw new Error('bad board');
+      const c = read(id);
+      const list = Array.from({ length: 5 }, (_x, i) => (c.paragon || [])[i] || null);
+      [list[a], list[b]] = [list[b], list[a]];
+      c.paragon = PARTS.paragon(list);
+      if (a !== b) swapShots(c, a, b);
       c.updated = Date.now();
       return write(c);
     },

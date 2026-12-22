@@ -97,11 +97,24 @@ function readBoard(img, cls, area) {
   const { width, height } = img.getSize();
   if (!has(Db.CLASSES, cls)) return { error: 'tree' };
   const r = Boards.readBoard(masked(img, area), width, height, Db.CLASSES[cls].boards, Db.NODES);
-  if (!r) return { found: false, image: jpeg(img, 900) };
+  if (!r) return { found: false, image: jpeg(img, 1500) }; // kept large: the player can still say which board it is
   const pad = r.box.side * 0.02;
   const x = Math.max(0, Math.round(r.box.x - pad)), y = Math.max(0, Math.round(r.box.y - pad)), side = r.box.side + 2 * pad;
   const f = Math.min(1, 1500 / side);
   return { found: true, board: r.board, rot: r.rot, on: r.on, sure: r.sure, image: jpeg(crop(img, { x, y, w: side, h: side }), 1500), map: { x: (r.box.x - x) * f, y: (r.box.y - y) * f, side: r.box.side * f, rot: r.rot, board: r.board, on: r.on } };
 }
 
-module.exports = { readTree, readBoard, treeOf };
+/**
+ * Reads a kept picture again, knowing which board it shows: how it is turned and what is bought on it.
+ * map: what was known about the picture, null when no board had been recognised. -> { found, rot, on, map }
+ */
+function readBoardAs(img, cls, id, map) {
+  const { width, height } = img.getSize();
+  const boards = has(Db.CLASSES, cls) ? Db.CLASSES[cls].boards.filter((b) => b.id === id) : [];
+  if (!boards.length) return { error: 'tree' };
+  const frame = map && map.side ? { x: map.x, y: map.y, side: map.side } : null;
+  const r = Boards.readBoard(img.toBitmap(), width, height, boards, Db.NODES, { frame, sure: true });
+  return r ? { found: true, rot: r.rot, on: r.on, sure: r.sure, map: { ...r.box, rot: r.rot, board: id, on: r.on } } : { found: false };
+}
+
+module.exports = { readTree, readBoard, readBoardAs, treeOf };

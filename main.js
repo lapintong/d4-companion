@@ -623,6 +623,16 @@ const changing = (idOf, subOf, fn) => (e, ...args) => {
 ipcMain.handle('chars:save', changing((c) => c.id, () => 'chars', (patch) => chars().save(patch)));
 ipcMain.handle('chars:setItem', changing((c) => c.id, (a) => (a[4] === 'charm' ? 'charms' : 'chars'), (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
 ipcMain.handle('chars:savePart', changing((c) => c.id, (a) => (a[1] === 'setExtra' ? 'charms' : a[1]), (id, part, value, shot) => chars().savePart(id, part, value, shot)));
+ipcMain.handle('chars:swapBoards', changing((c) => c.id, () => 'paragon', (id, a, b) => chars().swapBoards(id, a, b)));
+// The kept picture of a board, read again as the board the player says it is
+ipcMain.handle('chars:readBoard', (_e, id, slot, board) => {
+  try {
+    const c = chars().get(id), key = `board-${Number(slot)}`;
+    const shot = ((c.shots || {})[key] || []).slice(-1)[0];
+    if (!shot) return { found: false };
+    return TreeCapture.readBoardAs(nativeImage.createFromPath(chars().file(id, `shot-${key}-${shot.n}`)), c.cls, String(board), shot.map);
+  } catch (e) { console.error('board not read again', e); return { found: false }; }
+});
 ipcMain.handle('chars:saveTalisman', changing((c) => c.id, () => 'charms', (id, image) => chars().saveTalisman(id, image)));
 ipcMain.handle('chars:remove', changing((_r, args) => args[0], () => 'chars', (id) => chars().remove(id)));
 ipcMain.handle('chars:sites', () => CharExport.SITES);

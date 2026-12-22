@@ -27,7 +27,8 @@ const always = (t, own) => B.numbersIn(t, own).filter((e) => e.always).map((e) =
 assert.deepEqual(always('You gain +10% Attack Speed.'), [['+#% Attack Speed', 10]]);
 assert.deepEqual(always('Increase damage by x8.4%.'), [['x#% All Damage Multiplier', 8.4]]);
 assert.deepEqual(always('Increase Cold damage by x8.4%.'), [['x#% Cold Damage Multiplier', 8.4]]);
-for (const t of ['You deal x15% increased damage while Healthy.', 'Deal x60% increased damage to Vulnerable enemies.', 'You deal x20% increased Physical damage to Non-Elites and Bosses.', 'Increase Mastery Skill damage by x10%.', 'Heal for 22% of your Maximum Life on Hit.']) assert.deepEqual(always(t), [], t);
+for (const t of ['You deal x15% increased damage while Healthy.', 'Deal x60% increased damage to Vulnerable enemies.', 'You deal x20% increased Physical damage to Non-Elites and Bosses.', 'Heal for 22% of your Maximum Life on Hit.']) assert.deepEqual(always(t), [], t);
+assert.deepEqual(always('Increase Mastery Skill damage by x10%.'), [['x#% Mastery Damage', 10]]); // named after its kind of skill, so it can be in the totals
 assert.deepEqual(always('Fireball deals x30% increased damage.', 'Fireball'), []);
 
 // ---- Paragon: turning, order of the boards, glyphs ----
@@ -77,10 +78,32 @@ const char = {
 const g = B.globalStats(char);
 const v = (k) => g.rows.find((r) => r.key === k).v;
 assert.equal(v('+#% Critical Strike Chance'), 14.5); // 5% that every character has
-assert.equal(v('x#% Critical Strike Damage Multiplier'), 32); // 1.2 x 1.1
+assert.equal(v('x#% Critical Strike Damage Multiplier'), 30); // multipliers of one kind add up on items
 assert.deepEqual([g.src.gear, g.src.skills, g.src.charms, g.src.paragon], [2, 5, 2, 0]);
 assert.equal(B.globalStats({ ...char, skills: { ...char.skills, for: 's1-1' } }).src.skills, 0); // another season's tree
 for (const r of g.rows) assert.ok(r.text[1], r.key);
+
+// ---- what each text gives, and to whom ----
+const says = (t, own) => B.numbersIn(t, own).map((e) => [e.key, e.v, e.own ? 'skill' : e.always ? 'always' : 'when']);
+assert.deepEqual(says('Deal x60% increased damage to Vulnerable enemies.'), [['x#% Vulnerable Damage Multiplier', 60, 'when']]);
+assert.deepEqual(says('Your Core Skills deal x60% increased damage.'), [['x#% Core Damage', 60, 'always']]);
+assert.deepEqual(says('You deal x15% increased damage for 4 seconds after casting a Defensive Skill.'), [['x#% All Damage Multiplier', 15, 'when']]);
+assert.deepEqual(says('Fireball travels 200% faster and deals x75% increased damage.', 'Fireball'), [['x#% All Damage Multiplier', 75, 'skill']]);
+assert.deepEqual(says('Teleport grants Unstoppable and increases your Movement Speed by +10% for 4 seconds.', 'Teleport'), [['+#% Movement Speed', 10, 'when']]);
+
+// ---- everything weighed together ----
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.011, `${a} is not ${b}`);
+near(g.total.factors.main, 1 + (100 * 1.625) / 1000);
+near(g.total.factors.crit, 1 + 0.145 * (1.5 * 1.3 - 1));
+near(g.total.damage, g.total.factors.main * g.total.factors.add * g.total.factors.mult * g.total.factors.crit * 1.2);
+near(B.globalStats(char, { off: ['Vulnerable'] }).total.factors.vulnerable, 1);
+const boardOf = (level) => [null, { id: def.id, rot: 0, on: Object.keys(def.cells).map(Number), glyph: { id: glyph.id, level }, glyphOk: true }];
+const withGlyph = (level) => B.globalStats({ ...char, paragon: boardOf(level) });
+assert.ok(withGlyph(80).total.damage > withGlyph(20).total.damage, 'a higher glyph level weighs more');
+assert.ok(withGlyph(80).weights.find((w) => w.src === 'paragon').damage > 1);
+assert.equal(withGlyph(80).weights.find((w) => w.src === 'season').damage, 1);
+assert.equal(B.attributes({ ...char, stats: { strength: 1, intelligence: 2000, willpower: 3, dexterity: 4 } }).intelligence, 2000); // the page counts everything
+for (const k of ['x#% Pyromancy Damage', 'x#% Core Damage']) assert.notEqual(B.wording(k)[1], k);
 
 // ---- comparison ----
 assert.ok(B.wants('Main Stat', '# Intelligence', 'sorcerer'));
@@ -106,6 +129,9 @@ const S = Store.open(root);
 const id = S.save({ name: 'Test', cls: 'sorcerer' }).id;
 assert.deepEqual(S.savePart(id, 'skills', { for: 'x', picks: { 3: 2, bad: 1, 4: 0 }, seen: [1, 1, 'a'] }).skills, { for: 'x', picks: { 3: 2 }, seen: [1] });
 assert.deepEqual(S.savePart(id, 'paragon', [null, { id: def.id, rot: 2, on: [1, 2], glyph: { id: glyph.id, level: 80 }, glyphOk: true }]).paragon[1].glyph, { id: glyph.id, level: 80 });
+const twin = S.savePart(id, 'paragon', [{ id: 'a', on: [], glyph: { id: 'g', level: 3 } }, { id: 'a', on: [] }, { id: 'b', on: [], glyph: { id: 'g', level: 9 }, glyphOk: true }]).paragon;
+assert.deepEqual([twin[1], twin[2].glyph, twin[2].glyphOk], [null, null, false], 'a board and a glyph are used once');
+assert.deepEqual(S.swapBoards(id, 0, 3).paragon.map((b) => b && b.id), [null, null, 'b', 'a', null]);
 const kept = S.setItem(id, 'charm1', two.charm1, null, 'charm').charms.charm1;
 assert.deepEqual([kept.charm, kept.set, kept.ref.kind], [true, set, 'charm']);
 assert.throws(() => S.savePart(id, 'gear', {}));

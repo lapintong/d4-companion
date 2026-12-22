@@ -31,5 +31,14 @@ for (const [cls, k, rot, w, h, box] of [['sorcerer', 3, 2, 1920, 1080, { x: 640,
   assert.equal(r.rot, rot);
   assert.deepEqual(r.on, [...on].sort((a, b) => a - b));
 }
+// two whole boards on screen: the centred one is read; and a board can be read as the one the player names
+{
+  const boards = Db.CLASSES.sorcerer.boards, cells = (d) => new Set(Object.keys(d.cells).map(Number).slice(0, 40));
+  const w = 1920, h = 1080, mid = { x: 750, y: 330, side: 420 }, left = { x: 330, y: 330, side: 420 };
+  const px = draw(boards[2], 1, cells(boards[2]), w, h, mid), other = draw(boards[5], 0, cells(boards[5]), w, h, left);
+  for (let y = 0; y < h; y++) other.copy(px, y * w * 4, y * w * 4, (y * w + left.x + left.side - 3) * 4);
+  assert.equal(readBoard(px, w, h, boards, Db.NODES).board, boards[2].id);
+  assert.deepEqual([readBoard(px, w, h, [boards[5]], Db.NODES, { frame: left, sure: true }).rot, readBoard(px, w, h, [boards[7]], Db.NODES, { frame: left, sure: true })], [0, null]);
+}
 assert.equal(readBoard(Buffer.alloc(1280 * 720 * 4), 1280, 720, Db.CLASSES.rogue.boards, Db.NODES), null);
 console.log('board reader tests passed');

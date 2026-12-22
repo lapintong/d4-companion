@@ -47,6 +47,8 @@ installs it for you. With the portable version, it opens the download page.
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
+- **Paragon boards and glyphs**: each board is turned and filled from its screenshot and can only be used once. Choose the glyph in the
+  board and change its level at any time. Global Stats shows how much gear, skills, Paragon, talisman, mercenary and season each weigh.
 - **Drawn like in the game**: the skill tree, Paragon boards, mercenaries and seasonal board look as they do in Diablo IV. The icons
   come from your own screenshots, so a skill without its icon has not been captured yet. Every screenshot is kept, and each
   subtab shows what is done, what is missing and what to capture next.
@@ -132,6 +134,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
   build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
+- **Plateaux de Parangon et glyphes** : chaque plateau est pivoté et rempli d'après sa capture et ne peut servir qu'une fois. Choisissez le
+  glyphe dans le plateau et changez son niveau à tout moment. Statistiques globales montre ce que pèsent l'équipement, les compétences,
+  le Parangon, le talisman, le mercenaire et la saison.
 - **Dessiné comme en jeu** : l'arbre de compétences, les plateaux de Parangon, les mercenaires et le plateau saisonnier ont le même aspect
   que dans Diablo IV. Les icônes viennent de vos propres captures : une compétence sans icône n'a donc pas encore été capturée. Chaque
   capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.

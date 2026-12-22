@@ -109,10 +109,13 @@ const HUE = (c) => {
 /**
  * -> { board, rot, on: [cell indexes of the board as defined], sure (0..1), box } or null.
  * `boards` and `nodes` are treedb's. Only fully visible boards can be read.
+ * opt.frame: where the board is, when it is known already. opt.sure: the player says that it is one of `boards`.
  */
-function readBoard(px, w, h, boards, nodes) {
+function readBoard(px, w, h, boards, nodes, opt = {}) {
   let best = null;
-  for (const f of frames(px, w, h)) {
+  for (const f of opt.frame ? [{ ...opt.frame }] : frames(px, w, h)) {
+    // zoomed out, the neighbours are whole too: the player centres the one that is wanted
+    const away = Math.hypot(f.x + f.side / 2 - w / 2, f.y + f.side / 2 - h / 2) / h;
     const cells = look(px, w, h, f);
     const seen = cells.filter(Boolean);
     if (seen.length < N * N * 0.8) continue;
@@ -132,12 +135,12 @@ function readBoard(px, w, h, boards, nodes) {
         const hue = HUE(c);
         s += node.r === hue ? 1 : (node.r === 'm' && hue === 'n') || (node.r === 'n' && hue === 'm') || (hue === 'r' && 'nm'.includes(node.r)) ? 0.1 : 0.6;
       }
-      const score = s / n;
-      if (!best || score > best.score) best = { second: best && best.b !== b ? best.score : best ? best.second : -1, score, b, rot, f, cells };
+      const fit = s / n, score = fit - 0.5 * away;
+      if (!best || score > best.score) best = { second: best && best.b !== b ? best.score : best ? best.second : -1, score, fit, b, rot, f, cells };
       else if (best.b !== b && score > best.second) best.second = score;
     }
   }
-  if (!best || best.score < 0.55) return null;
+  if (!best || best.fit < (opt.sure ? 0.35 : 0.55)) return null;
   // bought or not: bright and ringed in red
   const judge = (cells) => {
     const mine = [];
@@ -160,7 +163,7 @@ function readBoard(px, w, h, boards, nodes) {
     }
   }
   const { on } = got;
-  return { board: best.b.id, rot: best.rot, on, sure: Math.max(0, Math.min(1, best.score)), margin: best.score - best.second, box: { x: Math.round(best.f.x), y: Math.round(best.f.y), side: Math.round(best.f.side) } };
+  return { board: best.b.id, rot: best.rot, on, sure: Math.max(0, Math.min(1, best.fit)), margin: best.score - best.second, box: { x: Math.round(best.f.x), y: Math.round(best.f.y), side: Math.round(best.f.side) } };
 }
 
 module.exports = { N, unturn, readBoard, frames, look, split };

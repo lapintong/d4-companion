@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('d4', {
   charsPictures: (id) => ipcRenderer.invoke('chars:pictures', id),
   charsSave: (patch) => ipcRenderer.invoke('chars:save', patch),
   charsSetItem: (id, slot, item, image, kind) => ipcRenderer.invoke('chars:setItem', id, slot, item, image, kind),
+  charsSwapBoards: (id, a, b) => ipcRenderer.invoke('chars:swapBoards', id, a, b),
+  charsReadBoard: (id, slot, board) => ipcRenderer.invoke('chars:readBoard', id, slot, board),
   charsSavePart: (id, part, value, shot) => ipcRenderer.invoke('chars:savePart', id, part, value, shot),
   charsSaveTalisman: (id, image) => ipcRenderer.invoke('chars:saveTalisman', id, image),
   charsRemove: (id) => ipcRenderer.invoke('chars:remove', id),

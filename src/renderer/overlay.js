@@ -102,7 +102,7 @@
     const again = () => pick(t);
     const quit = () => { said = null; show({ name: 'home' }); };
     if (!found) {
-      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', talisman: 'ov.missTalisman', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'cx.pa.miss' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
+      return [el('b', {}, nameOf(t)), warn(T({ item: 'ov.missItem', charm: 'ov.missItem', char: 'ov.missChar', talisman: 'ov.missTalisman', skills: 'cx.sk.miss', merc: 'cx.me.miss', board: 'ov.missBoard' }[t.kind] || 'cx.se.miss', { name: nameOf(t) })),
         res.image ? el('img', { class: 'ov-shot', src: res.image, alt: '' }) : null,
         el('div', { class: 'ov-row' }, btn('primary', T('ch.again'), again), btn('ghost', T('ch.cancel'), quit))];
     }
@@ -190,29 +190,29 @@
   function boardView() {
     const { target: t, res } = view;
     const C = Db.CLASSES[char.cls], def = boardOf(res.board);
-    const all = Targets.putBoard(char.paragon, t.slot, res);
-    const twice = all.findIndex((b, i) => b && i !== t.slot && b.id === res.board);
+    const slot = Targets.boardSlot(char.paragon, t.slot, res), twice = slot !== t.slot;
+    const all = Targets.putBoard(char.paragon, slot, res);
     const socket = B.socketOf(def);
     const open = socket >= 0 && res.on.includes(socket);
-    const old = all[t.slot].glyph;
+    const old = all[slot].glyph;
     if (view.glyph === undefined) { view.glyph = old ? old.id : null; view.level = old ? old.level : 1; }
-    const used = new Set(all.filter((b, i) => b && i !== t.slot && b.glyph).map((b) => b.glyph.id));
+    const used = new Set(all.filter((b, i) => b && i !== slot && b.glyph).map((b) => b.glyph.id));
     const level = el('output', {}, view.level);
     const range = el('input', { type: 'range', min: 1, max: 150, on: { input: () => { view.level = Number(range.value); level.textContent = view.level; } } });
     range.value = view.level;
     const step = (d) => btn('small', d > 0 ? '+' : '−', () => { view.level = Math.min(150, Math.max(1, view.level + d)); range.value = view.level; level.textContent = view.level; });
-    const chip = (id, name) => el('button', { type: 'button', class: `chip${view.glyph === id ? ' on' : ''}${used.has(id) ? ' used' : ''}`, 'aria-pressed': String(view.glyph === id), on: { click: () => { view.glyph = id; const y = main.scrollTop; render(); main.scrollTop = y; } } }, name);
-    const glyphs = [...C.glyphs].sort((a, b) => L(a.n).localeCompare(L(b.n), lang));
+    const chip = (id, name) => el('button', { type: 'button', class: `chip${view.glyph === id ? ' on' : ''}`, 'aria-pressed': String(view.glyph === id), on: { click: () => { view.glyph = id; const y = main.scrollTop; render(); main.scrollTop = y; } } }, name);
+    const glyphs = C.glyphs.filter((g) => !used.has(g.id)).sort((a, b) => L(a.n).localeCompare(L(b.n), lang));
     return {
       body: [el('p', { class: 'ov-ok' }, T('ov.board', { name: L(def.n), n: res.on.length })),
-        twice >= 0 ? warn(T('cx.pa.twice', { name: L(def.n), n: twice + 1 })) : null,
+        twice ? warn(T('cx.pa.twice', { name: L(def.n), n: slot + 1 })) : null,
         open ? [el('h4', {}, T('cx.pa.which')), el('div', { class: 'ov-chips' }, chip('', T('cx.pa.noGlyph')), glyphs.map((g) => chip(g.id, L(g.n)))),
           view.glyph ? el('div', { class: 'ov-level' }, el('span', {}, T('cx.pa.level')), step(-1), range, step(1), level) : null] : el('p', { class: 'hint' }, T('cx.pa.noSocket'))],
       save: () => {
-        const b = all[t.slot];
+        const b = all[slot];
         // left unanswered, the glyph is asked again in the Paragon subtab
         if (!open || view.glyph === '') { b.glyph = null; b.glyphOk = true; } else if (view.glyph) { b.glyph = { id: view.glyph, level: view.level }; b.glyphOk = true; }
-        keep(api.charsSavePart(char.id, 'paragon', all, { key: `board-${t.slot}`, image: res.image, map: res.map }));
+        keep(api.charsSavePart(char.id, 'paragon', all, { key: `board-${slot}`, image: res.image, map: res.map }));
       },
     };
   }

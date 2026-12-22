@@ -10,6 +10,7 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const box = $('#cx-main'), pop = $('#ch-pop'), sheet = $('#ch-main'), panel = $('#tab-chars');
   const SUBS = ['chars', 'skills', 'paragon', 'charms', 'mercs', 'season', 'global'];
+  const SRC_TAB = { gear: 'chars', skills: 'skills', paragon: 'paragon', charms: 'charms', merc: 'mercs', season: 'season' };
   const GROUPS = ['core', 'offense', 'defense', 'skills', 'other'];
   const fr = () => lang() === 'fr';
   const L = (t) => (Array.isArray(t) ? t[fr() ? 1 : 0] || t[0] : t || '');
@@ -141,11 +142,26 @@
     return m ? T(m[1] === 'slot' ? `ch.s.${m[2]}` : `cx.c.${m[2]}`) : s;
   }
   const rowText = (r) => R.fill(L(r.text), [r.v, ...(r.rest || [])], lang());
+  const partsText = (r, parts) => {
+    const one = (p) => `${labelOf(p.label)} ${num(B.round(p.v))}`;
+    if (!r.mult) return parts.map(one).join(' + ');
+    const items = parts.filter((p) => !p.own), own = parts.filter((p) => p.own);
+    const sum = items.map(one).join(' + ');
+    return [...(items.length ? [items.length > 1 && own.length ? `(${sum})` : sum] : []), ...own.map(one)].join(' × ');
+  };
+  function rowBox(r) {
+    const sure = r.parts.filter((p) => !p.when), when = r.parts.filter((p) => p.when);
+    // in the global page: the subtabs it comes from
+    const from = [...new Set(r.parts.map((p) => p.src))].filter((s) => s && s !== 'base');
+    return el('div', { class: `ch-total${sure.length ? '' : ' maybe'}` }, statText('ch-stat', rowText(sure.length ? r : { ...r, v: r.up })),
+      from.length ? el('div', { class: 'cx-from' }, from.map((s) => el('i', { class: `s-${s}` }, T(`cx.tab.${SRC_TAB[s]}`)))) : null,
+      sure.length ? el('small', {}, partsText(r, sure)) : null,
+      when.length ? el('small', { class: 'cx-when' }, `${T(sure.length ? 'cx.when' : 'cx.whenOnly', { v: num(r.up) })} ${partsText(r, when)}`) : null);
+  }
   function rowsBox(rows) {
     return el('div', { class: 'ch-totals' }, GROUPS.map((g) => {
       const mine = rows.filter((r) => r.group === g);
-      return mine.length ? el('section', {}, el('h4', {}, T(`ch.g.${g}`)), mine.map((r) => el('div', { class: 'ch-total' }, statText('ch-stat', rowText(r)),
-        el('small', {}, r.parts.map((p) => `${labelOf(p.label)} ${num(B.round(p.v))}`).join(r.mult ? ' × ' : ' + '))))) : null;
+      return mine.length ? el('section', {}, el('h4', {}, T(`ch.g.${g}`)), mine.map(rowBox)) : null;
     }));
   }
   function effectsBox(effects, opt = {}) {
@@ -302,7 +318,7 @@
   }
 
   // ---- Paragon ----
-  function boardView(def, b, glyphLevel, change) {
+  function boardView(def, b, bar, glyphLevel, change) {
     const U = 40, N = B.N;
     const range = glyphLevel ? B.inRange(def, glyphLevel) : new Set();
     const s = svg('svg', { viewBox: `0 0 ${N * U} ${N * U}`, class: 'cx-board' });
@@ -313,7 +329,11 @@
       const x = (at % N) * U, y = Math.floor(at / N) * U;
       const g = svg('g', { class: `cx-cell r-${n.r}${on.has(c) ? ' on' : ''}`, tabindex: -1, role: 'button', 'aria-pressed': String(on.has(c)), 'aria-label': n.n ? L(n.n) : T(`cx.pa.k.${n.r}`) },
         svg('circle', { cx: x + U / 2, cy: y + U / 2, r: U * 0.42 }));
-      g.addEventListener('click', () => { const next = new Set(on); if (next.has(c)) next.delete(c); else next.add(c); change([...next]); });
+      const flip = () => { const next = new Set(on); if (next.has(c)) next.delete(c); else next.add(c); change([...next]); };
+      // the socket opens the glyph selector; a right click takes it off
+      const pickGlyph = () => { const s = document.getElementById('cx-glyph'); s.focus(); try { s.showPicker(); } catch { /* it has the focus */ } };
+      g.addEventListener('click', () => (n.r === 's' && on.has(c) ? pickGlyph() : flip()));
+      g.addEventListener('contextmenu', (e) => { e.preventDefault(); if (n.r === 's' && on.has(c)) flip(); });
       tip(g, () => {
         const need = n.q ? n.q.map(([a, base, per]) => `${num(base + per * b.at)} ${T(`ch.st.${a}`)}`).join(' + ') : '';
         const stat = ([i, v]) => R.fill(L(Db.STATS[i]), [v], lang());
@@ -326,7 +346,15 @@
     // the icons of every board already captured can be used: many nodes are on several boards
     const kept = [0, 1, 2, 3, 4].map((i) => `board-${i}`);
     Look.open(kept.flatMap(shotsOf), kept.flatMap(picsOf)).then((shots) => draw.prepend(Look.board(def, b, range, Look.boardIcons(char.cls, shots), U, fr())));
-    return el('div', { class: 'cx-boardbox' }, draw);
+    const glyph = glyphLevel && Db.CLASSES[char.cls].glyphs.find((x) => x.id === b.glyph.id);
+    if (glyph) {
+      const at = B.turned(B.socketOf(def), b.rot);
+      const tag = el('div', { class: 'cx-gtag' }, `${L(glyph.n)} ${glyphLevel}`);
+      tag.style.left = `${(((at % N) + 0.5) / N) * 100}%`;
+      tag.style.top = `${((Math.floor(at / N) + 1) / N) * 100}%`;
+      draw.append(tag);
+    }
+    return el('div', { class: 'cx-boardbox' }, bar, draw);
   }
 
   function viewParagon() {
@@ -344,83 +372,115 @@
       Object.assign(st, more || {});
       render();
     };
-    const got = (res) => {
-      if (!res.found) { st.miss = res.image; st.open = true; render(); return; }
-      const twice = all.findIndex((x, i) => x && i !== at && x.id === res.board);
+    const got = async (res) => {
+      if (!res.found) {
+        // the picture is kept: once the player says which board it is, it can still be read
+        if (!b) await save('paragon', all, { key, image: res.image, map: null });
+        st.miss = res.image; st.open = true; render(); return;
+      }
+      const slot = Targets.boardSlot(all, at, res);
       const name = L(C.boards.find((x) => x.id === res.board).n);
-      toast(T('cx.pa.got', { n: at + 1 }), name, '#43d19e');
-      put(Targets.putBoard(all, at, res)[at], { miss: null, open: false, twice: twice >= 0 ? { at, n: twice + 1, name } : null }, { key, image: res.image, map: res.map });
+      toast(T('cx.pa.got', { n: slot + 1 }), name, '#43d19e');
+      if (!(await save('paragon', Targets.putBoard(all, slot, res), { key: `board-${slot}`, image: res.image, map: res.map }))) return;
+      Object.assign(st, { miss: null, open: false, noFit: false, twice: slot !== at ? { at, slot, name } : null });
+      render();
     };
-    const go = (i) => { st.at = i; st.open = false; st.miss = null; render(); };
+    const goTo = (i) => { Object.assign(st, { at: i, open: false, miss: null, noFit: false, twice: null }); render(); };
     const steps = all.map((x, i) => {
       const d = x && C.boards.find((y) => y.id === x.id);
-      return { name: `${T('cx.pa.board', { n: i + 1 })}${d ? ` · ${L(d.n)}` : ''}`, done: !!(x && x.glyphOk), part: x && !x.glyphOk ? 0.5 : 0, note: true, on: i === at, pics: picsOf(`board-${i}`).filter(Boolean), click: () => go(i) };
+      return { name: `${T('cx.pa.board', { n: i + 1 })}${d ? ` · ${L(d.n)}` : ''}`, done: !!(x && x.glyphOk), part: x && !x.glyphOk ? 0.5 : 0, note: true, on: i === at, pics: picsOf(`board-${i}`).filter(Boolean), click: () => goTo(i) };
     });
-    const pick = el('select', { class: 'select', on: { change: () => { if (pick.value) put({ id: pick.value, rot: 0, on: [], glyph: null, glyphOk: false }, { open: false, miss: null }, { key, clear: true }); } } },
-      el('option', { value: '' }, T('cx.pa.choose')), C.boards.map((x) => el('option', { value: x.id }, L(x.n))));
+    // the board is turned and filled from its screenshot, when there is one
+    const fillAs = async (id) => {
+      const same = b && b.id === id;
+      const r = picsOf(key).length ? await api.charsReadBoard(char.id, at, id) : null;
+      const keep = { id, glyph: same ? b.glyph : null, glyphOk: !!(same && b.glyphOk) };
+      if (r && r.found) { toast(T('cx.pa.filled'), L(C.boards.find((x) => x.id === id).n), '#43d19e'); put({ ...keep, rot: r.rot, on: r.on }, { open: false, miss: null, noFit: false }, { key, map: r.map }); return; }
+      if (same) { st.noFit = true; render(); return; }
+      put({ ...keep, rot: 0, on: [] }, { open: true, miss: null, noFit: !!r });
+    };
+    const elsewhere = new Set(all.filter((x, i) => x && i !== at).map((x) => x.id));
+    const free = C.boards.filter((x) => !elsewhere.has(x.id));
+    const pick = el('select', { class: 'select', on: { change: () => { if (pick.value) fillAs(pick.value); } } },
+      el('option', { value: '' }, T('cx.pa.choose')), free.map((x) => el('option', { value: x.id }, L(x.n))));
     pick.value = b ? b.id : '';
-    const out = [guide(T('cx.pa.title'), steps, T('cx.pa.hint'), el('label', { class: 'cx-inline' }, el('span', {}, T('cx.pa.byHand')), pick))];
+    const out = [guide(T('cx.pa.title'), steps, T('cx.pa.hint'), el('label', { class: 'cx-inline' }, el('span', {}, T('cx.pa.byHand')), pick), el('p', { class: 'hint' }, T('cx.pa.once')))];
+    const move = async () => {
+      const c = await api.charsSwapBoards(char.id, st.twice.slot, at);
+      if (!c || c.error) { toast(T('ch.err.save'), '', '#ff7b7b'); return; }
+      char = c; D4Chars.setChar(c);
+      const p = await api.charsPictures(c.id);
+      if (p && !p.error) D4Chars.pics().shots = p.shots;
+      Object.assign(st, { twice: null, open: false });
+      render();
+    };
+    if (st.twice && st.twice.at === at && all[st.twice.slot]) out.push(el('div', { class: 'card-plain ch-warn' }, el('span', {}, T('cx.pa.twice', { name: st.twice.name, n: st.twice.slot + 1 })), btn('small', T('cx.pa.move', { n: at + 1 }), move)));
+    if (st.noFit) out.push(el('div', { class: 'card-plain ch-warn' }, el('span', {}, T('cx.pa.noFit'))));
     if (!b || st.open) {
       out.push(captureCard({ title: T('cx.pa.cap', { n: at + 1 }), steps: [at === 0 ? T('cx.pa.1first') : T('cx.pa.1', { n: at + 1 }), T('cx.pa.2'), T('cx.sk.2')], kind: 'board', which: char.cls, done: got, go: T('cx.pa.go', { n: at + 1 }), hint: T('cx.pa.wait', { n: at + 1 }),
         cancel: b ? () => { st.open = false; st.miss = null; render(); } : null, extra: st.miss ? el('div', { class: 'cx-miss' }, el('p', { class: 'ch-warn' }, T('cx.pa.miss')), el('img', { class: 'ch-tipshot', src: st.miss, alt: '' })) : null }));
     }
-    const stats = B.paragonStats(char.cls, all, char.stats);
+    const stats = B.paragonStats(char.cls, all, B.attributes(char));
     if (b) {
       const socket = B.socketOf(def);
       const open = socket >= 0 && b.on.includes(socket);
-      const lvl = b.glyph ? b.glyph.level : 1;
       const info = stats.boards.find((x) => x.at === at);
       const next = [1, 2, 3, 4].map((k) => (at + k) % 5).find((i) => !all[i]);
-      const cont = async (glyph) => {
-        const n = [...all];
-        n[at] = { ...b, glyph, glyphOk: true };
-        if (!(await save('paragon', n))) return;
-        if (next !== undefined) { st.at = next; st.open = false; }
-        render();
-      };
+      // a glyph in the board means that its socket is reached
+      const setGlyph = (glyph) => put({ glyph, glyphOk: true, on: glyph && !open ? [...b.on, socket] : b.on });
+      const onward = async () => { if (!b.glyphOk) await put({ glyphOk: true }); if (next !== undefined) goTo(next); };
       out.push(el('div', { class: 'card-plain' },
         el('div', { class: 'row-between cx-head' }, el('div', {}, el('h3', {}, `${T('cx.pa.board', { n: at + 1 })} · ${L(def.n)}`), el('p', { class: 'hint' }, T('cx.pa.points', { n: info ? info.points : 0 }))),
-          el('div', { class: 'ch-actions' }, btn('small ghost', T('cx.pa.turn'), () => put({ rot: (b.rot + 1) % 4 })), btn('small ghost', T('cx.pa.drop'), () => put(null, {}, { key, clear: true })), st.open ? null : btn('small', T('ch.again'), () => { st.open = true; render(); }))),
-        st.twice && st.twice.at === at ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.pa.twice', { name: st.twice.name, n: st.twice.n }))) : null,
-        el('div', { class: 'cx-boardrow' }, boardView(def, { ...b, at }, b.glyphOk && b.glyph && open ? lvl : 0, (on) => put({ on }))),
-        glyphPick(C, b, open, info, next, cont)));
+          el('div', { class: 'ch-actions' }, btn('small ghost', T('cx.pa.turn'), () => put({ rot: (b.rot + 1) % 4 })), picsOf(key).length ? btn('small ghost', T('cx.pa.fill'), () => fillAs(b.id)) : null, btn('small ghost', T('cx.pa.drop'), () => put(null, {}, { key, clear: true })), st.open ? null : btn('small', T('ch.again'), () => { st.open = true; render(); }))),
+        el('div', { class: 'cx-boardrow' }, boardView(def, { ...b, at }, socket >= 0 ? glyphBar(C, b, open, info, setGlyph) : null, b.glyph && open ? b.glyph.level : 0, (on) => put({ on }))),
+        el('div', { class: 'row-end' }, next !== undefined ? btn('primary', T('cx.pa.okNext', { n: next + 1 }), onward) : b.glyphOk ? null : btn('primary', T('cx.pa.ok'), onward))));
     }
+    out.push(glyphList(C, all, stats));
     out.push(recapCard(T('cx.pa.recap', { n: stats.points }), stats, T('cx.pa.none'), T(Object.keys(char.stats || {}).length ? 'cx.pa.recapHint' : 'cx.pa.recapHint2')));
     return out;
   }
 
-  // Which glyph sits in the board: the player ticks it, the game doesn't write its name on the board
-  function glyphPick(C, b, open, info, next, done) {
-    const btnText = next !== undefined ? T('cx.pa.okNext', { n: next + 1 }) : T('cx.pa.ok');
-    if (!open) return el('div', { class: 'cx-glyphs' }, el('h4', {}, T('cx.pa.glyph')), el('p', { class: 'hint' }, T('cx.pa.noSocket')), el('div', { class: 'row-end' }, btn('primary', btnText, () => done(null))));
-    let chosen = b.glyph ? b.glyph.id : null;
-    const used = new Set((char.paragon || []).filter((x) => x && x !== b && x.glyph && x.id !== b.id).map((x) => x.glyph.id));
-    const level = el('input', { class: 'uq-search cx-num', type: 'number', min: 1, max: 150, value: b.glyph ? b.glyph.level : '' });
+  // Every glyph at once: raising one in the game is a matter of changing its level here
+  function glyphList(C, all, stats) {
+    const mine = all.map((b, i) => ({ b, i, g: b && b.glyph && C.glyphs.find((x) => x.id === b.glyph.id) })).filter((x) => x.g);
+    if (!mine.length) return null;
+    return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.pa.glyphs')), el('p', { class: 'hint' }, T('cx.pa.glyphsHint')),
+      el('div', { class: 'cx-glyphs' }, mine.map(({ b, i, g }) => {
+        const info = stats.boards.find((x) => x.at === i), on = info && info.glyph;
+        const level = el('input', { class: 'uq-search cx-num', type: 'number', min: 1, max: 150, value: b.glyph.level, 'aria-label': `${L(g.n)}: ${T('cx.pa.level')}` });
+        const set = async (n) => { if (await save('paragon', all.map((x, k) => (k === i ? { ...b, glyph: { ...b.glyph, level: Math.min(150, Math.max(1, Math.floor(n) || 1)) } } : x)))) render(); };
+        level.addEventListener('change', () => set(Number(level.value)));
+        return el('div', {}, el('b', {}, L(g.n)), el('span', { class: 'hint' }, `${T('cx.pa.board', { n: i + 1 })} · ${L(C.boards.find((x) => x.id === b.id).n)}`),
+          el('span', { class: 'cx-inline' }, btn('small ghost', '−', () => set(b.glyph.level - 1), { 'aria-label': '−1' }), level, btn('small ghost', '+', () => set(b.glyph.level + 1), { 'aria-label': '+1' })),
+          el('span', {}, on && on.total != null ? T(on.from ? 'cx.pa.total' : 'cx.pa.value', { v: num(on.total), n: num(on.inside || 0), stat: on.from ? T(`ch.st.${on.from}`) : '' }) : T('cx.pa.off')));
+      })));
+  }
+
+  // The glyph sits in the board: which one and its level, chosen right there. Everything follows as soon as it changes.
+  function glyphBar(C, b, open, info, set) {
+    // a glyph can only be used once
+    const used = new Set((char.paragon || []).filter((x) => x && x.glyph && x.id !== b.id).map((x) => x.glyph.id));
+    const list = C.glyphs.filter((x) => !used.has(x.id)).sort((x, y) => L(x.n).localeCompare(L(y.n), lang()));
+    const cur = b.glyph && C.glyphs.find((x) => x.id === b.glyph.id);
+    const pick = el('select', { class: 'select', id: 'cx-glyph', on: { change: () => set(pick.value === '-' || !pick.value ? null : { id: pick.value, level: b.glyph ? b.glyph.level : 1 }) } },
+      b.glyphOk || cur ? null : el('option', { value: '' }, T('cx.pa.pickGlyph')), el('option', { value: '-' }, T('cx.pa.noGlyph')), list.map((x) => el('option', { value: x.id }, L(x.n))));
+    pick.value = cur ? cur.id : b.glyphOk ? '-' : '';
     const text = el('div', { class: 'cx-glyphtext' });
-    const ok = btn('primary', btnText, () => {
-      if (chosen === null) { msg.textContent = T('cx.pa.errGlyph'); return; }
-      const n = Math.floor(Number(level.value));
-      if (chosen && !(n >= 1 && n <= 150)) { msg.textContent = T('cx.pa.errLevel'); level.focus(); return; }
-      done(chosen ? { id: chosen, level: n } : null);
-    });
-    const msg = el('span', { class: 'hint err' });
-    const show = () => {
-      const g = chosen && C.glyphs.find((x) => x.id === chosen);
-      const n = Math.max(1, Number(level.value) || 1);
-      text.replaceChildren(...(g ? [statText('ch-stat', L(B.fill(g.a.d, B.glyphValue(g, n)))), g.x ? statText('ch-stat', `${g.q.map(([a, v]) => `${v} ${T(`ch.st.${a}`)}`).join(' + ')}${fr() ? ' :' : ':'} ${L(g.x)}`) : null, el('p', { class: 'hint' }, T('cx.pa.radius', { n: B.radius(n) }))].filter(Boolean) : []));
-      level.disabled = !g;
-    };
-    level.addEventListener('input', show);
-    const row = (id, name) => el('label', { class: `cx-glyph${used.has(id) ? ' used' : ''}` }, el('input', { type: 'radio', name: 'cx-glyph', checked: chosen === id || (id === '' && b.glyphOk && !b.glyph), on: { change: () => { chosen = id; msg.textContent = ''; show(); } } }), el('span', {}, name));
-    if (b.glyphOk && !b.glyph) chosen = '';
-    const list = [...C.glyphs].sort((x, y) => L(x.n).localeCompare(L(y.n), lang()));
-    show();
+    const level = el('input', { class: 'uq-search cx-num', type: 'number', min: 1, max: 150, disabled: !cur, 'aria-label': T('cx.pa.level') });
+    const slide = el('input', { type: 'range', min: 1, max: 150, disabled: !cur, 'aria-label': T('cx.pa.level') });
+    const fit = (v) => Math.min(150, Math.max(1, Math.floor(Number(v)) || 1));
+    const show = (n) => text.replaceChildren(...(cur ? [statText('ch-stat', L(B.fill(cur.a.d, B.glyphValue(cur, n)))), cur.x ? statText('ch-stat', `${cur.q.map(([a, v]) => `${v} ${T(`ch.st.${a}`)}`).join(' + ')}${fr() ? ' :' : ':'} ${L(cur.x)}`) : null, el('p', { class: 'hint' }, T('cx.pa.radius', { n: B.radius(n) }))].filter(Boolean) : []));
+    level.value = cur ? b.glyph.level : '';
+    slide.value = cur ? b.glyph.level : 1;
+    level.addEventListener('input', () => { slide.value = fit(level.value); show(fit(level.value)); });
+    slide.addEventListener('input', () => { level.value = slide.value; show(fit(slide.value)); });
+    for (const x of [level, slide]) x.addEventListener('change', () => { if (cur) set({ id: cur.id, level: fit(x.value) }); });
+    show(cur ? b.glyph.level : 1);
     const g = info && info.glyph;
-    return el('div', { class: 'cx-glyphs' }, el('h4', {}, T(b.glyphOk ? 'cx.pa.glyph' : 'cx.pa.which')), el('p', { class: 'hint' }, T('cx.pa.glyphHint')),
-      el('div', { class: 'cx-glist' }, row('', T('cx.pa.noGlyph')), list.map((x) => row(x.id, L(x.n)))),
-      el('label', { class: 'cx-inline' }, el('span', {}, T('cx.pa.level')), level), text,
-      g && b.glyphOk ? el('p', { class: 'hint' }, [g.total != null && g.from ? T('cx.pa.total', { v: num(g.total), n: num(g.inside), stat: T(`ch.st.${g.from}`) }) : '', ...g.need.map(([a, n, h]) => T(h >= n ? 'cx.pa.met' : 'cx.pa.unmet', { n, have: num(h), stat: T(`ch.st.${a}`) }))].filter(Boolean).join(' ')) : null,
-      el('div', { class: 'row-end' }, msg, ok));
+    return el('div', { class: `cx-glyphbar${b.glyphOk || !open ? '' : ' ask'}` },
+      el('div', { class: 'cx-inline' }, el('b', {}, T('cx.pa.glyph')), pick, el('span', {}, T('cx.pa.level')), level, slide), text,
+      g ? el('p', { class: 'hint' }, [g.total != null && g.from ? T('cx.pa.total', { v: num(g.total), n: num(g.inside), stat: T(`ch.st.${g.from}`) }) : '', ...g.need.map(([a, n, h]) => T(h >= n ? 'cx.pa.met' : 'cx.pa.unmet', { n, have: num(h), stat: T(`ch.st.${a}`) }))].filter(Boolean).join(' '))
+        : el('p', { class: 'hint' }, T(open ? 'cx.pa.glyphHint' : 'cx.pa.noSocket')));
   }
 
   // ---- talisman: seal and charms ----
@@ -541,7 +601,8 @@
 
   // ---- everything together, and the comparison with a guide ----
   function viewGlobal() {
-    const g = B.globalStats(char);
+    const st = (state.global = state.global || { off: readOff(), sure: false, skill: localStorage.getItem(`cx-skill-${char.id}`) ?? undefined });
+    const g = B.globalStats(char, st);
     const total = R.slotsFor(char.cls).length;
     const src = [['chars', T('ch.pieces', { n: g.src.gear, total }), g.src.gear], ['skills', T('cx.gl.points', { n: g.src.skills }), g.src.skills], ['paragon', T('cx.gl.boards', { n: g.src.paragon }), g.src.paragon], ['charms', T('cx.gl.charms', { n: g.src.charms }), g.src.charms], ['mercs', T('cx.gl.points', { n: g.src.merc }), g.src.merc], ['season', T('cx.gl.points', { n: g.src.season }), g.src.season]];
     const rows = g.rows.filter((r) => !r.mult), mult = g.rows.filter((r) => r.mult);
@@ -550,10 +611,40 @@
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.title')), el('p', { class: 'hint' }, T('cx.gl.hint')),
         el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T('cx.gl.missing'))))),
         sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
+      weightCard(g, st),
       compareCard(),
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.sum')), el('p', { class: 'hint' }, T('cx.gl.sumHint')), rows.length ? rowsBox(rows) : el('p', { class: 'hint' }, T('cx.recapNone'))),
       mult.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.mult')), el('p', { class: 'hint' }, T('cx.gl.multHint')), rowsBox(mult)) : null,
       g.effects.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.cond')), el('p', { class: 'hint' }, T('cx.gl.condHint')), effectsBox(g.effects, { fold: true })) : null];
+  }
+
+  // kinds of damage that don't apply to the player's attack, remembered for each character
+  const offKey = () => `cx-off-${char.id}`;
+  const readOff = () => { try { return JSON.parse(localStorage.getItem(offKey())) || []; } catch { return []; } };
+  const bare = (t) => t.replace(/[x+]?#\s?%/g, '').replace(/^\s*:|\s*:\s*$/g, '').trim();
+  const kindName = (k) => { const w = [`+#% ${k} Damage`, `+#% Damage ${k}`, `x#% ${k} Damage Multiplier`, `x#% ${k} Damage`].map(B.wording).find((y) => y[0] !== y[1]); return w ? bare(L(w)) : k; };
+  /** What everything amounts to together, and how much each subtab weighs in it. */
+  function weightCard(g, st) {
+    const t = g.total, x = (n) => `x${num(B.round(n))}`;
+    const big = (v, name, sub) => el('div', { class: 'cx-w' }, el('b', {}, v), el('span', {}, name), sub ? el('small', {}, sub) : null);
+    const most = Math.max(1.0001, ...g.weights.map((w) => w.damage));
+    const share = (w) => Math.max(0, Math.min(100, (Math.log(Math.max(1, w.damage)) / Math.log(most)) * 100));
+    const flip = (k) => { st.off = st.off.includes(k) ? st.off.filter((y) => y !== k) : [...st.off, k]; localStorage.setItem(offKey(), JSON.stringify(st.off)); render(); };
+    const more = (n, unit = '') => el('span', {}, n ? `${n > 0 ? '+' : ''}${num(n)}${unit}` : '–');
+    const chip = (on, name, click) => el('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), on: { click } }, name);
+    const main = T(`ch.st.${t.main}`);
+    const pick = el('select', { class: 'select', on: { change: () => { st.skill = pick.value; localStorage.setItem(`cx-skill-${char.id}`, st.skill); render(); } } }, el('option', { value: '' }, T('cx.we.noSkill')), g.skills.map((n) => el('option', { value: n[0] }, L(n))));
+    pick.value = g.skill;
+    return el('div', { class: 'card-plain' }, el('h3', {}, T('cx.we.title')), el('p', { class: 'hint' }, T('cx.we.hint')),
+      el('div', { class: 'cx-ws' }, big(x(t.damage), T('cx.we.damage'), t.hit ? T('cx.we.hit', { n: num(t.hit) }) : T('cx.we.noWeapon')),
+        big(num(Math.round(t.attr)), main), big(`${num(B.round(t.chance))}%`, T('cx.we.crit')), big(num(Math.round(t.armor)), T('cx.we.armor')), big(num(Math.round(t.life)), T('cx.we.life'))),
+      el('p', { class: 'hint' }, T('cx.we.formula', { stat: main, main: x(t.factors.main), add: x(t.factors.add), mult: x(t.factors.mult), crit: x(t.factors.crit), vul: x(t.factors.vulnerable), all: x(t.damage) })),
+      el('div', { class: 'cx-wt' }, el('div', { class: 'head' }, [T('cx.we.from'), T('cx.we.share'), main, T('cx.we.crit'), T('cx.we.armor'), T('cx.we.life')].map((k) => el('span', {}, k))),
+        g.weights.map((w) => el('div', { class: g.src[w.src] ? '' : 'none' }, el('button', { type: 'button', on: { click: () => go(SRC_TAB[w.src]) } }, T(`cx.tab.${SRC_TAB[w.src]}`)),
+          g.src[w.src] ? [el('span', { class: 'cx-wbar' }, el('i', {}, el('u', { style: `width:${share(w)}%` })), el('b', {}, x(w.damage))), more(w.attr), more(w.chance, '%'), more(w.armor), more(w.life)] : el('span', { class: 'hint' }, T('cx.gl.missing'))))),
+      el('h4', {}, T('cx.we.when')), el('p', { class: 'hint' }, T('cx.we.whenHint')),
+      g.skills.length ? el('label', { class: 'cx-inline' }, el('span', {}, T('cx.we.skill')), pick) : null,
+      el('div', { class: 'ch-progress' }, chip(!st.sure, T('cx.we.cond'), () => { st.sure = !st.sure; render(); }), [...new Set(['Vulnerable', ...g.kinds])].map((k) => chip(!st.off.includes(k), kindName(k), () => flip(k)))));
   }
 
   const uniqueFr = new Map(D4Uniques.ITEMS.map((u) => [u.en, u.fr]));
