@@ -917,6 +917,7 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
   .uq-item { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.4fr); }
   .settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .settings-grid .wide { grid-column: auto; }
+  .settings-grid .thanks { grid-column: 1 / -1; }
   .settings-grid .about:nth-child(3n + 2) { grid-column: span 2; } /* no hole at the end of the last row */
   .pit-layout { align-items: stretch; }
   .chrono { display: flex; flex-direction: column; align-items: center; justify-content: center; }
