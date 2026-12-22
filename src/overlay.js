@@ -172,6 +172,7 @@ function create(ctx) {
   // Blurring activates the next window down. Among the always-on-top ones that is the Windows taskbar, so the window
   // leaves them for a moment: the next one is then the game.
   function letGo(w) {
+    if (process.platform !== 'win32') return;
     w.setAlwaysOnTop(false);
     w.blur();
     w.setAlwaysOnTop(true, 'screen-saver');

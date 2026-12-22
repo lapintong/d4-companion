@@ -88,13 +88,13 @@
   }
 
   // ---- hover text ----
-  function tip(e, fill) {
+  function tip(e, fill, cls = '') {
     const at = (x, y) => {
       const pad = 12;
       pop.style.left = `${x + 20 + pop.offsetWidth > innerWidth - pad ? Math.max(pad, x - pop.offsetWidth - 20) : x + 20}px`;
       pop.style.top = `${Math.max(pad, Math.min(y + 14, innerHeight - pop.offsetHeight - pad))}px`;
     };
-    const open = (x, y) => { pop.className = 'uq-pop ch-pop'; pop.replaceChildren(...fill().filter(Boolean)); pop.hidden = false; at(x, y); };
+    const open = (x, y) => { pop.className = `uq-pop ch-pop ${cls}`; pop.replaceChildren(...fill().filter(Boolean)); pop.hidden = false; at(x, y); };
     e.addEventListener('pointerenter', (ev) => open(ev.clientX, ev.clientY));
     e.addEventListener('pointermove', (ev) => at(ev.clientX, ev.clientY));
     e.addEventListener('focus', () => { if (e.matches(':focus-visible')) { const r = e.getBoundingClientRect(); open(r.right, r.top); } });
@@ -435,10 +435,11 @@
       const doll = el('div', { class: `ch-doll cx-talisman${page ? '' : ' none'}` }, page ? el('img', { src: page, alt: T('cx.ch.title'), draggable: false }) : el('p', { class: 'hint' }, T('cx.ta.none')));
       for (const s of Charms.SLOTS) {
         const it = mine[s];
-        const b = el('button', { type: 'button', class: `ch-spot${it ? ` has r-${s === 'seal' ? 'unique' : it.set != null ? 'set' : 'rare'}` : ''}`, 'aria-label': `${name(s)}${it ? `: ${nameOf(it)}` : ''}`, on: { click: () => { pop.hidden = true; if (it) fix(s); else start(s); } } }, it ? '' : '+');
+        const colour = it ? `r-${s === 'seal' ? 'unique' : it.set != null ? 'set' : 'rare'}` : '';
+        const b = el('button', { type: 'button', class: `ch-spot${it ? ` has ${colour}` : ''}`, 'aria-label': `${name(s)}${it ? `: ${nameOf(it)}` : ''}`, on: { click: () => { pop.hidden = true; if (it) fix(s); else start(s); } } }, it ? '' : '+');
         b.style.left = `${at[s][0] * 100}%`;
         b.style.top = `${at[s][1] * 100}%`;
-        tip(b, () => [el('div', { class: 'uq-pop-label' }, name(s)), ...(it ? body(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))])]);
+        tip(b, () => [el('div', { class: 'uq-pop-label' }, name(s)), ...(it ? body(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))])], colour);
         doll.append(b);
       }
       const sets = B.charmStats(mine, char.setExtra).sets;

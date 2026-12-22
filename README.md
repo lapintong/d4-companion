@@ -43,7 +43,7 @@ installs it for you. With the portable version, it opens the download page.
 - **Loot Filter Generator** (experimental): make a loot filter, or take a ready one for an S-tier build, then paste its
   import code in the game.
 - **Characters**: capture your character from the game with screenshots, one subtab at a time:
-  your page and gear, your skill tree, your five Paragon boards and their glyphs, your talisman and charms, your mercenaries and
+  your page and gear, your skill tree, your five Paragon boards and their glyphs, your talisman (picture, seal and charms), your mercenaries and
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
@@ -125,7 +125,7 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
 - **Générateur de filtre de butin** (expérimental) : créez un filtre de butin, ou prenez-en un tout prêt pour un build de
   tier S, puis collez son code d'importation dans le jeu.
 - **Personnages** : capturez votre personnage depuis le jeu avec des captures d'écran, un sous-onglet à la fois : votre page
-  et votre équipement, votre arbre de compétences, vos cinq plateaux de Parangon et leurs glyphes, votre talisman et vos charmes,
+  et votre équipement, votre arbre de compétences, vos cinq plateaux de Parangon et leurs glyphes, votre talisman (image, sceau et charmes),
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
   build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
