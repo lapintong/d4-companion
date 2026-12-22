@@ -29,6 +29,7 @@ app.setAppUserModelId('com.d4companion.app'); // needed for Windows toast notifi
 // ---------------------------------------------------------------------------------------
 const DEFAULTS = {
   language: 'en', // 'en' | 'fr'; on first run it follows the Windows display language
+  theme: 'dark', // 'dark' | 'light'
   alwaysOnTop: false,
   closeToTray: true,
   sound: true,
@@ -118,26 +119,41 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+// What Windows draws around the page: background before the first paint, window buttons. Same colours as src/renderer/styles.css
+const FRAME = { dark: { bg: '#0a0a0f', bar: '#0a0a0f', symbols: '#cfcad8' }, light: { bg: '#f1eff6', bar: '#f1eff6', symbols: '#3a3448' } };
+const titleBar = () => ({ color: FRAME[settings.theme].bar, symbolColor: FRAME[settings.theme].symbols, height: 40 });
+let shownTheme = null;
+function applyTheme() {
+  if (settings.theme === shownTheme) return;
+  shownTheme = settings.theme;
+  nativeTheme.themeSource = settings.theme;
+  if (!win || win.isDestroyed()) return;
+  win.setBackgroundColor(FRAME[settings.theme].bg);
+  try { win.setTitleBarOverlay(titleBar()); } catch (e) { console.error('title bar colours', e.message); } // not on every system
+}
+
 function createWindow() {
-  nativeTheme.themeSource = 'dark';
+  settings.theme = normTheme(settings.theme);
+  applyTheme();
   win = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 960,
     minHeight: 660,
-    backgroundColor: '#0a0a0f',
+    backgroundColor: FRAME[settings.theme].bg,
     title: 'D4 Companion',
     icon: iconPath,
     show: false,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0a0a0f', symbolColor: '#cfcad8', height: 40 },
+    titleBarOverlay: titleBar(),
     alwaysOnTop: settings.alwaysOnTop,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: [`--d4-theme=${settings.theme}`], // known before the first paint, so light mode never flashes dark
       backgroundThrottling: false, // keep timers + sounds accurate while hidden in the tray
     },
   });
@@ -191,6 +207,7 @@ function showWindow() {
 function applyPatch(patch) {
   merge(settings, patch);
   clampSettings();
+  applyTheme();
   if (win && !win.isDestroyed()) win.setAlwaysOnTop(!!settings.alwaysOnTop);
   if (tray && tray.rebuild) tray.rebuild();
   const hotkeyErrors = applyHotkeys();
@@ -201,7 +218,9 @@ function applyPatch(patch) {
   return { settings, hotkeyErrors };
 }
 
+const normTheme = (t) => (t === 'light' ? 'light' : 'dark');
 function clampSettings() {
+  settings.theme = normTheme(settings.theme);
   settings.language = I18n.norm(settings.language);
   settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));

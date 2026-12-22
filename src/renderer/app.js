@@ -13,7 +13,7 @@
   let settings = null;
   const filters = { worldboss: true, helltide: true, legion: false, timers: true };
 
-  const COLORS = new Proxy({ worldboss: '#b678ff', helltide: '#ff4d3d', helltide2: '#ff9f43', legion: '#3ec6ff', timer: '#e8c15a', custom: '#5ee0b5' }, { get: (t, k) => t[k] || '#ff4d3d' });
+  const COLORS = new Proxy({}, { get: (_t, k) => `var(--c-${['worldboss', 'helltide2', 'legion', 'timer', 'custom'].includes(k) ? k : 'helltide'})` });
   const ICONS = {
     worldboss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7.600 3 4.500 6 4.500 10c0 2.300 1 3.700 2.500 4.800V18a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.200c1.500-1.100 2.500-2.500 2.500-4.800C19.500 6 16.400 3 12 3Z"/><circle cx="9" cy="11" r="1.300" fill="currentColor"/><circle cx="15" cy="11" r="1.300" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>',
     helltide: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.500-1 5-2.500 7C8 11 7 12.500 7 15a5 5 0 0 0 10 0c0-1.700-.700-3-1.600-4.200C14.600 9.600 14.300 8 15 6c-1.600.8-2.800 2-3 3.500C11.700 7 12.600 4.600 12 2Z"/></svg>',
@@ -814,6 +814,7 @@
 
   const bind = (id, getter, setter) => $(id).addEventListener('change', (e) => setter(e.target));
   $('#s-lang').addEventListener('change', (e) => save({ language: e.target.value }));
+  $('#s-theme').addEventListener('change', (e) => save({ theme: e.target.value }));
   bind('#s-top', null, (t) => save({ alwaysOnTop: t.checked }));
   bind('#s-tray', null, (t) => save({ closeToTray: t.checked }));
   bind('#s-12h', null, (t) => { lastTimelineSecond = 0; save({ hour12: t.checked }); });
@@ -917,6 +918,8 @@
     if (!settings) return;
     if (settings.language !== appliedLang) applyLanguage();
     $('#s-lang').value = settings.language;
+    $('#s-theme').value = settings.theme;
+    document.documentElement.dataset.theme = settings.theme;
     updateCardControls();
     buildTimerCards();
     updateTimerControls();

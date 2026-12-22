@@ -62,7 +62,8 @@ installs it for you. With the portable version, it opens the download page.
   or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
 - **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class.
 
-The app is in English and French (**Settings > General > Language**). It has been tried mostly with the English game client,
+The app is in English and French (**Settings > General > Language**), in dark or light mode (**Settings > General >
+Appearance**). It has been tried mostly with the English game client,
 so reading the screen may be less reliable with the game in French.
 
 ![Season Tiers S tab with the list of S-tier builds](docs/images/en-tiers.png)
@@ -157,7 +158,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   doit être en mode fenêtré ou fenêtré sans bordure.
 - **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe.
 
-L'application est en français et en anglais (**Paramètres > Général > Langue**). Elle a surtout été essayée avec le jeu en
+L'application est en français et en anglais (**Paramètres > Général > Langue**), en mode sombre ou clair (**Paramètres >
+Général > Apparence**). Elle a surtout été essayée avec le jeu en
 anglais : la lecture de l'écran peut être moins fiable avec le jeu en français.
 
 ![Onglet Tiers S de la saison avec la liste des builds de tier S](docs/images/fr-tiers.png)

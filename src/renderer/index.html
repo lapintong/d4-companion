@@ -6,6 +6,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>D4 Companion</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -353,6 +354,8 @@
           <h3 data-i18n="set.general">General</h3>
           <label class="setting"><span><span data-i18n="set.language">Language</span> <small data-i18n="set.languageHint">Names, labels and alerts</small></span>
             <select id="s-lang" class="select"></select></label>
+          <label class="setting"><span><span data-i18n="set.theme">Appearance</span> <small data-i18n="set.themeHint">Colours of the app</small></span>
+            <select id="s-theme" class="select"><option value="dark" data-i18n="set.theme.dark">Dark mode</option><option value="light" data-i18n="set.theme.light">Light mode</option></select></label>
           <label class="setting"><span><span data-i18n="set.top">Always on top</span> <small data-i18n="set.topHint">Keep D4 Companion above the game</small></span>
             <span class="switch"><input id="s-top" type="checkbox" /><span></span></span></label>
           <label class="setting"><span><span data-i18n="set.tray">Close button hides to tray</span> <small data-i18n="set.trayHint">Alerts keep running in the background</small></span>

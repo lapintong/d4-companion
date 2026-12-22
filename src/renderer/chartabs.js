@@ -1031,10 +1031,12 @@
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.title')), el('p', { class: 'hint' }, T('cx.gl.hint')),
         el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T('cx.gl.missing'))))),
         sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
-      weightCard(g, st),
-      compareCard(),
-      el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.sum')), el('p', { class: 'hint' }, T('cx.gl.sumHint')), rows.length ? rowsBox(rows) : el('p', { class: 'hint' }, T('cx.recapNone'))),
-      mult.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.mult')), el('p', { class: 'hint' }, T('cx.gl.multHint')), rowsBox(mult)) : null,
+      // two columns side by side in a wide window, one card under the other otherwise
+      el('div', { class: 'cx-cols' },
+        el('div', {}, weightCard(g, st),
+          mult.length ? el('div', { class: 'card-plain cx-late' }, el('h3', {}, T('cx.gl.mult')), el('p', { class: 'hint' }, T('cx.gl.multHint')), rowsBox(mult)) : null),
+        el('div', {}, compareCard(),
+          el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.sum')), el('p', { class: 'hint' }, T('cx.gl.sumHint')), rows.length ? rowsBox(rows) : el('p', { class: 'hint' }, T('cx.recapNone'))))),
       g.effects.length ? el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.cond')), el('p', { class: 'hint' }, T('cx.gl.condHint')), effectsBox(g.effects, { fold: true })) : null];
   }
 

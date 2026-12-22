@@ -7,6 +7,7 @@ const on = (channel) => (cb) => {
 };
 
 contextBridge.exposeInMainWorld('d4', {
+  theme: process.argv.includes('--d4-theme=light') ? 'light' : 'dark', // at launch; later changes come with the settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   testNotification: () => ipcRenderer.invoke('notify:test'),

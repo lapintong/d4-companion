@@ -19,6 +19,14 @@ Technical notes for D4 Companion. For what the app does and how to install it, s
 Every label goes through `src/i18n.js` and needs an English and a French entry, with the game's official French names.
 `test/i18n.test.js` checks this.
 
+## Colours and window sizes
+
+- Colours are the variables at the top of `src/renderer/styles.css`: a dark block and a light block. Never write a fixed colour
+  in a rule or in JavaScript, except in what is drawn like the game (trees, boards, talisman), which stays dark in both modes.
+- The capture overlay is always dark: it never gets `data-theme`.
+- Wide windows: see "wide windows" at the end of `styles.css`. From 2200 px, `--zoom` enlarges the page. Code that mixes mouse
+  positions with sizes in pixels inside a page must undo it, as `.cx-port` does.
+
 ## Where things live
 
 | Part | Code |
