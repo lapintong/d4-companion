@@ -21,6 +21,7 @@
       <button class="tab" data-tab="naner" role="tab" data-i18n="tab.naner">Patch Notes for Naner</button>
       <button class="tab" data-tab="tiers" role="tab" data-i18n="tab.tiers">Season Tiers S</button>
       <button class="tab" data-tab="loot" role="tab"><span data-i18n="tab.loot">Loot Filter Generator</span> <span class="exp-badge" data-i18n="lf.exp">Experimental</span></button>
+      <button class="tab" data-tab="chars" role="tab" data-i18n="tab.chars">Characters import</button>
     </nav>
     <div class="clocks">
       <span><i data-i18n="clock.local">Local</i> <b id="clock-local">--:--:--</b></span>
@@ -304,6 +305,28 @@
       </div>
     </section>
 
+    <!-- ===================== CHARACTERS IMPORT ===================== -->
+    <section id="tab-chars" class="panel">
+      <div class="ch-layout">
+        <div class="card-plain">
+          <h3 data-i18n="ch.title">Characters import</h3>
+          <p class="hint" data-i18n="ch.hint"></p>
+          <div class="ct-choices ch-choices">
+            <button id="ch-new" class="ct-choice" type="button">
+              <span class="ct-ico">+</span>
+              <span><b data-i18n="ch.new">Capture a new character</b><small data-i18n="ch.newSub"></small></span>
+            </button>
+            <button id="ch-edit" class="ct-choice" type="button">
+              <span class="ct-ico">✎</span>
+              <span><b data-i18n="ch.edit">Edit an existing character</b><small id="ch-edit-sub"></small></span>
+            </button>
+          </div>
+          <div id="ch-list" class="ch-list"></div>
+        </div>
+        <div id="ch-main"></div>
+      </div>
+    </section>
+
     <!-- ===================== SETTINGS ===================== -->
     <section id="tab-settings" class="panel">
       <div class="settings-grid">
@@ -368,6 +391,7 @@
   </main>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="ch-pop" class="uq-pop ch-pop" role="tooltip" hidden></div>
   <div id="uq-pop" class="uq-pop" role="tooltip" hidden></div>
 
   <!-- calibration dialog -->
@@ -420,6 +444,9 @@
   <script src="../tierlist.js"></script>
   <script src="../lootfilter-data.js"></script>
   <script src="../lootfilter.js"></script>
+  <script src="../itemdb.js"></script>
+  <script src="../itemread.js"></script>
   <script src="app.js"></script>
+  <script src="characters.js"></script>
 </body>
 </html>

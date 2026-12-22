@@ -2,7 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const {
   app, BrowserWindow, ipcMain, Notification, globalShortcut, Tray, Menu,
-  nativeImage, desktopCapturer, screen, nativeTheme, net, shell,
+  nativeImage, desktopCapturer, screen, nativeTheme, net, shell, clipboard,
 } = require('electron');
 const { spawn } = require('child_process');
 const S = require('./src/schedule.js');
@@ -12,6 +12,9 @@ const TT = require('./src/tooltips.js');
 const Timers = require('./src/timers.js');
 const VendorRead = require('./src/vendorread.js');
 const OCR = require('./src/ocr.js');
+const GearCapture = require('./src/gearcapture.js');
+const CharStore = require('./src/charstore.js');
+const CharExport = require('./src/charexport.js');
 const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
@@ -473,6 +476,7 @@ function stopVendorWait() {
 
 // The dialog is open: offer the in-game hotkey. Returns the key, or null if it can't be registered.
 ipcMain.handle('vendor:wait', () => {
+  stopCharWait();
   stopVendorWait();
   try {
     if (globalShortcut.isRegistered(VENDOR_KEY)) globalShortcut.unregister(VENDOR_KEY);
@@ -498,6 +502,152 @@ ipcMain.handle('vendor:capture', async () => {
   showWindow();
   return res;
 });
+
+// ---------------------------------------------------------------------------------------
+// Characters import: screenshots of the character screen and of each item's tooltip
+// ---------------------------------------------------------------------------------------
+const CHAR_KEY = 'F9';
+let charWaiting = null; // 'char' | 'item' while the capture key is armed
+let charBusy = false;
+let charStore = null;
+const chars = () => (charStore = charStore || CharStore.open(path.join(app.getPath('userData'), 'characters')));
+
+// Full-size screenshot of the display the mouse is on, with the mouse position in its pixels.
+async function captureGame() {
+  const at = screen.getCursorScreenPoint();
+  const d = screen.getDisplayNearestPoint(at);
+  const scale = d.scaleFactor || 1;
+  const width = Math.round(d.size.width * scale);
+  const height = Math.round(d.size.height * scale);
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
+  const src = sources.find((s) => s.display_id === String(d.id)) || sources[0];
+  if (!src || src.thumbnail.isEmpty()) return null;
+  const s = src.thumbnail.getSize();
+  const cursor = { x: ((at.x - d.bounds.x) / d.bounds.width) * s.width, y: ((at.y - d.bounds.y) / d.bounds.height) * s.height };
+  return { img: src.thumbnail, cursor };
+}
+
+async function captureChar(kind, onShot) {
+  let shot = null;
+  try { shot = await captureGame(); } catch (e) { console.error(e); }
+  if (!shot) return { kind, error: tr('calib.err.capture') };
+  if (onShot) onShot(); // the picture is taken: the player can move the mouse again
+  try {
+    const cache = path.join(app.getPath('userData'), 'ocr-cache');
+    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache) : await GearCapture.readItem(shot.img, shot.cursor, cache);
+    return { kind, ...res };
+  } catch (e) {
+    console.error('character capture failed', e);
+    return { kind, error: tr('ch.err.ocr') };
+  }
+}
+
+function stopCharWait() {
+  if (!charWaiting) return;
+  charWaiting = null;
+  globalShortcut.unregister(CHAR_KEY);
+  applyHotkeys(); // F9 may also be one of the Pit hotkeys
+}
+
+// Arms the in-game capture key for one kind of capture. Returns the key, or null if it can't be used.
+ipcMain.handle('chars:wait', (_e, kind, backToGame, note) => {
+  kind = kind === 'char' ? 'char' : 'item';
+  stopVendorWait();
+  stopCharWait();
+  try {
+    if (globalShortcut.isRegistered(CHAR_KEY)) globalShortcut.unregister(CHAR_KEY);
+    const ok = globalShortcut.register(CHAR_KEY, async () => {
+      if (charBusy) return;
+      charBusy = true;
+      try {
+        stopCharWait();
+        const res = await captureChar(kind, () => send('chars:capturing', { kind }));
+        showWindow();
+        send('chars:result', res);
+      } finally { charBusy = false; }
+    });
+    charWaiting = ok ? kind : null;
+    if (ok && backToGame && win) {
+      win.minimize();
+      if (note && Notification.isSupported()) new Notification({ title: String(note.title), body: String(note.body), icon: iconPath, silent: true }).show();
+    }
+    return ok ? CHAR_KEY : null;
+  } catch { return null; }
+});
+ipcMain.handle('chars:cancel', () => { stopCharWait(); return true; });
+
+// Button: minimise, leave 5 s to go back to the game, then capture.
+ipcMain.handle('chars:capture', async (_e, kind) => {
+  if (charBusy) return { kind, error: tr('ch.err.busy') };
+  charBusy = true;
+  try {
+    stopCharWait();
+    if (win) win.minimize();
+    await new Promise((r) => setTimeout(r, 5000));
+    return await captureChar(kind === 'char' ? 'char' : 'item', () => showWindow());
+  } finally { charBusy = false; showWindow(); }
+});
+
+const safely = (fn) => (_e, ...args) => { try { return fn(...args); } catch (e) { console.error('character store', e); return { error: tr('ch.err.save') }; } };
+ipcMain.handle('chars:list', safely(() => chars().list()));
+ipcMain.handle('chars:pictures', safely((id) => chars().pictures(id)));
+ipcMain.handle('chars:save', safely((patch) => chars().save(patch)));
+ipcMain.handle('chars:setItem', safely((id, slot, item, image) => chars().setItem(id, slot, item, image)));
+ipcMain.handle('chars:remove', safely((id) => chars().remove(id)));
+ipcMain.handle('chars:sites', () => CharExport.SITES);
+
+// D4 Companion (web) wants the id of one of its guides: take its first one for the class, as listed now.
+async function webGuide(className) {
+  try {
+    const ctl = AbortSignal.timeout(6000);
+    const res = await net.fetch('https://joaopmanso.github.io/d4companion/data/guides.json', { signal: ctl });
+    const g = res.ok && (await res.json()).guides.find((x) => x.className === className);
+    if (g) return String(g.id);
+  } catch (e) { console.error('guide list not available', e.message); }
+  return `${{ barbarian: 'ancients', druid: 'lightning-storm', necromancer: 'blood-wave', paladin: 'blessed-shield', rogue: 'arrow-storms', sorcerer: 'ball-lightning', spiritborn: 'evade', warlock: 'apocalypse' }[className.toLowerCase()]}-${className.toLowerCase()}-endgame-standard-build`;
+}
+
+// Writes the site's file(s) under Downloads, then opens the site in the default browser.
+ipcMain.handle('chars:export', async (_e, id, siteId) => {
+  const site = CharExport.SITES.find((s) => s.id === siteId);
+  if (!site) return { error: tr('ch.err.export') };
+  try {
+    const c = chars().get(id);
+    const dir = path.join(app.getPath('downloads'), 'D4 Companion');
+    const base = `${(c.name || 'character').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${site.id}`;
+    fs.mkdirSync(dir, { recursive: true });
+    let target;
+    let copied = false;
+    if (site.mode === 'shots') {
+      target = path.join(dir, base);
+      fs.mkdirSync(target, { recursive: true });
+      // only this export's own pictures from an earlier run are replaced
+      for (const f of fs.readdirSync(target)) if (/^\d\d-[a-z0-9]+\.jpg$/.test(f)) fs.rmSync(path.join(target, f));
+      let n = 0;
+      for (const slot of CharExport.slotsOf(c)) {
+        const from = chars().file(id, `item-${slot}`);
+        if (fs.existsSync(from)) fs.copyFileSync(from, path.join(target, `${String(++n).padStart(2, '0')}-${slot}.jpg`));
+      }
+      if (!n) return { error: tr('ch.err.noShots') };
+    } else {
+      let text;
+      if (site.id === 'd4cweb') text = CharExport.d4cweb(c, chars().pictures(id).items, await webGuide(CharExport.CLASS_NAME[c.cls]));
+      else if (site.id === 'dmgcalc') text = CharExport.dmgcalc(c);
+      else text = CharExport.sheet(c);
+      target = path.join(dir, `${base}.${site.mode === 'sheet' ? 'txt' : 'json'}`);
+      fs.writeFileSync(target, text);
+      if (site.mode === 'paste') { clipboard.writeText(text); copied = true; }
+    }
+    lastExport = target;
+    await shell.openExternal(site.url);
+    return { file: target, copied, mode: site.mode, name: site.name };
+  } catch (e) {
+    console.error('export failed', e);
+    return { error: tr('ch.err.export') };
+  }
+});
+let lastExport = null;
+ipcMain.handle('chars:showExport', () => { if (lastExport) shell.showItemInFolder(lastExport); return true; });
 
 // ---------------------------------------------------------------------------------------
 // Updates: compare with the latest GitHub release, then run its installer (installed copy)

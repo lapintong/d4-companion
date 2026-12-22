@@ -83,7 +83,11 @@
     renderPatchNotes();
     renderTiers();
     renderLoot();
+    document.dispatchEvent(new Event('d4:language'));
   }
+
+  // what characters.js (Characters import tab) shares with the rest of the app
+  window.D4App = { T, toast, chime, statText, lang: () => (settings && settings.language) || 'en', openTab: (id) => $(`.tab[data-tab="${id}"]`).click() };
 
   // -------------------------------------------------------------------------------------
   // tabs
@@ -227,7 +231,7 @@
     vendor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.500a3 3 0 0 1 6 0V8"/><circle cx="12" cy="14" r="1.400" fill="currentColor"/></svg>',
     custom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/></svg>',
   };
-  $$('.ct-ico').forEach((el) => { el.innerHTML = TIMER_ICONS[el.dataset.icon]; });
+  $$('.ct-ico[data-icon]').forEach((el) => { el.innerHTML = TIMER_ICONS[el.dataset.icon]; });
   const timers = () => settings.timers || [];
   const saveTimers = (list) => save({ timers: list });
   let timerRefs = {};

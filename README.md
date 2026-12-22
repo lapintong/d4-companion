@@ -61,6 +61,16 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
   author's own filter when Mobalytics publishes one. Rule names follow the app language (EN/FR). The code format comes
   from community work on in-game exports, so a game patch can break it. Data lives in `src/lootfilter-data.js`
   (stat ids and official EN/FR names from Wowhead, variants read from the guides); refresh it with the tier list.
+- **Characters import**: turns screenshots of your character page and gear into a character sheet. Capture the character
+  page (name, title, attributes, weapon damage, toughness), then hover each piece in turn, from the helm to the weapons,
+  and press F9 in the game (or use the button and its 5 s delay). Each piece is read, compared with the official EN/FR
+  names (uniques, aspects, stats) and shown for you to confirm, edit or capture again before the next one. The character
+  is then displayed with its gear (hover a piece for its stats), a card per piece and the total of each stat. **Export**
+  saves a file in Downloads/D4 Companion and opens the site: D4 Companion (web), D4 Damage Calc and AusCraft Theorycraft
+  can load it; Maxroll, D4Builds and Mobalytics have no character import, so they get a text sheet to copy from.
+  Paragon, skills and charms are not captured. Characters are stored in `characters/` in the app's data folder. Capture
+  is in `src/gearcapture.js`, parsing in `src/itemread.js`, exports in `src/charexport.js`. Refresh the official names
+  each season with `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`, which rewrites `src/itemdb.js`.
 - Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
 - **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
   instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run
@@ -118,5 +128,7 @@ No third-party source code is copied into this repository. The loot filter forma
 community projects [d4-lootfilter-codec](https://github.com/alcaras/d4-lootfilter-codec),
 [diablo4-loot-filter-viewer](https://github.com/fnuecke/diablo4-loot-filter-viewer) and
 [diablo4-lootfilter-generator](https://github.com/Freitag47/diablo4-lootfilter-generator) (the encoder here is our own);
-unique and talisman set ids come from the latter's data files (MIT, built from D4LootBench and d4data). The event schedule rules are facts taken from the community
+unique and talisman set ids come from the latter's data files (MIT, built from D4LootBench and d4data). The official
+stat, aspect, unique and rune texts in `src/itemdb.js` are generated from the data files of
+[Diablo4Companion](https://github.com/josdemmers/Diablo4Companion) (MIT, © its authors; the game texts belong to Blizzard). The event schedule rules are facts taken from the community
 RadMage Diablo IV tracker; no code from it is used.

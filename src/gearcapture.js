@@ -1,0 +1,212 @@
+/*
+ * Reads the character screen and item tooltips from a Diablo IV screenshot (main process).
+ *
+ * The interface scales with the screen's height, so every distance here is a share of it. The character
+ * panel is against the right edge of the screen; an equipped item's tooltip opens just left of the item.
+ *  - readCharacter: crops the character part of the panel, then reads its name and main stats;
+ *  - readItem: looks left of the mouse for the "Item Power" line, crops the tooltip around it, and reads
+ *    it again enlarged, noting the bullet in front of each line (see itemread.js for what they mean).
+ */
+const fs = require('fs');
+const { nativeImage } = require('electron');
+const OCR = require('./ocr.js');
+const R = require('./itemread.js');
+
+const PANEL = { w: 0.642, top: 0, h: 0.62 }; // character part of the panel: name, stats, worn items
+const TIP = { left: 0.024, right: 0.322, above: 0.16 }; // tooltip around the start of its item power line
+const DEBUG = process.env.D4_OCR_DEBUG;
+const debug = (name, img) => { if (DEBUG) fs.writeFileSync(`${DEBUG}/${name}.png`, img.toPNG()); };
+
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+function cropTo(img, x0, y0, x1, y1) {
+  const { width, height } = img.getSize();
+  const a = Math.round(clamp(x0, 0, width - 2)), b = Math.round(clamp(y0, 0, height - 2));
+  const c = Math.round(clamp(x1, a + 2, width)), d = Math.round(clamp(y1, b + 2, height));
+  return { img: img.crop({ x: a, y: b, width: c - a, height: d - b }), x: a, y: b };
+}
+
+// Coloured text on a dark, textured panel -> dark text on white. The brightest colour channel is used so
+// that orange, blue and red text come out as clear as white text.
+function ink(img, scale) {
+  const s = img.getSize();
+  const big = scale === 1 ? img : img.resize({ width: Math.round(s.width * scale), height: Math.round(s.height * scale), quality: 'best' });
+  const { width, height } = big.getSize();
+  const px = Buffer.from(big.toBitmap()); // BGRA
+  const bright = new Uint8Array(width * height);
+  const colour = new Int16Array(width * height); // red minus blue: > 0 for orange marks
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+    const v = Math.max(px[i], px[i + 1], px[i + 2]);
+    bright[j] = v;
+    colour[j] = px[i + 2] - px[i];
+    const out = 255 - clamp(Math.round((v - 70) * 1.7), 0, 255); // the panel's texture stays under 70
+    px[i] = out; px[i + 1] = out; px[i + 2] = out; px[i + 3] = 255;
+  }
+  return { img: nativeImage.createFromBitmap(px, { width, height }), bright, colour, width, height };
+}
+
+const jpeg = (img, maxH) => {
+  const { height } = img.getSize();
+  const out = maxH && height > maxH ? img.resize({ height: maxH, quality: 'best' }) : img;
+  return `data:image/jpeg;base64,${out.toJPEG(88).toString('base64')}`;
+};
+
+// ---- character screen ----
+function panelBox(img) {
+  const { width, height } = img.getSize();
+  return { x: width - PANEL.w * height, y: 0, w: PANEL.w * height, h: PANEL.h * height };
+}
+
+const STAT_WORDS = [['strength', /strength|^force/], ['intelligence', /intelligence/], ['willpower', /willpower|volonte/], ['dexterity', /dexterity|dexterite/], ['toughness', /toughness|robustesse|resistance globale/], ['weaponDamage', /weapon damage|degats (de l'|d')arme|degats des armes|puissance d'attaque/]];
+
+/** lines of the panel's left column -> { names (candidates), title, stats }. Coordinates are shares of the panel's width. */
+function parseCharacter(lines, width) {
+  const ls = lines.map((l) => ({ ...l, p: R.plain(l.text) })).sort((a, b) => a.bbox.y0 - b.bbox.y0);
+  const stats = {};
+  const value = (t) => { const m = t.replace(/[oO]/g, '0').match(/\d[\d.,\s\u00a0\u202f]*/); return m ? Number(m[0].replace(/\D/g, '')) : null; };
+  for (const [id, re] of STAT_WORDS) {
+    const l = ls.find((x) => re.test(x.p.replace(/^[^a-z]+/, '')));
+    if (!l) continue;
+    // the number is on the same row, or on the row below (Weapon Damage, Toughness)
+    const h = l.bbox.y1 - l.bbox.y0;
+    const after = l.text.slice(l.text.search(/\p{L}{4}/u));
+    const near = /\d/.test(after) ? { text: after } : ls.find((x) => x !== l && /\d/.test(x.text) && !/[a-z]{4}/.test(x.p) && x.bbox.y0 > l.bbox.y0 - h * 0.6 && x.bbox.y0 < l.bbox.y1 + 1.2 * h);
+    // a row with only a number has an icon on its left, which can read as a digit
+    const inner = near && near.words && !/[a-z]{4}/.test(near.p || '') ? near.words.filter((w) => w.x1 > 0.13 * width && w.x0 > 0.09 * width).map((w) => w.text).join(' ') : '';
+    const n = near && value(inner || near.text);
+    if (n) stats[id] = n;
+  }
+  // the name (capitals) is the first line of the column; the title is under it
+  const head = ls.filter((l) => l.bbox.y0 > 0.1 * width && l.bbox.y1 < 0.24 * width);
+  const names = head.flatMap((l) => nameIn(l.text));
+  const title = head.map((l) => l.text.replace(/[^\p{L}\p{M}' -]/gu, ' ').split(/\s+/).filter((w) => /^(\p{Lu}?[\p{Ll}'-]{3,}|\p{Lu}\p{Ll}{2}|of|the|de|du|des|la|le)$/u.test(w)).join(' ')).find((t) => /^\p{Lu}\p{Ll}{2}/u.test(t)) || '';
+  return { names, title, stats };
+}
+const nameIn = (t) => (t.match(/[\p{Lu}\p{N}]{3,}/gu) || []).filter((w) => /\p{L}{3}/u.test(w));
+
+async function readCharacter(img, cache) {
+  const b = panelBox(img);
+  const panel = cropTo(img, b.x, b.y, b.x + b.w, b.y + b.h).img;
+  debug('panel', panel);
+  const W = panel.getSize().width;
+  const col = cropTo(panel, 0.035 * W, 0.09 * W, 0.335 * W, 0.97 * W);
+  const k = clamp(700 / col.img.getSize().width, 1, 4);
+  const big = ink(col.img, k);
+  debug('panel-text', big.img);
+  let best = null;
+  for (const psm of ['6', '11']) {
+    const lines = (await OCR.readLines(big.img.toPNG(), cache, psm)).map((l) => ({
+      text: l.text, confidence: l.confidence, words: l.words.map((w) => ({ text: w.text, x0: w.bbox.x0 / k + col.x, x1: w.bbox.x1 / k + col.x })),
+      bbox: { x0: l.bbox.x0 / k + col.x, x1: l.bbox.x1 / k + col.x, y0: l.bbox.y0 / k + col.y, y1: l.bbox.y1 / k + col.y },
+    }));
+    if (DEBUG) console.log('panel', psm, lines.map((l) => `${Math.round(l.bbox.y0)}:${l.text}`).join(' | '));
+    const c = parseCharacter(lines, W);
+    if (!best) best = c;
+    else best = { names: [...best.names, ...c.names], title: best.title || c.title, stats: { ...c.stats, ...best.stats } };
+  }
+  // one more look at the name alone: it is what matters most
+  try {
+    const n = ink(cropTo(panel, 0.04 * W, 0.128 * W, 0.32 * W, 0.182 * W).img, k * 1.3);
+    debug('panel-name', n.img);
+    const [l] = await OCR.readLines(n.img.toPNG(), cache, '7');
+    if (DEBUG) console.log('name', l && l.text, l && l.confidence);
+    if (l) best.names.push(...nameIn(l.text));
+  } catch (e) { console.error('name OCR failed', e); }
+  // the reading seen most often, then the longest
+  const count = (n) => best.names.filter((x) => x === n).length;
+  const name = [...best.names].sort((x, y) => count(y) - count(x) || y.length - x.length)[0] || '';
+  return { name: R.titleCase(name), title: best.title, stats: best.stats, found: Object.keys(best.stats).length > 0, image: jpeg(panel, 900) };
+}
+
+// ---- item tooltip ----
+/** Describes the mark in the bullet column beside a text line: size in line heights, and its kind. */
+function bulletAt(im, x0, x1, y0, y1, lineH) {
+  let minX = Infinity, maxX = -1, minY = Infinity, maxY = -1, n = 0, warm = 0;
+  for (let y = Math.max(0, y0); y < Math.min(im.height, y1); y++) {
+    for (let x = Math.max(0, x0); x < Math.min(im.width, x1); x++) {
+      const j = y * im.width + x;
+      if (im.bright[j] < 105) continue;
+      n++;
+      if (im.colour[j] > 90) warm++;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+  }
+  if (n < 0.012 * lineH * lineH) return null;
+  const w = (maxX - minX + 1) / lineH, h = (maxY - minY + 1) / lineH;
+  if (h > 1.9 || w < 0.08) return null; // a frame or a rule, not a bullet
+  return { w: +w.toFixed(2), h: +h.toFixed(2), warm: warm / n > 0.5, big: Math.min(w, h) > 0.5, gem: Math.min(w, h) > 1 };
+}
+
+const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+
+async function findPowerLine(region, scale, cache) {
+  const im = ink(region.img, scale);
+  debug('search', im.img);
+  for (const psm of ['11', '6', '4']) {
+    const lines = await OCR.readLines(im.img.toPNG(), cache, psm);
+    if (DEBUG) console.log('search', psm, lines.map((l) => l.text).join(' | '));
+    const hits = lines.filter((l) => R.isPowerLine(l.text));
+    if (!hits.length) continue;
+    // several tooltips (an item compared with the worn one): the closest to the mouse, i.e. the rightmost
+    const hit = hits.sort((a, b) => b.bbox.x0 - a.bbox.x0)[0];
+    const w = (hit.words || []).find((x) => /\d{2}/.test(x.text)) || hit;
+    return { x: region.x + w.bbox.x0 / scale, y: region.y + hit.bbox.y0 / scale };
+  }
+  return null;
+}
+
+/** cursor: mouse position in the image's pixels, or null. */
+async function readItem(img, cursor, cache) {
+  debug('screen', img);
+  const { width, height: H } = img.getSize();
+  const inPanel = cursor && cursor.x > width - PANEL.w * H && cursor.y < PANEL.h * H;
+  const areas = [];
+  if (inPanel) areas.push(cropTo(img, cursor.x - 0.46 * H, 0, cursor.x - 0.015 * H, H));
+  areas.push(cropTo(img, width - 1.25 * H, 0, width, H));
+  let at = null;
+  for (const a of areas) { at = await findPowerLine(a, clamp(1700 / H, 1, 2.2), cache); if (at) break; }
+  if (!at) return { item: null, image: jpeg(areas[0].img, 900) };
+
+  const tip = cropTo(img, at.x - TIP.left * H, at.y - TIP.above * H, at.x + TIP.right * H, H);
+  debug('tip', tip.img);
+  const textX = at.x - tip.x; // where the name, type and item power start
+  const scale = clamp(2900 / H, 1.2, 3.2);
+  const im = ink(tip.img, scale);
+  // The bullets sit between textX and the indented stats: they are measured, then wiped so that OCR
+  // doesn't turn them into letters. Item name, type and power start at textX and are read separately.
+  debug('tip-text', im.img);
+  const cut = (at.y - tip.y + 0.022 * H) * scale;
+  const head = cropTo(im.img, 0, 0, (textX + 0.235 * H) * scale, cut); // the item's picture is on the right
+  const bodyX = (textX + 0.0145 * H) * scale;
+  const headLines = await OCR.readLines(head.img.toPNG(), cache, '6');
+  // two readings of the stats: with their indent cut off (cleanest), and whole for the base values
+  const whole = await OCR.readLines(cropTo(im.img, 0, cut, im.width, im.height).img.toPNG(), cache, '6');
+  const inner = await OCR.readLines(cropTo(im.img, bodyX, cut, im.width, im.height).img.toPNG(), cache, '6');
+  const shift = (l, dx, dy) => ({ text: l.text, confidence: l.confidence, bbox: { x0: l.bbox.x0 + dx, x1: l.bbox.x1 + dx, y0: l.bbox.y0 + dy, y1: l.bbox.y1 + dy } });
+  const lineH = median(inner.map((l) => l.bbox.y1 - l.bbox.y0).concat(0.022 * H * scale)) || 0.022 * H * scale;
+  const rows = [];
+  for (const l0 of inner) {
+    const l = shift(l0, bodyX, cut);
+    const mid = (l.bbox.y0 + l.bbox.y1) / 2;
+    const off = (x) => Math.abs((x.bbox.y0 + x.bbox.y1) / 2 - mid);
+    const w = whole.map((x) => shift(x, 0, cut)).filter((x) => off(x) < 0.6 * lineH).sort((p, q) => off(p) - off(q))[0];
+    // base values ("1,838 Damage Per Second") start at the left edge: the cut-off copy lost their first digits
+    const flush = w && R.isBase(w.text);
+    const icon = flush ? null : bulletAt(im, Math.round((textX - 0.004 * H) * scale), Math.round(bodyX - 0.001 * H * scale), Math.round(l.bbox.y0 - 0.15 * lineH), Math.round(l.bbox.y0 + 1.1 * lineH), lineH);
+    rows.push({ text: flush ? w.text : l.text, bbox: l.bbox, icon });
+  }
+  if (DEBUG) for (const r of rows) console.log(Math.round(r.bbox.y0), JSON.stringify(r.icon), r.text);
+  const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...rows]);
+  const ends = rows.filter((r) => R.isFooter(r.text));
+  const last = ends[ends.length - 1] || rows[rows.length - 1];
+  const lastY = last ? last.bbox.y1 / scale + 0.012 * H : tip.img.getSize().height;
+  const image = cropTo(tip.img, 0, 0, tip.img.getSize().width, lastY).img;
+  return { item, image: jpeg(image), panel: inPanel ? slotPoint(cursor, width, H) : null };
+}
+
+// Mouse position as shares of the character picture: where the item is worn.
+function slotPoint(cursor, width, H) {
+  return { x: clamp((cursor.x - (width - PANEL.w * H)) / (PANEL.w * H), 0, 1), y: clamp(cursor.y / (PANEL.h * H), 0, 1) };
+}
+
+module.exports = { readCharacter, readItem, parseCharacter, PANEL };
