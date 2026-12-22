@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="overlay.css" />
 </head>
-<body class="ov-body">
+<body class="ov-body ar-body">
   <div class="ar-dim" data-dim="top"></div>
   <div class="ar-dim" data-dim="bottom"></div>
   <div class="ar-dim" data-dim="left"></div>
@@ -16,17 +16,20 @@
     <div class="ar-edge n" data-grab="n"></div><div class="ar-edge s" data-grab="s"></div><div class="ar-edge w" data-grab="w"></div><div class="ar-edge e" data-grab="e"></div>
     <div class="ar-knob nw" data-grab="nw"></div><div class="ar-knob ne" data-grab="ne"></div><div class="ar-knob sw" data-grab="sw"></div><div class="ar-knob se" data-grab="se"></div>
     <div id="ar-move" class="ar-move" data-grab="move"></div>
-    <div id="ar-count" class="ar-count" hidden></div>
   </div>
   <div id="ar-box" class="ar-box">
     <h3 id="ar-title"></h3>
     <p id="ar-how"></p>
     <p id="ar-key" class="hint"></p>
+    <div id="ar-count" class="ar-count" hidden></div>
     <div class="ar-actions">
       <button id="ar-go" class="btn primary" type="button"></button>
       <button id="ar-cancel" class="btn" type="button"></button>
     </div>
-    <button id="ar-usual" class="btn small ghost" type="button"></button>
+    <div class="ar-more">
+      <button id="ar-edit" class="btn small" type="button"></button>
+      <button id="ar-usual" class="btn small ghost" type="button"></button>
+    </div>
   </div>
   <script src="../i18n.js"></script>
   <script src="area.js"></script>

@@ -12,7 +12,7 @@
   let view = { name: 'home' }; // home | choose | reading | result
   let said = null; // { text, bad } about the last capture
   let next = null; // what to offer after a capture: { id, rest }
-  let look = { scale: 1, opacity: 0.95, folded: false };
+  let look = { scale: 1, opacity: 1, folded: false };
 
   const T = (k, v) => D4I18n.t(lang, k, v);
   const L = (t) => (Array.isArray(t) ? t[lang === 'fr' ? 1 : 0] || t[0] : t || '');
@@ -230,7 +230,6 @@
   handle($('#ov-corner'), 'size');
   function dress() {
     document.documentElement.style.zoom = look.scale;
-    box.style.opacity = look.opacity;
     box.classList.toggle('folded', look.folded);
     $('#ov-size').value = Math.round(look.scale * 100);
     $('#ov-size-v').textContent = `${Math.round(look.scale * 100)}%`;

@@ -23,6 +23,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 
 - Colours are the variables at the top of `src/renderer/styles.css`: a dark block and a light block. Never write a fixed colour
   in a rule or in JavaScript, except in what is drawn like the game (trees, boards, talisman), which stays dark in both modes.
+- Nothing see-through or as large as the screen may stay over the game: Windows then blends it with every image and Diablo IV lags. See the top of `src/overlay.js`. The main window also slows down (`calm` in app.js) while the overlay is open.
 - The capture overlay is always dark: it never gets `data-theme`.
 - Wide windows: see "wide windows" at the end of `styles.css`. From 2200 px, `--zoom` enlarges the page. Code that mixes mouse
   positions with sizes in pixels inside a page must undo it, as `.cx-port` does.
@@ -47,7 +48,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Damage simulation | `simulate` in `src/buildstats.js`, shown by `damageCard` in `chartabs.js`. Each skill's own damage at rank 1 is `w` in `src/treedb.js`, [hit, over time] in % of the weapon's, from `hitsOf` in `build/make-treedb.js` (`HITS` for those the formulas don't give). It needs the clone's `json/enUS_Text/meta/StringList` and `json/base/meta/GameBalance` |
 | Full Paragon tree | `src/paragontree.js`: finds how the boards join from the gates bought on both sides, the shortest way to a node, where a board can move. `viewer` in `chartabs.js` is the zoom and drag shared with the full skill tree |
 | Look of the trees and boards | `src/renderer/gamelook.js` draws them on a canvas; icons are cut from the player's screenshots (`shot-<key>-<n>.jpg` in the character's folder, what each one shows is in `shots` of `character.json`, see `keepShot` in `src/charstore.js`). Never ship the game's icons |
-| Capture overlay test | `test/e2e/overlay.js`: real mouse, on Windows through the "Test the capture overlay on Windows" workflow (Actions tab). Run it after any change to `src/overlay.js` |
+| Capture overlay test | `test/e2e/overlay.js`: real mouse, on Windows through the "Test the capture overlay on Windows" workflow (Actions tab). Run it after any change to `src/overlay.js`. It also fails when something large or see-through stays over the game |
 | Capture overlay | `src/overlay.js` (windows, dragging, area selector, F9), `src/renderer/overlay.*` and `src/renderer/area.*` (pages), `src/capturetargets.js` (what can be captured, usual areas, merging; also used by the Characters tab) |
 | Updates | `src/updater.js` |
 

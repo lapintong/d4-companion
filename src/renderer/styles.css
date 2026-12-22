@@ -322,6 +322,7 @@ input[type="range"] { accent-color: var(--accent); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(var(--ink) / 0.1); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+html.calm *, html.calm *::before, html.calm *::after { animation-play-state: paused !important; } /* the player is in the game */
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* language picker */

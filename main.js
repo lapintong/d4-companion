@@ -53,7 +53,7 @@ const DEFAULTS = {
     preview: null, // data URL of the reference crop (for the UI)
     runs: [], // [{ms, at, tier}]
   },
-  overlay: { scale: 1, opacity: 0.95, areas: {} }, // capture overlay: also x, y, width, height once moved; see src/overlay.js
+  overlay: { scale: 1, opacity: 1, areas: {} }, // capture overlay: also x, y, width, height once moved; see src/overlay.js
 };
 
 let settingsFile;
@@ -401,6 +401,7 @@ function pearson(a, b) {
 
 async function detectTick() {
   if (detectBusy) return;
+  if (overlay && overlay.inUse()) return; // each look is a screenshot of the whole screen, which the game feels
   const p = settings.pit;
   if (!p.autoDetect || !p.region || !p.signature) return;
   detectBusy = true;

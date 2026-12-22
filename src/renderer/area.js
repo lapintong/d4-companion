@@ -1,20 +1,25 @@
 /* global D4I18n */
-// Area selector of the capture overlay: a frame to adjust over the game, with Capture and Cancel.
+// Area selector of the capture overlay. The same page is the small panel beside the area (Capture, Cancel) and, with
+// #edit, the frame to adjust over the whole screen.
 (() => {
   'use strict';
   const api = window.d4;
   const $ = (s) => document.querySelector(s);
-  const frame = $('#ar-frame'), panel = $('#ar-box'), go = $('#ar-go'), count = $('#ar-count');
+  const frame = $('#ar-frame'), panel = $('#ar-box'), go = $('#ar-go'), count = $('#ar-count'), editBtn = $('#ar-edit'), usualBtn = $('#ar-usual');
+  const editing = location.hash === '#edit';
+  document.body.classList.add(editing ? 'ar-edit' : 'ar-panel');
   const MIN = 60;
   let lang = 'en';
   let info = null;
-  let r = null; // the area, in pixels of this window
+  let r = null; // the area, in pixels of this window (when editing)
   let grab = null;
   let timer = null;
   const T = (k, v) => D4I18n.t(lang, k, v);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const px = (a) => ({ x: a.x * innerWidth, y: a.y * innerHeight, w: a.w * innerWidth, h: a.h * innerHeight });
   const put = (e, x, y, w, h) => Object.assign(e.style, { left: `${x}px`, top: `${y}px`, ...(w !== undefined && { width: `${Math.max(0, w)}px`, height: `${Math.max(0, h)}px` }) });
+  const keep = () => api.areaBox({ x: r.x / innerWidth, y: r.y / innerHeight, w: r.w / innerWidth, h: r.h / innerHeight });
+  const height = () => { if (!editing) api.areaHeight(panel.offsetHeight); }; // the window takes the panel's size
 
   function draw() {
     const W = innerWidth, H = innerHeight;
@@ -29,20 +34,13 @@
     const w = panel.offsetWidth, h = panel.offsetHeight, gap = 18;
     const x = r.x >= w + 2 * gap ? r.x - w - gap : W - r.x - r.w >= w + 2 * gap ? r.x + r.w + gap : r.x + gap;
     put(panel, x, clamp(r.y + 60, gap, H - h - gap));
-    zones();
-  }
-  // the mouse only stops on these; everywhere else it goes through to the game
-  function zones() {
-    const list = [panel, ...(timer ? [] : document.querySelectorAll('[data-grab]'))].map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
-    api.areaZones(list, !!grab);
   }
 
   document.querySelectorAll('[data-grab]').forEach((e) => {
     e.addEventListener('pointerdown', (ev) => {
-      if (timer || ev.button) return;
+      if (ev.button) return;
       e.setPointerCapture(ev.pointerId);
       grab = { how: e.dataset.grab, x: ev.clientX, y: ev.clientY, r: { ...r } };
-      zones();
     });
     e.addEventListener('pointermove', (ev) => {
       if (!grab) return;
@@ -55,54 +53,51 @@
       }
       draw();
     });
-    const end = () => { if (grab) { grab = null; zones(); } };
+    const end = () => { if (grab) { grab = null; keep(); } };
     e.addEventListener('pointerup', end);
     e.addEventListener('pointercancel', end);
   });
 
-  function capture() {
-    clearInterval(timer);
-    timer = null;
-    api.areaCapture({ x: r.x / innerWidth, y: r.y / innerHeight, w: r.w / innerWidth, h: r.h / innerHeight });
-  }
-  // for something read under the mouse, the button leaves the time to go back to it
+  // An item's details only show while the mouse is on it: leave the time to go back to it.
   function start() {
     if (timer) return;
-    if (!info.hover) { capture(); return; }
+    if (!info.hover) { api.areaCapture(); return; }
     let s = info.seconds;
     count.textContent = s;
     count.hidden = false;
-    go.disabled = true;
+    for (const b of [go, editBtn, usualBtn]) b.disabled = true;
     $('#ar-how').textContent = T('ar.hold', { name: info.label });
-    timer = setInterval(() => { s -= 1; if (s > 0) count.textContent = s; else capture(); }, 1000);
-    zones();
+    timer = setInterval(() => { s -= 1; if (s > 0) count.textContent = s; else { clearInterval(timer); api.areaCapture(); } }, 1000);
+    height();
   }
 
   function words() {
     document.documentElement.lang = lang;
     $('#ar-title').textContent = info.label;
-    $('#ar-how').textContent = info.rest ? T('ar.rest') : T(info.hover ? 'ar.hover' : info.kind === 'skills' ? 'ar.tree' : info.kind === 'talisman' ? 'ar.talisman' : info.kind === 'board' ? 'ar.board' : 'ar.page');
-    $('#ar-key').textContent = info.key ? T(info.hover ? 'ar.keyHover' : 'ar.key', { key: info.key }) : '';
+    $('#ar-how').textContent = editing ? T('ar.editHow') : timer ? T('ar.hold', { name: info.label }) : info.rest ? T('ar.rest') : T(info.hover ? 'ar.hover' : info.kind === 'skills' ? 'ar.tree' : info.kind === 'talisman' ? 'ar.talisman' : info.kind === 'board' ? 'ar.board' : 'ar.page');
+    $('#ar-key').textContent = info.key && !editing ? T(info.hover ? 'ar.keyHover' : 'ar.key', { key: info.key }) : '';
     $('#ar-move').textContent = `✥ ${T('ar.move')}`;
     go.textContent = T('ar.go');
     $('#ar-cancel').textContent = T('ch.cancel');
-    $('#ar-usual').textContent = T('ar.usual');
+    editBtn.textContent = T(editing ? 'ar.done' : 'ar.edit');
+    editBtn.classList.toggle('primary', editing);
+    usualBtn.textContent = T('ar.usual');
+    height();
   }
 
   go.addEventListener('click', start);
   $('#ar-cancel').addEventListener('click', () => { clearInterval(timer); api.areaCancel(); });
-  $('#ar-usual').addEventListener('click', () => { if (!timer) { r = px(info.usual); draw(); } });
-  api.onAreaKey(() => { if (r) capture(); });
-  api.onSettings((s) => { lang = s.language; if (info) { words(); draw(); } });
-  addEventListener('resize', () => { if (r) draw(); });
+  editBtn.addEventListener('click', () => (editing ? api.areaDone() : api.areaEdit()));
+  usualBtn.addEventListener('click', () => { if (editing) { r = px(info.usual); draw(); } api.areaBox(info.usual); });
+  api.onSettings((s) => { lang = s.language; if (info) { words(); if (editing) draw(); } });
+  if (editing) addEventListener('resize', () => { if (info) { r = px(info.area); draw(); } });
   addEventListener('pointerup', () => setTimeout(api.overlayRelease, 0)); // after the click: the game gets the keyboard back
   (async () => {
-    const s = await api.getSettings();
-    lang = s.language;
+    lang = (await api.getSettings()).language;
     info = await api.areaInfo();
     if (!info) return;
     r = px(info.area);
     words();
-    draw();
+    if (editing) draw();
   })();
 })();

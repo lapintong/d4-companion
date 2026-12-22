@@ -1,8 +1,9 @@
-/* capture overlay and its area selector: both are transparent windows above the game */
-html:has(> .ov-body), .ov-body { background: transparent !important; height: 100%; margin: 0; overflow: hidden; user-select: none; }
+/* capture overlay and its area selector: solid windows above the game. Only the page to adjust the area is see-through (see src/overlay.js) */
+html:has(> .ov-body), .ov-body { background: #0d0c12 !important; height: 100%; margin: 0; overflow: hidden; user-select: none; }
+html:has(> .ar-edit), .ar-edit { background: transparent !important; }
 .ov-body [hidden] { display: none !important; }
 
-.ov { position: fixed; inset: 0; display: flex; flex-direction: column; border: 1px solid rgba(229, 56, 59, 0.55); border-radius: 12px; background: #0d0c12; overflow: hidden; font-size: 13px; }
+.ov { position: fixed; inset: 0; display: flex; flex-direction: column; border: 1px solid rgba(229, 56, 59, 0.55); background: #0d0c12; overflow: hidden; font-size: 13px; }
 .ov-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 10px; background: #17151e; border-bottom: 1px solid var(--line2); cursor: move; touch-action: none; }
 .ov-grip { color: var(--muted); }
 .ov-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
@@ -40,7 +41,7 @@ html:has(> .ov-body), .ov-body { background: transparent !important; height: 100
 .ov-foot label { display: grid; grid-template-columns: 84px minmax(0, 1fr) 38px; align-items: center; gap: 8px; }
 .ov-foot input { width: 100%; margin: 0; accent-color: var(--accent); }
 .ov-foot output { text-align: right; font-variant-numeric: tabular-nums; }
-.ov-corner { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--muted) 50% 57%, transparent 57% 68%, var(--muted) 68% 75%, transparent 75%); border-bottom-right-radius: 11px; }
+.ov-corner { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--muted) 50% 57%, transparent 57% 68%, var(--muted) 68% 75%, transparent 75%); }
 .ov.folded .ov-main, .ov.folded .ov-foot, .ov.folded .ov-corner { display: none; }
 
 .ar-dim { position: fixed; background: rgba(0, 0, 0, 0.45); }
@@ -56,8 +57,11 @@ html:has(> .ov-body), .ov-body { background: transparent !important; height: 100
 .ar-frame.at-n .nw, .ar-frame.at-n .ne { top: 2px; } .ar-frame.at-s .sw, .ar-frame.at-s .se { bottom: 2px; }
 .ar-frame.at-w .nw, .ar-frame.at-w .sw { left: 2px; } .ar-frame.at-e .ne, .ar-frame.at-e .se { right: 2px; }
 .ar-move { left: 50%; top: 8px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(13, 12, 18, 0.92); border: 1px solid var(--accent); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: move; }
-.ar-count { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); width: 84px; height: 84px; display: grid; place-items: center; border-radius: 50%; background: rgba(13, 12, 18, 0.9); border: 2px solid var(--accent); font-size: 42px; font-weight: 700; }
-.ar-box { position: fixed; width: 300px; padding: 14px 16px; border-radius: 14px; background: #0d0c12; border: 1px solid rgba(229, 56, 59, 0.6); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); font-size: 13px; line-height: 1.45; }
+.ar-count { margin: 10px auto; width: 84px; height: 84px; display: grid; place-items: center; border-radius: 50%; background: rgba(13, 12, 18, 0.9); border: 2px solid var(--accent); font-size: 42px; font-weight: 700; }
+.ar-box { position: fixed; width: 300px; padding: 14px 16px; border-radius: 14px; background: #0d0c12; border: 1px solid rgba(229, 56, 59, 0.6); font-size: 13px; line-height: 1.45; }
+.ar-more { display: grid; gap: 8px; }
+.ar-panel .ar-box { left: 0; top: 0; border-radius: 0; }
+.ar-panel .ar-dim, .ar-panel .ar-frame, .ar-edit .ar-actions { display: none; }
 .ar-box h3 { margin: 0 0 6px; font-size: 16px; }
 .ar-box p { margin: 0 0 8px; }
 .ar-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin: 10px 0 8px; }

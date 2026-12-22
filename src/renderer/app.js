@@ -1750,14 +1750,25 @@
   // -------------------------------------------------------------------------------------
   // main loop
   // -------------------------------------------------------------------------------------
+  // While the capture overlay is open and this window isn't the active one, the player is in the game: this window is
+  // then drawn once a second and its animations stop, to leave the graphics card to the game.
+  let overlayOn = false;
+  let drawn = 0;
+  function calm() {
+    const on = overlayOn && !document.hasFocus();
+    document.documentElement.classList.toggle('calm', on);
+    return on;
+  }
   function frame() {
     const now = Date.now();
+    if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
+    if (calm() && now - drawn < 1000) return;
+    drawn = now;
     updateClocks(now);
     updateCards(now);
     updateSeason(now);
     updateTimerCards(now);
     updateTimeline(now);
-    if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
   }
 
   (async function init() {
@@ -1771,6 +1782,8 @@
     buildOffsets();
     syncControls();
     renderChrono();
+    api.onOverlayState(({ id }) => { overlayOn = !!id; });
+    overlayOn = !!(await api.overlayState()).id;
     frame();
     setInterval(frame, 100); // smooth stopwatch; countdowns are second-based so this is plenty
     api.onSettings((s) => { settings = s; lastTimelineSecond = 0; syncControls(); });

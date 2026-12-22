@@ -1,14 +1,19 @@
 /*
  * Capture overlay (main process): a small window that stays above Diablo IV, and the area selector it opens.
  *
- * Both open without taking the focus, and give it back to the window under them after each click, so the game keeps
- * the keyboard. (They can't be made unfocusable: on Windows, Chromium drops the mouse presses such a window gets
- * while another one is active, and its buttons do nothing.) The selector covers the whole screen but lets the mouse
- * through, except on its frame and buttons: an item's details stay open under it. Moving and resizing are done here
- * from the mouse position, so that the window's size stays the one asked for.
+ * Everything here has to cost the game as little as possible. Windows blends a see-through window with every image the
+ * game draws, so nothing see-through or as large as the screen stays open while the player plays: the overlay is a
+ * solid window, and the selector is a solid panel plus four thin lines around the area. Only "Adjust the area" opens
+ * a see-through window over the whole screen, until Done.
+ *
+ * The windows open without taking the focus, and give it back to the window under them after each click, so the game
+ * keeps the keyboard. (They can't be made unfocusable: on Windows, Chromium drops the mouse presses such a window gets
+ * while another one is active, and its buttons do nothing.) The lines let the mouse through. Moving and resizing are
+ * done here from the mouse position, so that the window's size stays the one asked for.
  */
+const os = require('os');
 const path = require('path');
-const { BrowserWindow, ipcMain, screen, globalShortcut } = require('electron');
+const { BaseWindow, BrowserWindow, ipcMain, screen, globalShortcut } = require('electron');
 const Targets = require('./capturetargets.js');
 
 const BASE = { width: 340, height: 460 }; // size at 100%
@@ -16,6 +21,9 @@ const MIN = { width: 250, height: 200 };
 const BAR = 42; // title bar, all that is left when folded
 const HOVER = ['item', 'charm']; // read from the details shown while the mouse is on them
 const COUNTDOWN = 3;
+const PANEL = 300; // width of the selector's panel
+const LINE = 3; // thickness of the lines around the area
+const SOLID = '#0d0c12';
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,31 +33,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 function create(ctx) {
   let win = null; // the overlay
-  let area = null; // the area selector
+  let area = null; // the area selector: { display, box, panel, lines, edit, height, key }
   let charId = null;
   let target = null; // what is being captured: { id, kind, slot, which, rest, label }
   let folded = false;
-  let watch = null; // follows the mouse while the selector is open
   let taking = false;
 
-  const conf = () => { const s = ctx.settings(); if (!s.overlay || typeof s.overlay !== 'object') s.overlay = {}; const o = s.overlay; o.scale = clamp(Number(o.scale) || 1, 0.7, 1.6); o.opacity = clamp(Number(o.opacity) || 0.95, 0.3, 1); if (!o.areas || typeof o.areas !== 'object') o.areas = {}; return o; };
+  const conf = () => { const s = ctx.settings(); if (!s.overlay || typeof s.overlay !== 'object') s.overlay = {}; const o = s.overlay; o.scale = clamp(Number(o.scale) || 1, 0.7, 1.6); if (!o.solid) { if (o.opacity === 0.95) o.opacity = 1; o.solid = true; } o.opacity = clamp(Number(o.opacity) || 1, 0.3, 1); if (!o.areas || typeof o.areas !== 'object') o.areas = {}; return o; };
   const alive = (w) => !!w && !w.isDestroyed();
   const tell = (w, channel, payload) => { if (alive(w)) w.webContents.send(channel, payload); };
   const state = () => ctx.toMain('overlay:state', { id: charId });
 
-  function make(page, bounds) {
-    const w = new BrowserWindow({
-      ...bounds, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      skipTaskbar: true, ...(process.platform === 'win32' && { type: 'toolbar' }), // not in Alt+Tab either
-       alwaysOnTop: true, title: 'D4 Companion',
-      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
-    });
+  const COMMON = { show: false, frame: false, thickFrame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'D4 Companion',
+    ...(process.platform === 'win32' && { type: 'toolbar' }) }; // not in Alt+Tab either
+  function above(w) {
     w.setAlwaysOnTop(true, 'screen-saver'); // above games in borderless windowed mode
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    return w;
+  }
+  function make(page, bounds, clear) {
+    const w = above(new BrowserWindow({
+      ...COMMON, ...bounds, ...(clear ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: SOLID }),
+      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    }));
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', (e) => e.preventDefault());
-    w.loadFile(path.join(__dirname, 'renderer', page));
+    w.loadFile(path.join(__dirname, 'renderer', page), clear ? { hash: 'edit' } : {});
     return w;
+  }
+  // The transparency is the window's own. A window that never had any stays an ordinary one, the lightest kind.
+  function fade(w) {
+    const o = conf().opacity;
+    if (alive(w) && w.getOpacity() !== o) w.setOpacity(o);
   }
 
   // ---- the overlay window ----
@@ -70,6 +85,7 @@ function create(ctx) {
     if (alive(win)) { closeArea(); tell(win, 'overlay:char', { id }); state(); return true; }
     folded = false;
     win = make('overlay.html', place());
+    fade(win);
     const mine = win;
     win.once('ready-to-show', () => { if (alive(mine)) mine.showInactive(); });
     win.on('closed', () => { if (win === mine) { win = null; charId = null; closeArea(); state(); } });
@@ -106,67 +122,94 @@ function create(ctx) {
     const main = ctx.mainWindow();
     if (alive(main) && main.isVisible() && !main.isMinimized() && screen.getDisplayMatching(main.getBounds()).id === display.id) main.minimize();
     win.hide();
-    area = make('area.html', display.bounds);
+    area = { display, box: Targets.cleanArea(conf().areas[known.kind]) || usual(known.kind, display), lines: [], edit: null, height: 0 };
     const mine = area;
-    mine.display = display;
-    area.once('ready-to-show', () => {
-      if (!alive(mine)) return;
-      mine.showInactive();
-      follow(mine);
-    });
-    area.on('closed', () => { if (area === mine) closeArea(); });
     holdKey();
+    area.panel = make('area.html', { x: display.bounds.x, y: display.bounds.y, width: PANEL, height: 260 });
+    area.panel.on('closed', () => { if (area === mine) closeArea(); });
     return true;
   }
+  const usual = (kind, { bounds: b }) => Targets.area(kind, b.width / b.height);
+
+  // the panel and the lines, around the area
+  function lay() {
+    const { bounds: d } = area.display, { box, height } = area;
+    if (!height || area.edit || taking) return;
+    const r = { x: Math.round(d.x + box.x * d.width), y: Math.round(d.y + box.y * d.height), w: Math.round(box.w * d.width), h: Math.round(box.h * d.height) };
+    // the panel stays out of the area when there is room beside it
+    const gap = 18, right = d.x + d.width - r.x - r.w;
+    const x = r.x - d.x >= PANEL + 2 * gap ? r.x - PANEL - gap : right >= PANEL + 2 * gap ? r.x + r.w + gap : r.x + gap;
+    area.panel.setBounds({ x, y: Math.round(clamp(r.y + 60, d.y + gap, Math.max(d.y + gap, d.y + d.height - height - gap))), width: PANEL, height });
+    // just outside the area, or along the edge of the screen
+    const x0 = Math.max(d.x, r.x - LINE), y0 = Math.max(d.y, r.y - LINE), x1 = Math.min(d.x + d.width, r.x + r.w + LINE), y1 = Math.min(d.y + d.height, r.y + r.h + LINE);
+    const spots = [{ x: x0, y: y0, width: x1 - x0, height: LINE }, { x: x0, y: y1 - LINE, width: x1 - x0, height: LINE }, { x: x0, y: y0, width: LINE, height: y1 - y0 }, { x: x1 - LINE, y: y0, width: LINE, height: y1 - y0 }];
+    if (!area.lines.length) area.lines = spots.map(line);
+    area.lines.forEach((l, i) => { l.setBounds(spots[i]); l.showInactive(); });
+    area.panel.showInactive();
+  }
+  function line(spot) {
+    const l = above(new BaseWindow({ ...COMMON, ...spot, focusable: false, backgroundColor: '#e5383b' })); // no page in it
+    l.setOpacity(1); // on Windows, a window the mouse goes through is not drawn without this
+    l.setIgnoreMouseEvents(true);
+    return l;
+  }
+  const hideArea = () => { for (const w of [area.panel, ...area.lines]) if (alive(w)) w.hide(); };
+
+  // "Adjust the area": the frame to drag, over the whole screen, until Done
+  function edit() {
+    if (!area || area.edit || taking) return;
+    const mine = area;
+    const w = make('area.html', mine.display.bounds, true);
+    mine.edit = w;
+    w.once('ready-to-show', () => { if (area === mine && alive(w)) { hideArea(); w.showInactive(); } });
+    w.on('closed', () => { if (area === mine && mine.edit === w) { mine.edit = null; lay(); } });
+  }
+  function endEdit() {
+    const w = area && area.edit;
+    if (!w) return;
+    area.edit = null;
+    if (alive(w)) w.destroy();
+  }
+
   // F9 takes the picture at once, without moving the mouse away from the item
   function holdKey() {
-    if (!alive(area)) return false;
+    if (!area) return false;
     ctx.freeKey();
     try {
       if (globalShortcut.isRegistered(ctx.key)) globalShortcut.unregister(ctx.key);
-      area.key = globalShortcut.register(ctx.key, () => tell(area, 'area:key'));
+      area.key = globalShortcut.register(ctx.key, take);
     } catch { area.key = false; }
     return area.key;
   }
-  // lets the mouse through to the game, except over the frame and the buttons
-  function follow(w) {
-    let through = null;
-    clearInterval(watch);
-    watch = setInterval(() => {
-      if (!alive(w)) { clearInterval(watch); return; }
-      const m = screen.getCursorScreenPoint(), b = w.getBounds();
-      const x = m.x - b.x, y = m.y - b.y;
-      const over = !!w.dragging || (w.zones || []).some((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
-      if (through === !over) return;
-      through = !over;
-      w.setIgnoreMouseEvents(through); // no forwarding: the mouse is followed here
-    }, 30);
-  }
   function closeArea() {
-    clearInterval(watch);
-    const w = area;
+    const a = area;
     area = null;
-    if (!w) return;
-    if (alive(w)) w.destroy();
+    if (!a) return;
+    for (const w of [a.panel, a.edit, ...a.lines]) if (alive(w)) w.destroy();
     if (globalShortcut.isRegistered(ctx.key)) globalShortcut.unregister(ctx.key);
     ctx.hotkeys();
     if (alive(win) && !win.isVisible()) win.showInactive();
   }
 
-  async function take(r) {
-    const box = Targets.cleanArea(r);
-    if (!alive(area) || !box || taking) return;
+  async function take() {
+    if (!area || taking) return;
     taking = true;
-    const t = target, { display } = area;
+    const t = target, { display, box } = area;
     try {
       conf().areas[t.kind] = box;
       ctx.saveSettings();
-      area.hide();
+      endEdit();
+      hideArea();
       await sleep(180); // until it is really off the screen
-      const res = await ctx.busy(() => ctx.capture(t.kind, { rest: t.rest, which: t.which, area: box, display, onShot: () => { closeArea(); tell(win, 'overlay:reading', t); } }));
+      const res = await ctx.busy(() => ctx.capture(t.kind, { rest: t.rest, which: t.which, area: box, display, onShot: () => { closeArea(); tell(win, 'overlay:reading', t); yieldTo(true); } }));
       closeArea();
       tell(win, 'overlay:result', { target: t, res });
-    } finally { taking = false; closeArea(); }
+    } finally { taking = false; yieldTo(false); closeArea(); }
+  }
+  // while a picture is being read, the game goes first on the processor
+  function yieldTo(game) {
+    if (process.platform !== 'win32') return;
+    try { os.setPriority(game ? os.constants.priority.PRIORITY_BELOW_NORMAL : os.constants.priority.PRIORITY_NORMAL); } catch (e) { console.error('priority', e.message); }
   }
 
   // Blurring activates the next window down. Among the always-on-top ones that is the Windows taskbar, so the window
@@ -190,25 +233,21 @@ function create(ctx) {
     conf(); // keeps them in bounds
     if (patch && typeof patch.folded === 'boolean') folded = patch.folded;
     refit();
+    fade(win);
     ctx.saveSettings();
     return { scale: o.scale, opacity: o.opacity, folded };
   });
-  ipcMain.on('overlay:release', (e) => { const w = [win, area].find((x) => from(x, e)); if (w && w.isFocused()) letGo(w); });
+  ipcMain.on('overlay:release', (e) => { const w = [win, area && area.panel, area && area.edit].find((x) => from(x, e)); if (w && w.isFocused()) letGo(w); });
   ipcMain.on('overlay:drag', (e, what) => { if (from(win, e)) drag(what); });
   ipcMain.handle('overlay:pick', (e, t) => from(win, e) && pick(t));
-  ipcMain.handle('area:info', (e) => {
-    if (!from(area, e)) return null;
-    const b = area.display.bounds, aspect = b.width / b.height;
-    const usual = Targets.area(target.kind, aspect);
-    return { label: target.label, kind: target.kind, rest: target.rest, hover: HOVER.includes(target.kind), seconds: COUNTDOWN, key: area.key ? ctx.key : null, area: Targets.cleanArea(conf().areas[target.kind]) || usual, usual };
-  });
-  ipcMain.on('area:zones', (e, zones, dragging) => {
-    if (!from(area, e)) return;
-    area.dragging = !!dragging;
-    area.zones = (Array.isArray(zones) ? zones : []).slice(0, 12).filter((z) => z && [z.x, z.y, z.w, z.h].every(Number.isFinite));
-  });
-  ipcMain.on('area:capture', (e, r) => { if (from(area, e)) take(r); });
-  ipcMain.on('area:cancel', (e) => { if (from(area, e)) { closeArea(); tell(win, 'overlay:cancelled'); } });
+  const inArea = (e) => !!area && (from(area.panel, e) || from(area.edit, e));
+  ipcMain.handle('area:info', (e) => inArea(e) && { label: target.label, kind: target.kind, rest: target.rest, hover: HOVER.includes(target.kind), seconds: COUNTDOWN, key: area.key ? ctx.key : null, area: area.box, usual: usual(target.kind, area.display) });
+  ipcMain.on('area:height', (e, h) => { if (area && from(area.panel, e) && Number.isFinite(h)) { area.height = clamp(Math.ceil(h), 80, 700); lay(); } });
+  ipcMain.on('area:box', (e, r) => { const box = Targets.cleanArea(r); if (inArea(e) && box && !taking) { area.box = box; lay(); } });
+  ipcMain.on('area:edit', (e) => { if (inArea(e)) edit(); });
+  ipcMain.on('area:done', (e) => { if (inArea(e) && !taking) { endEdit(); lay(); } });
+  ipcMain.on('area:capture', (e) => { if (inArea(e)) take(); });
+  ipcMain.on('area:cancel', (e) => { if (inArea(e)) { closeArea(); tell(win, 'overlay:cancelled'); } });
 
   return {
     close,
@@ -217,8 +256,10 @@ function create(ctx) {
       if (gone && id === charId) { close(); return; }
       if (alive(win) && win.webContents !== sender) tell(win, 'chars:changed', { id });
     },
-    settings: (s) => { tell(win, 'settings:changed', s); tell(area, 'settings:changed', s); },
-    selecting: () => alive(area),
+    settings: (s) => { tell(win, 'settings:changed', s); if (area) { tell(area.panel, 'settings:changed', s); tell(area.edit, 'settings:changed', s); } },
+    selecting: () => !!area,
+    /** Open and not folded: the player is capturing, not playing. */
+    inUse: () => alive(win) && !folded,
     holdKey,
   };
 }

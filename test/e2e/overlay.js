@@ -2,7 +2,7 @@
  * End-to-end test of the capture overlay with a real mouse: electron test/e2e/overlay.js
  * Windows (see .github/workflows/overlay-test.yml) or Linux with xdotool. It moves the mouse: don't run it on a PC in use.
  */
-const { app, BrowserWindow, screen, globalShortcut } = require('electron');
+const { app, BaseWindow, BrowserWindow, desktopCapturer, screen, globalShortcut } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -57,6 +57,46 @@ async function logPicture(name, img) {
 }
 let n = 0;
 const shot = async (w, name) => fs.writeFileSync(path.join(OUT, `${String(++n).padStart(2, '0')}-${name}.png`), (await w.webContents.capturePage()).toPNG());
+// Nothing see-through or large may stay over the game: the lines and the panel cover a few percent of the screen.
+const SCREEN = () => screen.getPrimaryDisplay().bounds;
+const above = () => BaseWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible() && w.isAlwaysOnTop());
+async function light() {
+  const d = SCREEN(), all = above();
+  const share = all.reduce((s, w) => s + w.getBounds().width * w.getBounds().height, 0) / (d.width * d.height);
+  log('above the game:', all.map((w) => { const b = w.getBounds(); return `${b.width}x${b.height}@${b.x},${b.y}`; }).join(' '), `${(share * 100).toFixed(1)}% of the screen`);
+  if (all.length !== 5 || share > 0.12) throw new Error('too much stays above the game');
+  // the lines are really drawn, and thin
+  const [src] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: d.width, height: d.height } });
+  fs.writeFileSync(path.join(OUT, `${String(++n).padStart(2, '0')}-screen.png`), src.thumbnail.toPNG());
+  const px = src.thumbnail.toBitmap(), W = src.thumbnail.getSize().width, k = W / d.width;
+  for (const w of all.filter((x) => !(x instanceof BrowserWindow))) {
+    const b = w.getBounds();
+    if (Math.min(b.width, b.height) > 4) throw new Error('a line is too thick');
+    const i = 4 * (Math.floor((b.y + b.height / 2) * k) * W + Math.floor((b.x + b.width / 2) * k));
+    if (px[i + 2] < 180 || px[i] > 110) throw new Error(`a line is not drawn: ${[...px.subarray(i, i + 3)]}`);
+  }
+}
+async function adjust(area) {
+  const lines = () => JSON.stringify(above().filter((w) => !(w instanceof BrowserWindow)).map((w) => w.getBounds()));
+  const was = lines();
+  await click(area, '#ar-edit');
+  const ed = await until('frame to adjust', () => page('area.html#edit'));
+  await sleep(1200);
+  await shot(ed, 'adjust');
+  if (above().length !== 1) throw new Error('the panel stayed over the frame to adjust');
+  const [x, y] = await js(ed, "(() => { const b = document.querySelector('#ar-move').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()");
+  await moveTo(x, y);
+  mouse('down');
+  await sleep(200);
+  for (let i = 1; i <= 4; i++) await moveTo(x - 5 * i, y + 5 * i);
+  mouse('up');
+  await sleep(400);
+  await click(ed, '#ar-edit');
+  await until('end of the adjustment', () => !page('area.html#edit'), 5000);
+  await sleep(600);
+  if (lines() === was) throw new Error('the area did not move');
+  await light();
+}
 const stored = () => { const d = path.join(DATA, 'characters'); return fs.readdirSync(d).map((x) => JSON.parse(fs.readFileSync(path.join(d, x, 'character.json'), 'utf8')))[0]; };
 
 app.on('web-contents-created', (_e, c) => c.on('console-message', (e) => log('page:', e.message)));
@@ -103,6 +143,8 @@ app.whenReady().then(async () => {
       await click(ov, '.chip', 'Helm');
       const area = await until('area selector', () => page('area.html'));
       await sleep(1200);
+      await light();
+      if (!key) await adjust(area);
       await shot(area, 'area');
       if (key) await js(area, "document.querySelector('#ar-go').click()"); else await click(area, '#ar-go');
       await until('what was read', () => js(ov, "!!document.querySelector('.ov-main .row-end, .ov-main .ov-row .btn.primary')"));
