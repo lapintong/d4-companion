@@ -21,6 +21,7 @@ jobs:
       - run: npx electron test/e2e/overlay.js
         env:
           E2E_OUT: ${{ github.workspace }}/e2e-out
+          D4_OCR_DEBUG: ${{ runner.temp }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

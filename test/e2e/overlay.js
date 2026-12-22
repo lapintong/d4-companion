@@ -50,6 +50,11 @@ async function click(w, sel, text = '') {
   await moveTo(b.x + r[0], b.y + r[1]);
   await press();
 }
+// small copies go to the log too, where artifacts can't be downloaded
+async function logPicture(name, img) {
+  const data = img.resize({ width: Math.min(900, img.getSize().width) }).toJPEG(55).toString('base64');
+  for (let i = 0; i < data.length; i += 4000) console.log(`PIC ${name} ${data.slice(i, i + 4000)}`);
+}
 let n = 0;
 const shot = async (w, name) => fs.writeFileSync(path.join(OUT, `${String(++n).padStart(2, '0')}-${name}.png`), (await w.webContents.capturePage()).toPNG());
 const stored = () => { const d = path.join(DATA, 'characters'); return fs.readdirSync(d).map((x) => JSON.parse(fs.readFileSync(path.join(d, x, 'character.json'), 'utf8')))[0]; };
@@ -106,7 +111,10 @@ app.whenReady().then(async () => {
     code = 0;
   } catch (e) {
     log('FAILED', e && e.message);
-    try { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) await shot(w, 'failed'); } catch { /* the reason above is enough */ }
+    try { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) { await shot(w, 'failed'); await logPicture(path.basename(w.webContents.getURL()), await w.webContents.capturePage()); }
+      const [src] = await require('electron').desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1920, height: 1080 } });
+      await logPicture('screen', src.thumbnail);
+    } catch { /* the reason above is enough */ }
   }
   if (ps) ps.kill();
   app.exit(code);
