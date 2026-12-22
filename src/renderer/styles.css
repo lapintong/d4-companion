@@ -631,7 +631,8 @@ input[type="range"] { accent-color: var(--accent); }
 .ch-area { resize: vertical; font: inherit; font-size: 13px; color: var(--text); }
 .ch-title { margin: 0; font-size: 22px; }
 .ch-sub { margin: 2px 0 0; }
-.ch-actions { display: flex; gap: 8px; }
+.ch-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.ch-overlay { display: flex; align-items: center; gap: 10px; margin-left: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ch-sheet { display: grid; grid-template-columns: auto minmax(220px, 1fr); gap: 22px; margin-top: 14px; }
 .ch-doll { position: relative; width: fit-content; border-radius: 12px; overflow: hidden; border: 1px solid var(--line2); }
 .ch-doll img { display: block; height: 520px; max-width: 100%; }

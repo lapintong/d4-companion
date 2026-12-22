@@ -109,14 +109,16 @@ function redRing(px, w, h, cx, cy, r) {
   return n ? red / n : 0;
 }
 
-/** -> { seen: [node index], on: [node index], ranks: [{ i, x, y, w, h }] (where "n/15" is written), fit } or null */
-function readTree(px, w, h, tree, view) {
+/** -> { seen: [node index], on: [node index], ranks: [{ i, x, y, w, h }] (where "n/15" is written), fit } or null
+ *  area: part of the screen to take into account, as shares of it; nodes outside it are left as they were */
+function readTree(px, w, h, tree, view, area) {
   const v = VIEWS[view];
   const p = place(px, w, h, tree, v);
   if (!p) return null;
   const k = p.k * p.z;
   const seen = [], on = [], ranks = [], debug = [];
-  const c = v.clip || { x0: 0, x1: 1, y0: 0.03, y1: 0.97 };
+  const c = { ...(v.clip || { x0: 0, x1: 1, y0: 0.03, y1: 0.97 }) };
+  if (area) { c.x0 = Math.max(c.x0, area.x); c.x1 = Math.min(c.x1, area.x + area.w); c.y0 = Math.max(c.y0, area.y); c.y1 = Math.min(c.y1, area.y + area.h); }
   for (const n of p.nodes) {
     if (n.t === 'dot' || n.t === 'root') continue;
     const x = p.tx + n.x * v.sx * k, y = p.ty + v.up * n.y * v.sy * k, r = sizeOf(v, n) * k;

@@ -1,4 +1,4 @@
-/* global D4App, D4Chars, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Tiers, D4Uniques */
+/* global D4App, D4Chars, D4Targets, D4ItemRead, D4TreeDb, D4Charms, D4Build, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -203,10 +203,7 @@
     const got = (res) => {
       if (!res.found) { st.miss = res.image; st.open = true; render(); return; }
       // what this picture shows replaces what was known about those nodes; the rest of the tree is kept
-      const base = st.fresh ? {} : { ...cur.picks };
-      for (const i of res.seen) delete base[i];
-      const picks = { ...base, ...res.picks };
-      const seen = [...new Set([...(st.fresh ? [] : cur.seen), ...res.seen])];
+      const { picks, seen } = D4Targets.mergeTree(tree, cur, res, st.fresh);
       st.fresh = false;
       toast(T('cx.got'), T('cx.gotN', { n: Object.keys(res.picks).length }), '#43d19e');
       put(picks, seen, { shot: res.image, unsure: res.unsure, miss: null, now: Object.keys(res.picks).map(Number) });
@@ -316,7 +313,7 @@
       st.shots[at] = res.image;
       const name = L(C.boards.find((x) => x.id === res.board).n);
       toast(T('cx.pa.got', { n: at + 1 }), name, '#43d19e');
-      put({ id: res.board, rot: res.rot, on: res.on, glyph: b && b.id === res.board ? b.glyph : null, glyphOk: false }, { miss: null, open: false, twice: twice >= 0 ? { at, n: twice + 1, name } : null });
+      put(D4Targets.putBoard(all, at, res)[at], { miss: null, open: false, twice: twice >= 0 ? { at, n: twice + 1, name } : null });
     };
     const steps = el('div', { class: 'ch-progress' }, all.map((x, i) => {
       const d = x && C.boards.find((y) => y.id === x.id);
@@ -399,7 +396,7 @@
     const nameOf = (it) => (it.ref ? it.ref[lang()] || it.ref.en : it.name) || T('cx.c.unnamed');
     const start = (s) => { st.slot = s; st.res = null; st.edit = null; st.rest = false; st.open = true; render(); };
     const got = (res) => {
-      if (st.rest && st.res && st.res.item && res.item) st.res = { ...st.res, item: { ...R.mergeItems(st.res.item, res.item), charm: true, set: st.res.item.set ?? res.item.set, setCount: res.item.setCount ?? st.res.item.setCount, ref: st.res.item.ref } };
+      if (st.rest && st.res && st.res.item && res.item) st.res = { ...st.res, item: D4Targets.mergeCharm(st.res.item, res.item) };
       else st.res = { item: res.item, image: res.image };
       st.rest = false; st.miss = !res.item; st.edit = null;
       render();

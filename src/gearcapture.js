@@ -87,8 +87,15 @@ function parseCharacter(lines, width) {
 }
 const nameIn = (t) => (t.match(/[\p{Lu}\p{N}]{3,}/gu) || []).filter((w) => /\p{L}{3}/u.test(w));
 
-async function readCharacter(img, cache) {
+/** area: the part of the screen the player framed, as shares of it. The panel is always read at its usual place. */
+async function readCharacter(img, cache, area = null) {
   const b = panelBox(img);
+  if (area) {
+    const { width, height } = img.getSize();
+    const over = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (b1 - b0);
+    const seen = over(area.x * width, (area.x + area.w) * width, b.x, b.x + b.w) * over(area.y * height, (area.y + area.h) * height, b.y, b.y + b.h);
+    if (seen < 0.6) return { name: '', title: '', stats: {}, found: false, image: jpeg(cropTo(img, area.x * width, area.y * height, (area.x + area.w) * width, (area.y + area.h) * height).img, 900) };
+  }
   const panel = cropTo(img, b.x, b.y, b.x + b.w, b.y + b.h).img;
   debug('panel', panel);
   const W = panel.getSize().width;
@@ -206,15 +213,18 @@ async function findPowerLine(region, scale, cache) {
 
 /**
  * cursor: mouse position in the image's pixels, or null.
+ * area: the part of the screen to look in, as shares of it; without it, the usual places are tried.
  * rest: { item, at } of the first capture when this one shows the bottom of the same tooltip, scrolled.
  */
-async function readItem(img, cursor, cache, rest = null) {
+async function readItem(img, cursor, cache, rest = null, area = null) {
   debug('screen', img);
   const { width, height: H } = img.getSize();
   const inPanel = cursor && cursor.x > width - PANEL.w * H && cursor.y < PANEL.h * H;
   const areas = [];
-  if (inPanel) areas.push(cropTo(img, cursor.x - 0.46 * H, 0, cursor.x - 0.015 * H, H));
-  areas.push(cropTo(img, width - 1.25 * H, 0, width, H));
+  const within = area ? { x0: area.x * width, y0: area.y * H, x1: (area.x + area.w) * width, y1: (area.y + area.h) * H } : { x0: 0, y0: 0, x1: width, y1: H };
+  const look = (x0, x1) => { const a = Math.max(x0, within.x0), b = Math.min(x1, within.x1); if (b - a > 0.05 * H) areas.push(cropTo(img, a, within.y0, b, within.y1)); };
+  if (inPanel) look(cursor.x - 0.46 * H, cursor.x - 0.015 * H);
+  if (area) look(0, width); else look(width - 1.25 * H, width);
   let at = null;
   for (const a of areas) { at = await findPowerLine(a, clamp(1700 / H, 1, 2.2), cache); if (at) break; }
   // scrolled: the top of the tooltip may be out of sight, but the window hasn't moved

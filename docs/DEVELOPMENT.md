@@ -32,6 +32,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
 | Characters: page and gear | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
 | Characters: other subtabs | `src/renderer/chartabs.js`; `src/treecapture.js` with `src/treeread.js` (skill, mercenary and seasonal trees) and `src/boardread.js` (Paragon boards); `src/charmread.js` (charms and sets); `src/buildstats.js` (recaps, global stats, comparison); `src/treedb.js` (game data) |
+| Capture overlay | `src/overlay.js` (windows, dragging, area selector, F9), `src/renderer/overlay.*` and `src/renderer/area.*` (pages), `src/capturetargets.js` (what can be captured, usual areas, merging; also used by the Characters tab) |
 | Updates | `src/updater.js` |
 
 Event anchors, in UTC: World Boss 2026-10-24 14:30, Legion 2026-10-24 19:55, Helltide on the hour, Nahantu / Skovos Helltide at

@@ -1,4 +1,4 @@
-/* global D4App, D4ItemRead, D4ItemDb, D4Uniques */
+/* global D4App, D4Targets, D4ItemRead, D4ItemDb, D4Uniques */
 // Characters import tab: guided capture of a character and its gear, character view, totals and export.
 (() => {
   'use strict';
@@ -32,6 +32,7 @@
   let key = null; // capture key, when it is available
   let backToGame = localStorage.getItem(BACK_KEY) !== '0';
   let lastExport = null;
+  let overlayFor = null; // id of the character whose capture overlay is open
 
   // ---- small helpers ----
   function el(tag, props = {}, ...kids) {
@@ -253,11 +254,7 @@
   }
 
   // The empty (or only) slots where this kind of item is worn
-  function rightSlot(it) {
-    if (!it.slotKind || R.fits(it.slotKind, slot)) return null;
-    const fit = slots().filter((s) => R.fits(it.slotKind, s));
-    return fit.find((s) => !char.gear[s]) || fit[0] || null;
-  }
+  const rightSlot = (it) => D4Targets.rightSlot(char, slot, it);
 
   function viewResult() {
     const it = result.item;
@@ -416,8 +413,32 @@
     D4Chars.tabs(),
     el('div', { class: 'row-between' },
       el('div', {}, el('h2', { class: 'ch-title' }, char.name), el('p', { class: 'hint ch-sub' }, [char.title, char.cls && T(`uq.cls.${char.cls}`)].filter(Boolean).join(' · '))),
-      el('div', { class: 'ch-actions' }, actions)),
+      el('div', { class: 'ch-actions' }, actions, overlaySwitch())),
   ];
+  // The capture overlay belongs to one character at a time
+  function overlaySwitch() {
+    const id = char.id;
+    const box = el('input', { type: 'checkbox', checked: overlayFor === id, on: { change: async () => {
+      if (!box.checked) { api.overlayClose(); return; }
+      if (await api.overlayOpen(id)) toast(T('ov.switch'), T('ov.opened'), '#43d19e'); else box.checked = false;
+    } } });
+    return el('label', { class: 'ch-overlay', title: T('ov.switchHint') }, el('span', {}, T('ov.switch')), el('span', { class: 'switch', 'data-overlay': id }, box, el('span', {})));
+  }
+  api.onOverlayState(({ id }) => {
+    overlayFor = id;
+    for (const e of document.querySelectorAll('[data-overlay]')) e.firstChild.checked = e.dataset.overlay === id;
+  });
+  // the overlay saved something
+  api.onCharsChanged(async ({ id }) => {
+    await refresh();
+    if (!char || char.id !== id) return;
+    const c = list.find((x) => x.id === id);
+    if (!c) return;
+    char = c;
+    const p = await api.charsPictures(id);
+    if (p && !p.error && char.id === id) pics = p;
+    if (mode === 'view') show('view');
+  });
   function viewChar() {
     const missing = slots().filter((s) => !char.gear[s]);
     return [

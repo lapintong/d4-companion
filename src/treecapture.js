@@ -57,13 +57,14 @@ function digits(big, gain, name) {
   return out;
 }
 
-async function readTree(img, kind, which, cache) {
+/** area: the part of the screen the player framed, as shares of it (the whole screen without it). */
+async function readTree(img, kind, which, cache, area) {
   const tree = treeOf(kind, which);
   if (!tree) return { error: 'tree' };
   const { width, height } = img.getSize();
-  const r = Trees.readTree(img.toBitmap(), width, height, tree, kind);
+  const r = Trees.readTree(img.toBitmap(), width, height, tree, kind, area);
   const image = jpeg(kind === 'skills' ? img : crop(img, { x: width - 0.645 * height, y: 0, w: 0.645 * height, h: height }), 900);
-  if (!r || r.fit < 0.12) return { found: false, image };
+  if (!r || r.fit < 0.12 || !r.seen.length) return { found: false, image };
   const picks = {}, unsure = [];
   for (const i of r.on) picks[i] = 1;
   for (const q of r.ranks) {
@@ -74,10 +75,23 @@ async function readTree(img, kind, which, cache) {
   return { found: true, picks, seen: r.seen, unsure, fit: r.fit, image };
 }
 
-function readBoard(img, cls) {
+// Blackens what is outside the area. A little is kept around it: a board's frame can be right on its edge.
+function masked(img, area) {
+  const { width, height } = img.getSize();
+  const px = img.toBitmap();
+  if (!area) return px;
+  const pad = 0.012 * height;
+  const x0 = Math.max(0, Math.round(area.x * width - pad)), x1 = Math.min(width, Math.round((area.x + area.w) * width + pad));
+  const y0 = Math.max(0, Math.round(area.y * height - pad)), y1 = Math.min(height, Math.round((area.y + area.h) * height + pad));
+  const out = Buffer.alloc(px.length);
+  for (let y = y0; y < y1; y++) px.copy(out, (y * width + x0) * 4, (y * width + x0) * 4, (y * width + x1) * 4);
+  return out;
+}
+
+function readBoard(img, cls, area) {
   const { width, height } = img.getSize();
   if (!has(Db.CLASSES, cls)) return { error: 'tree' };
-  const r = Boards.readBoard(img.toBitmap(), width, height, Db.CLASSES[cls].boards, Db.NODES);
+  const r = Boards.readBoard(masked(img, area), width, height, Db.CLASSES[cls].boards, Db.NODES);
   if (!r) return { found: false, image: jpeg(img, 900) };
   const pad = r.box.side * 0.02;
   return { found: true, board: r.board, rot: r.rot, on: r.on, sure: r.sure, image: jpeg(crop(img, { x: r.box.x - pad, y: r.box.y - pad, w: r.box.side + 2 * pad, h: r.box.side + 2 * pad }), 800) };

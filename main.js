@@ -16,6 +16,7 @@ const GearCapture = require('./src/gearcapture.js');
 const TreeCapture = require('./src/treecapture.js');
 const CharStore = require('./src/charstore.js');
 const CharExport = require('./src/charexport.js');
+const Overlay = require('./src/overlay.js');
 const UNIQUE_IDS = new Set(require('./src/uniques.js').ITEMS.map((it) => it.id));
 
 const tr = (key, vars) => I18n.t(settings.language, key, vars);
@@ -51,6 +52,7 @@ const DEFAULTS = {
     preview: null, // data URL of the reference crop (for the UI)
     runs: [], // [{ms, at, tier}]
   },
+  overlay: { scale: 1, opacity: 0.95, areas: {} }, // capture overlay: also x, y, width, height once moved; see src/overlay.js
 };
 
 let settingsFile;
@@ -107,6 +109,7 @@ function saveSoon() {
 // Window + tray
 // ---------------------------------------------------------------------------------------
 let win = null;
+let overlay = null; // capture overlay, above the game
 let tray = null;
 let quitting = false;
 const iconPath = path.join(__dirname, 'build', 'icon.png');
@@ -152,6 +155,7 @@ function createWindow() {
   win.on('close', (e) => {
     if (!quitting && settings.closeToTray && tray) { e.preventDefault(); win.hide(); }
   });
+  win.on('closed', () => { if (overlay) overlay.close(); });
 }
 
 function createTray() {
@@ -193,6 +197,7 @@ function applyPatch(patch) {
   restartDetection();
   saveSoon();
   send('settings:changed', settings);
+  if (overlay) overlay.settings(settings);
   return { settings, hotkeyErrors };
 }
 
@@ -214,8 +219,9 @@ function clampSettings() {
 // Global hotkeys for the Pit chronometer
 // ---------------------------------------------------------------------------------------
 function applyHotkeys() {
-  globalShortcut.unregisterAll();
   const errors = {};
+  if (overlay && overlay.selecting()) return errors; // the area selector holds F9; the keys are set again when it closes
+  globalShortcut.unregisterAll();
   if (!settings.pit.hotkeysEnabled) return errors;
   const used = new Set();
   for (const [cmd, acc] of Object.entries(settings.pit.hotkeys)) {
@@ -517,9 +523,10 @@ let charStore = null;
 const chars = () => (charStore = charStore || CharStore.open(path.join(app.getPath('userData'), 'characters')));
 
 // Full-size screenshot of the display the mouse is on, with the mouse position in its pixels.
-async function captureGame() {
+// display: the screen to take, when it isn't the one the mouse is on
+async function captureGame(display) {
   const at = screen.getCursorScreenPoint();
-  const d = screen.getDisplayNearestPoint(at);
+  const d = display || screen.getDisplayNearestPoint(at);
   const scale = d.scaleFactor || 1;
   const width = Math.round(d.size.width * scale);
   const height = Math.round(d.size.height * scale);
@@ -532,16 +539,17 @@ async function captureGame() {
 }
 
 // which: the class or the mercenary whose tree or boards are on screen
-async function captureChar(kind, onShot, rest, which) {
+// area: the part of the screen to read, as shares of it (capture overlay)
+async function captureChar(kind, onShot, rest, which, area, display) {
   let shot = null;
-  try { shot = await captureGame(); } catch (e) { console.error(e); }
+  try { shot = await captureGame(display); } catch (e) { console.error(e); }
   if (!shot) return { kind, error: tr('calib.err.capture') };
   if (onShot) onShot(); // the picture is taken: the player can move the mouse again
   try {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
-    if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which) };
-    if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache)) };
-    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null);
+    if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which, area) };
+    if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache, area)) };
+    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache, area) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null, area);
     if (kind !== 'char' && res.item && !rest) lastTip = { item: res.item, at: res.at };
     return { kind, ...res };
   } catch (e) {
@@ -560,6 +568,7 @@ function stopCharWait() {
 // Arms the in-game capture key for one kind of capture. Returns the key, or null if it can't be used.
 ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest, which) => {
   kind = charKind(kind);
+  if (overlay && overlay.selecting()) return null; // the overlay is using the key
   stopVendorWait();
   stopCharWait();
   try {
@@ -599,11 +608,38 @@ ipcMain.handle('chars:capture', async (_e, kind, rest, which) => {
 const safely = (fn) => (_e, ...args) => { try { return fn(...args); } catch (e) { console.error('character store', e); return { error: tr('ch.err.save') }; } };
 ipcMain.handle('chars:list', safely(() => chars().list()));
 ipcMain.handle('chars:pictures', safely((id) => chars().pictures(id)));
-ipcMain.handle('chars:save', safely((patch) => chars().save(patch)));
-ipcMain.handle('chars:setItem', safely((id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
-ipcMain.handle('chars:savePart', safely((id, part, value) => chars().savePart(id, part, value)));
-ipcMain.handle('chars:remove', safely((id) => chars().remove(id)));
+// Changes are told to the other window: the overlay and the Characters tab show the same characters.
+const changing = (idOf, fn) => (e, ...args) => {
+  const r = safely(fn)(e, ...args);
+  if (r && !r.error) {
+    const id = idOf(r, args);
+    if (win && !win.isDestroyed() && e.sender !== win.webContents) send('chars:changed', { id });
+    if (overlay) overlay.changed(id, r === true, e.sender);
+  }
+  return r;
+};
+ipcMain.handle('chars:save', changing((c) => c.id, (patch) => chars().save(patch)));
+ipcMain.handle('chars:setItem', changing((c) => c.id, (id, slot, item, image, kind) => chars().setItem(id, slot, item, image, kind)));
+ipcMain.handle('chars:savePart', changing((c) => c.id, (id, part, value) => chars().savePart(id, part, value)));
+ipcMain.handle('chars:remove', changing((_r, args) => args[0], (id) => chars().remove(id)));
 ipcMain.handle('chars:sites', () => CharExport.SITES);
+
+overlay = Overlay.create({
+  settings: () => settings,
+  saveSettings: saveSoon,
+  character: (id) => { try { return chars().get(id); } catch { return null; } },
+  capture: (kind, o) => captureChar(charKind(kind), o.onShot, o.rest, o.which, o.area, o.display),
+  busy: async (fn) => {
+    if (charBusy) return { error: tr('ch.err.busy') };
+    charBusy = true;
+    try { return await fn(); } finally { charBusy = false; }
+  },
+  key: CHAR_KEY,
+  freeKey: () => { stopVendorWait(); stopCharWait(); },
+  hotkeys: applyHotkeys,
+  mainWindow: () => win,
+  toMain: send,
+});
 
 // D4 Companion (web) wants the id of one of its guides: take its first one for the class, as listed now.
 async function webGuide(className) {

@@ -47,6 +47,9 @@ installs it for you. With the portable version, it opens the download page.
   the seasonal board. Each subtab has a simulator you can correct by hand and a recap of its stats. **Global Stats** adds
   everything together and scores your character against an S-tier build. Your gear can be exported to D4 Companion (web), D4
   Damage Calc or AusCraft Theorycraft.
+- **Capture overlay**: a small window that stays above Diablo IV, switched on in each character. Pick a new capture or an
+  update (a piece of gear, a charm, the skill tree, a Paragon board, a mercenary...), adjust the frame on the screen, then Capture
+  or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
 - **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class.
 
 The app is in English and French (**Settings > General > Language**). It has been tried mostly with the English game client,
@@ -126,6 +129,10 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   vos mercenaires et le tableau saisonnier. Chaque sous-onglet a un simulateur que vous pouvez corriger à la main et un
   récapitulatif de ses statistiques. **Statistiques globales** additionne le tout et note votre personnage par rapport à un
   build de tier S. L'équipement peut être exporté vers D4 Companion (web), D4 Damage Calc ou AusCraft Theorycraft.
+- **Superposition de capture** : une petite fenêtre qui reste au-dessus de Diablo IV, à activer dans chaque personnage.
+  Choisissez une nouvelle capture ou une mise à jour (une pièce d'équipement, un charme, l'arbre de compétences, un plateau de
+  Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Sa taille et sa transparence se règlent. Le jeu
+  doit être en mode fenêtré ou fenêtré sans bordure.
 - **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe.
 
 L'application est en français et en anglais (**Paramètres > Général > Langue**). Elle a surtout été essayée avec le jeu en
