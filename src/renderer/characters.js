@@ -432,9 +432,24 @@
   const head = (...actions) => [
     D4Chars.tabs(),
     el('div', { class: 'row-between' },
-      el('div', {}, el('h2', { class: 'ch-title' }, char.name), char.title ? el('p', { class: 'hint ch-sub' }, char.title) : null, classPicker()),
+      el('div', {}, el('h2', { class: 'ch-title' }, char.name), char.title ? el('p', { class: 'hint ch-sub' }, char.title) : null, el('div', { class: 'ch-who' }, classPicker(), levelBox())),
       el('div', { class: 'ch-actions' }, actions, overlaySwitch())),
   ];
+  /** The character's level: below the highest one, Global Stats only counts the gear and the skills. */
+  function levelBox() {
+    const max = D4Build.MAX_LEVEL;
+    const box = el('input', { class: 'uq-search ch-level', type: 'number', min: 1, max, step: 1, value: D4Build.levelOf(char), on: { change: async () => {
+      const level = Math.min(max, Math.max(1, Math.round(Number(box.value)) || max));
+      box.value = level;
+      const c = await api.charsSave({ id: char.id, level });
+      if (!savedOk(c)) { box.value = D4Build.levelOf(char); return; }
+      char = c;
+      list = list.map((x) => (x.id === c.id ? c : x));
+      renderList();
+      document.dispatchEvent(new CustomEvent('d4:char', { detail: 'level' }));
+    } } });
+    return el('label', { class: 'cx-inline ch-class', title: T('ch.levelHint', { max }) }, el('span', {}, T('ch.level')), box);
+  }
   // The capture overlay belongs to one character at a time
   function overlaySwitch() {
     const id = char.id;

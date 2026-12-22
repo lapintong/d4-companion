@@ -191,6 +191,7 @@ function open(root) {
         }
         c.cls = str(patch.cls, 16);
       }
+      if (whole(patch.level, 70)) c.level = Number(patch.level); // 70 when it was never chosen
       if (patch.stats) { c.stats = {}; for (const [k, v] of Object.entries(patch.stats)) if (/^[a-zA-Z]{3,20}$/.test(k) && num(v) !== null) c.stats[k] = num(v); }
       const bytes = imgBytes(patch.image);
       if (bytes) fs.writeFileSync(path.join(dirOf(id), 'portrait.jpg'), bytes);

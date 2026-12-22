@@ -60,6 +60,8 @@ installs it for you. With the portable version, it opens the download page.
   their trees into interactive ones, and Global Stats counts what both really give you.
 - **Damage simulation**: in Global Stats, the lowest, average and highest damage of your main skill, with what Vulnerable, Critical
   Strikes, damage over time and each kind of bonus add.
+- **Character level**: 70 by default, editable under the character's name. Below 70, Global Stats and the damage simulation count only your
+  gear and your skill tree.
 - **Drawn like in the game**: the skill tree, Paragon boards, mercenaries and seasonal board look as they do in Diablo IV. The icons
   come from your own screenshots, so a skill without its icon has not been captured yet. Every screenshot is kept, and each
   subtab shows what is done, what is missing and what to capture next.
@@ -163,6 +165,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   leurs arbres interactifs, et les Statistiques globales comptent ce que les deux vous apportent vraiment.
 - **Simulation de dégâts** : dans les Statistiques globales, les dégâts minimum, moyens et maximum de votre compétence principale, avec ce
   qu'ajoutent Vulnérable, les coups critiques, les dégâts sur la durée et chaque type de bonus.
+- **Niveau du personnage** : 70 par défaut, modifiable sous le nom du personnage. Avant le niveau 70, les Statistiques globales et la
+  simulation de dégâts ne comptent que votre équipement et votre arbre de compétences.
 - **Dessiné comme en jeu** : l'arbre de compétences, les plateaux de Parangon, les mercenaires et le plateau saisonnier ont le même aspect
   que dans Diablo IV. Les icônes viennent de vos propres captures : une compétence sans icône n'a donc pas encore été capturée. Chaque
   capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.

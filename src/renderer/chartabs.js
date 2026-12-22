@@ -1086,13 +1086,14 @@
     const st = (state.global = state.global || { off: readOff(), sure: false, skill: localStorage.getItem(`cx-skill-${char.id}`) ?? undefined });
     let g = B.globalStats(char, st);
     if (st.of !== g.skill) { st.of = g.skill; readSizes(st); if (st.hit != null || st.dot != null) g = B.globalStats(char, st); }
-    const total = R.slotsFor(char.cls).length;
+    const total = R.slotsFor(char.cls).length, low = !B.fullLevel(char);
     const src = [['chars', T('ch.pieces', { n: g.src.gear, total }), g.src.gear], ['skills', T('cx.gl.points', { n: g.src.skills }), g.src.skills], ['paragon', T('cx.gl.boards', { n: g.src.paragon }), g.src.paragon], ['charms', T('cx.gl.charms', { n: g.src.charms }), g.src.charms], ['mercs', T('cx.gl.points', { n: g.src.merc }), g.src.merc], ['season', T('cx.gl.points', { n: g.src.season }), g.src.season]];
     const rows = g.rows.filter((r) => !r.mult), mult = g.rows.filter((r) => r.mult);
     const sheet = Object.entries(char.stats || {}).filter(([k]) => B.MAIN.includes(k) || ['weaponDamage', 'toughness'].includes(k));
     return [
       el('div', { class: 'card-plain' }, el('h3', {}, T('cx.gl.title')), el('p', { class: 'hint' }, T('cx.gl.hint')),
-        el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T('cx.gl.missing'))))),
+        el('div', { class: 'cx-src' }, src.map(([s, t, n]) => el('button', { type: 'button', class: `cx-srcb${n ? ' ok' : ''}`, on: { click: () => go(s) } }, el('b', {}, `${n ? '✓' : '○'} ${T(`cx.tab.${s}`)}`), el('small', {}, n ? t : T(low && !['chars', 'skills'].includes(s) ? 'cx.lv.out' : 'cx.gl.missing'))))),
+        low ? el('div', { class: 'ch-warn' }, el('span', {}, T('cx.lv.note', { n: B.levelOf(char), max: B.MAX_LEVEL }))) : null,
         sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
       damageCard(g, st),
       // two columns side by side in a wide window, one card under the other otherwise
@@ -1127,7 +1128,7 @@
       el('p', { class: 'hint' }, T('cx.we.formula', { stat: main, main: x(t.factors.main), add: x(t.factors.add), mult: x(t.factors.mult), crit: x(t.factors.crit), vul: x(t.factors.vulnerable), all: x(t.damage) })),
       el('div', { class: 'cx-wt' }, el('div', { class: 'head' }, [T('cx.we.from'), T('cx.we.share'), main, T('cx.we.crit'), T('cx.we.armor'), T('cx.we.life')].map((k) => el('span', {}, k))),
         g.weights.map((w) => el('div', { class: g.src[w.src] ? '' : 'none' }, el('button', { type: 'button', on: { click: () => go(SRC_TAB[w.src]) } }, T(`cx.tab.${SRC_TAB[w.src]}`)),
-          g.src[w.src] ? [el('span', { class: 'cx-wbar' }, el('i', {}, el('u', { style: `width:${share(w)}%` })), el('b', {}, x(w.damage))), more(w.attr), more(w.chance, '%'), more(w.armor), more(w.life)] : el('span', { class: 'hint' }, T('cx.gl.missing'))))),
+          g.src[w.src] ? [el('span', { class: 'cx-wbar' }, el('i', {}, el('u', { style: `width:${share(w)}%` })), el('b', {}, x(w.damage))), more(w.attr), more(w.chance, '%'), more(w.armor), more(w.life)] : el('span', { class: 'hint' }, T(!B.fullLevel(char) && !['gear', 'skills'].includes(w.src) ? 'cx.lv.out' : 'cx.gl.missing'))))),
       el('h4', {}, T('cx.we.when')), el('p', { class: 'hint' }, T('cx.we.whenHint')),
       g.skills.length ? el('label', { class: 'cx-inline' }, el('span', {}, T('cx.we.skill')), pick) : null,
       el('div', { class: 'ch-progress' }, chip(!st.sure, T('cx.we.cond'), () => { st.sure = !st.sure; render(); }), [...new Set(['Vulnerable', ...g.kinds])].map((k) => chip(!st.off.includes(k), kindName(k), () => flip(k)))));

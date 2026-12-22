@@ -102,6 +102,17 @@ const withGlyph = (level) => B.globalStats({ ...char, paragon: boardOf(level) })
 assert.ok(withGlyph(80).total.damage > withGlyph(20).total.damage, 'a higher glyph level weighs more');
 assert.ok(withGlyph(80).weights.find((w) => w.src === 'paragon').damage > 1);
 
+// ---- below the highest level, only the gear and the skills count ----
+{
+  const all = { ...char, paragon: boardOf(50), mercs: { hired: null, second: { id: 'berserkercrone', skill: 'Bloodthirst' } }, season: { for: B.sigOf(Db.SEASON.tree), picks: { [Db.SEASON.tree.nodes.findIndex((n) => n.t === 'pass')]: 1 }, seen: [] } };
+  const on = (c) => Object.entries(B.globalStats(c).src).filter(([, n]) => n).map(([k]) => k);
+  assert.deepEqual(on(all), ['gear', 'skills', 'paragon', 'charms', 'merc', 'season']);
+  assert.deepEqual(on({ ...all, level: 70 }), on(all));
+  assert.deepEqual(on({ ...all, level: 69 }), ['gear', 'skills']);
+  near(B.globalStats({ ...all, level: 69 }).total.damage, B.globalStats({ cls: char.cls, stats: {}, gear: char.gear, skills: char.skills }).total.damage);
+  assert.deepEqual([{}, { level: 0 }, { level: 99 }, { level: 12 }].map(B.levelOf), [70, 70, 70, 12]);
+}
+
 // ---- one attack simulated ----
 {
   const spear = tree.nodes.findIndex((n) => B.both(n.n)[0] === 'Lightning Spear'), meteor = tree.nodes.findIndex((n) => B.both(n.n)[0] === 'Meteor');
@@ -210,6 +221,7 @@ assert.deepEqual(shoot('skills', [2, 3]), [[1, 2], [2, 3]]);
 assert.equal(S.pictures(id).shots.skills.length, 2);
 assert.deepEqual(shoot('skills', [1, 2, 4]), [[2, 3], [1, 2, 4]]);
 assert.deepEqual(shoot('skills', [9], { fresh: true }), [[9]]);
+assert.deepEqual([55, 0, 71, 'x'].map((level) => S.save({ id, level }).level), [55, 55, 55, 55]);
 shoot('board-0', []);
 assert.equal(shoot('board-0', []).length, 1);
 shoot('../x', [1]);

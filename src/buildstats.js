@@ -313,16 +313,22 @@
   const PER_10 = { barbarian: 0.8, druid: 1.625, necromancer: 1.625, paladin: 1.625, sorcerer: 1.625, rogue: 1.25, spiritborn: 1.25, warlock: 1.25 };
   const SOURCES = ['gear', 'skills', 'paragon', 'charms', 'merc', 'season'];
 
+  // Paragon starts at the highest level: until then, only the gear and the skills count
+  const MAX_LEVEL = 70;
+  const levelOf = (char) => (char && char.level >= 1 && char.level <= MAX_LEVEL ? char.level : MAX_LEVEL);
+  const fullLevel = (char) => levelOf(char) === MAX_LEVEL;
+
   /** What each subtab gives. have: the attributes to judge Paragon's rare nodes on. */
   function sources(char, have) {
-    const C = Db.CLASSES[char.cls];
+    const C = Db.CLASSES[char.cls], full = fullLevel(char);
     const gear = adder();
     const gearLabel = (s) => [`slot:${s}`, `slot:${s}`];
     itemRows(char.gear, gear, gearLabel);
     const talisman = charmStats(char.charms, char.setExtra, char.gear, char.cls);
-    setRows(char.gear, gear, gearLabel, talisman.sets);
+    setRows(char.gear, gear, gearLabel, full ? talisman.sets : []);
     const out = { gear: { rows: gear.list(), effects: [], n: Object.keys(char.gear || {}).length } };
     if (C && char.skills) { const s = treeStats(C.tree, picksOf(char.skills, C.tree)); out.skills = { ...s, n: s.points }; }
+    if (!full) return out;
     if (C && char.paragon) { const p = paragonStats(char.cls, char.paragon, have); out.paragon = { ...p, n: p.boards.length }; }
     if (char.charms) out.charms = { ...talisman, n: Object.keys(char.charms).length };
     if (char.mercs) { const m = mercsStats(char.mercs); if (char.mercs.hired || m.points) out.merc = { ...m, n: m.points }; }
@@ -566,5 +572,5 @@
   }
   const rank = (score) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D');
 
-  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, mainKey, charmStats, mercStats, mercsStats, globalStats, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
+  return { N, MAIN, both, sigOf, picksOf, numbersIn, treeStats, paragonStats, mainKey, charmStats, mercStats, mercsStats, globalStats, MAX_LEVEL, levelOf, fullLevel, simulate, skillHit, weaponSpread, attributes, damageKind, SOURCES, compare, rank, wants, statName, radius, turned, socketOf, inRange, glyphValue, fill, wording, round };
 });

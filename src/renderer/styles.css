@@ -883,7 +883,9 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .cx-cols .cx-late, .cx-cols ~ * { order: 1; }
 
 /* ---- talisman simulator ---- */
+.ch-who { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .ch-class { margin: 4px 0 0; color: var(--muted); }
+.ch-level.uq-search { flex: none; width: 72px; min-width: 0; }
 .cx-simrow { display: grid; grid-template-columns: minmax(420px, 560px) minmax(300px, 1fr); gap: 20px; margin-top: 12px; align-items: start; }
 @media (max-width: 1050px) { .cx-simrow { grid-template-columns: minmax(0, 1fr); } }
 .cx-wheel { position: relative; aspect-ratio: 1; border-radius: 10px; border: 2px solid #2c3231; overflow: hidden; background: radial-gradient(circle at 50% 50%, #2a1512 0, #14110f 42%, #0a0a0c 78%); }
