@@ -6,6 +6,8 @@
  *  - readCharacter: crops the character part of the panel, then reads its name and main stats;
  *  - readItem: looks left of the mouse for the "Item Power" line, crops the tooltip around it, and reads
  *    it again enlarged, noting the bullet in front of each line (see itemread.js for what they mean).
+ *    Only the item's own window counts: the grey box of controls under it (Unequip, Link, Unmark Item) is
+ *    cut off. When there is more to scroll to, the window fades to black at its bottom, behind "Scroll Down".
  */
 const fs = require('fs');
 const { nativeImage } = require('electron');
@@ -133,11 +135,48 @@ function bulletAt(im, x0, x1, y0, y1, lineH) {
   }
   if (n < 0.012 * lineH * lineH) return null;
   const w = (maxX - minX + 1) / lineH, h = (maxY - minY + 1) / lineH;
-  if (h > 1.9 || w < 0.08) return null; // a frame or a rule, not a bullet
+  if (h > 1.9 || h < 0.15 || w < 0.1) return null; // a frame or a rule, not a bullet
   return { w: +w.toFixed(2), h: +h.toFixed(2), warm: warm / n > 0.5, big: Math.min(w, h) > 0.5, gem: Math.min(w, h) > 1 };
 }
 
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+
+/**
+ * Where the item's window ends, and whether it has more to scroll to. Rows are told apart by their median
+ * colour, which text doesn't change: the window is brownish (more red than green), the box of controls
+ * under it is a greenish grey, and a window that scrolls ends in black.
+ * from: a row well inside the window; x0, x1: its columns. -> { bottom (null when not found), more }
+ */
+function windowEnd(img, from, x0, x1, H) {
+  const { width, height } = img.getSize();
+  const px = img.toBitmap(); // BGRA
+  const a = Math.round(clamp(x0, 0, width - 2)), b = Math.round(clamp(x1, a + 1, width));
+  const mid = (list) => { list.sort((p, q) => p - q); return list[list.length >> 1]; };
+  const row = (y) => {
+    const r = [], g = [], bl = [];
+    for (let x = a; x < b; x += 2) { const i = (y * width + x) * 4; bl.push(px[i]); g.push(px[i + 1]); r.push(px[i + 2]); }
+    const c = { r: mid(r), g: mid(g), b: mid(bl) };
+    c.max = Math.max(c.r, c.g, c.b);
+    return c;
+  };
+  const cool = (c) => c.g >= c.r - 1 && c.max > 15;
+  const start = Math.round(clamp(from, 0, height - 1));
+  // a window that is itself greenish can't be told from the box under it
+  let own = 0;
+  const probe = Math.round(0.04 * H);
+  for (let y = start; y < Math.min(height, start + probe); y++) if (cool(row(y))) own++;
+  if (own > probe / 3) return { bottom: null, more: false };
+  let run = 0, dark = 0, black = 0;
+  for (let y = start; y < height; y++) {
+    const c = row(y);
+    if (c.max <= 12) dark++; else dark = 0;
+    if (dark > black) black = dark;
+    run = cool(c) ? run + 1 : 0;
+    // the box's frame and highlights are thinner than this
+    if (run >= 0.014 * H) return { bottom: y - run + 1, more: black >= 0.01 * H };
+  }
+  return { bottom: null, more: false };
+}
 
 async function findPowerLine(region, scale, cache) {
   const im = ink(region.img, scale);
@@ -145,7 +184,8 @@ async function findPowerLine(region, scale, cache) {
   for (const psm of ['11', '6', '4']) {
     const lines = await OCR.readLines(im.img.toPNG(), cache, psm);
     if (DEBUG) console.log('search', psm, lines.map((l) => l.text).join(' | '));
-    const hits = lines.filter((l) => R.isPowerLine(l.text));
+    // a line that touches the region's left edge belongs to a tooltip that is cut there
+    const hits = lines.filter((l) => R.isPowerLine(l.text) && (region.x === 0 || l.bbox.x0 / scale > 6));
     if (!hits.length) continue;
     // several tooltips (an item compared with the worn one): the closest to the mouse, i.e. the rightmost
     const hit = hits.sort((a, b) => b.bbox.x0 - a.bbox.x0)[0];
@@ -155,8 +195,11 @@ async function findPowerLine(region, scale, cache) {
   return null;
 }
 
-/** cursor: mouse position in the image's pixels, or null. */
-async function readItem(img, cursor, cache) {
+/**
+ * cursor: mouse position in the image's pixels, or null.
+ * rest: { item, at } of the first capture when this one shows the bottom of the same tooltip, scrolled.
+ */
+async function readItem(img, cursor, cache, rest = null) {
   debug('screen', img);
   const { width, height: H } = img.getSize();
   const inPanel = cursor && cursor.x > width - PANEL.w * H && cursor.y < PANEL.h * H;
@@ -165,20 +208,26 @@ async function readItem(img, cursor, cache) {
   areas.push(cropTo(img, width - 1.25 * H, 0, width, H));
   let at = null;
   for (const a of areas) { at = await findPowerLine(a, clamp(1700 / H, 1, 2.2), cache); if (at) break; }
+  // scrolled: the top of the tooltip may be out of sight, but the window hasn't moved
+  const known = rest && rest.at && Math.abs(rest.at.H - H) < 2 ? rest : null;
+  const headless = !!known && (!at || Math.abs(at.x - known.at.x) > 0.03 * H);
+  if (headless) at = known.at;
   if (!at) return { item: null, image: jpeg(areas[0].img, 900) };
 
   const tip = cropTo(img, at.x - TIP.left * H, at.y - TIP.above * H, at.x + TIP.right * H, H);
   debug('tip', tip.img);
   const textX = at.x - tip.x; // where the name, type and item power start
   const scale = clamp(2900 / H, 1.2, 3.2);
-  const im = ink(tip.img, scale);
+  const end = windowEnd(tip.img, at.y - tip.y + 0.1 * H, textX - 0.005 * H, textX + 0.3 * H, H);
+  if (DEBUG) console.log('window end', end, 'of', tip.img.getSize().height);
+  const im = ink(end.bottom ? cropTo(tip.img, 0, 0, tip.img.getSize().width, end.bottom).img : tip.img, scale);
   // The bullets sit between textX and the indented stats: they are measured, then wiped so that OCR
   // doesn't turn them into letters. Item name, type and power start at textX and are read separately.
   debug('tip-text', im.img);
-  const cut = (at.y - tip.y + 0.022 * H) * scale;
+  const cut = headless ? 0 : (at.y - tip.y + 0.022 * H) * scale;
   const head = cropTo(im.img, 0, 0, (textX + 0.235 * H) * scale, cut); // the item's picture is on the right
   const bodyX = (textX + 0.0145 * H) * scale;
-  const headLines = await OCR.readLines(head.img.toPNG(), cache, '6');
+  const headLines = headless ? [] : await OCR.readLines(head.img.toPNG(), cache, '6');
   // two readings of the stats: with their indent cut off (cleanest), and whole for the base values
   const whole = await OCR.readLines(cropTo(im.img, 0, cut, im.width, im.height).img.toPNG(), cache, '6');
   const inner = await OCR.readLines(cropTo(im.img, bodyX, cut, im.width, im.height).img.toPNG(), cache, '6');
@@ -195,13 +244,18 @@ async function readItem(img, cursor, cache) {
     const icon = flush ? null : bulletAt(im, Math.round((textX - 0.004 * H) * scale), Math.round(bodyX - 0.001 * H * scale), Math.round(l.bbox.y0 - 0.15 * lineH), Math.round(l.bbox.y0 + 1.1 * lineH), lineH);
     rows.push({ text: flush ? w.text : l.text, bbox: l.bbox, icon });
   }
+  // under "Scroll Down" and its shade, lines are dimmed or half hidden: the next capture shows them whole
+  if (end.more) while (rows.length && (rows[rows.length - 1].bbox.y0 + rows[rows.length - 1].bbox.y1) / 2 > (end.bottom - 0.036 * H) * scale) rows.pop();
+  // requirements, sell value and durability are against the right edge, whatever the game's language
+  for (let i = rows.length - 1; i > 0 && rows[i].bbox.x0 > bodyX + 0.07 * H * scale && !rows[i].icon; i--) rows[i].aside = true;
   if (DEBUG) for (const r of rows) console.log(Math.round(r.bbox.y0), JSON.stringify(r.icon), r.text);
-  const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...rows]);
-  const ends = rows.filter((r) => R.isFooter(r.text));
+  const item = R.parseTooltip([...headLines.map((l) => ({ text: l.text, bbox: l.bbox })), ...rows], headless ? { known: known.item } : {});
+  if (item && end.more) item.truncated = true;
+  const ends = rows.filter((r) => r.aside || R.isFooter(r.text));
   const last = ends[ends.length - 1] || rows[rows.length - 1];
   const lastY = last ? last.bbox.y1 / scale + 0.012 * H : tip.img.getSize().height;
   const image = cropTo(tip.img, 0, 0, tip.img.getSize().width, lastY).img;
-  return { item, image: jpeg(image), panel: inPanel ? slotPoint(cursor, width, H) : null };
+  return { item, image: jpeg(image), at: { x: at.x, y: at.y, H }, panel: inPanel ? slotPoint(cursor, width, H) : null };
 }
 
 // Mouse position as shares of the character picture: where the item is worn.
@@ -209,4 +263,4 @@ function slotPoint(cursor, width, H) {
   return { x: clamp((cursor.x - (width - PANEL.w * H)) / (PANEL.w * H), 0, 1), y: clamp(cursor.y / (PANEL.h * H), 0, 1) };
 }
 
-module.exports = { readCharacter, readItem, parseCharacter, PANEL };
+module.exports = { readCharacter, readItem, parseCharacter, windowEnd, PANEL };

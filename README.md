@@ -68,6 +68,8 @@ Publishing a release runs `.github/workflows/release.yml`, which builds the inst
   is then displayed with its gear (hover a piece for its stats), a card per piece and the total of each stat. **Export**
   saves a file in Downloads/D4 Companion and opens the site: D4 Companion (web), D4 Damage Calc and AusCraft Theorycraft
   can load it; Maxroll, D4Builds and Mobalytics have no character import, so they get a text sheet to copy from.
+  Only the item's own window is read: the box of controls under it is cut off, and a window that fades to black at the
+  bottom ("Scroll Down") has more to show, so the app offers a second capture and joins the two.
   Paragon, skills and charms are not captured. Characters are stored in `characters/` in the app's data folder. Capture
   is in `src/gearcapture.js`, parsing in `src/itemread.js`, exports in `src/charexport.js`. Refresh the official names
   each season with `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`, which rewrites `src/itemdb.js`.

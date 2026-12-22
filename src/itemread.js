@@ -77,6 +77,7 @@
       .replace(/([-–—~])\s*[|:;!]+\s*(?=\d)/g, '$1 ')
       .replace(/(\d)\s+(?=[.,]\d)/g, '$1')
       .replace(/(\d)\s*[oO](?=[\d%.,\s]|$)/g, (m, d) => (/\s/.test(m) ? m : `${d}0`))
+      .replace(/\s*\|+\s*$/, '')
       .replace(/\s+/g, ' ').trim();
   }
   // Junk left of a stat: its bullet read as letters or symbols ("© +93 Intelligence", "o +10%").
@@ -112,12 +113,17 @@
   const strangers = (a, b) => a.filter((w) => !b.includes(w) && !b.some((o) => Math.abs(o.length - w.length) < 3 && likeness(pairs(w), pairs(o)) > 0.55)).length;
   // Numbers of a wording in order: "#" or a fixed number, each with or without "%".
   const tokens = (t, lang) => [...t.matchAll(new RegExp(`(#|${numRe(lang).source})(\\s?%)?`, 'g'))].map((m) => ({ v: m[1] === '#' ? '#' : toNum(m[1], lang), pct: !!m[2] }));
-  const affixIndex = lazy(() => DB.AFFIXES.flatMap(([en, fr]) => [['en', en], ['fr', fr]].map(([lang, t]) => ({ key: en, lang, text: t, p: pairs(t), nums: tokens(t, lang), mult: /\bx#/.test(t) }))));
+  // Gems can multiply two elements at once ("x28% Fire and Holy Damage Multiplier"). The game's list only
+  // has the single ones, so the pairs are put together from its own words for each element.
+  const ELEMENTS = [['Fire', 'de feu'], ['Cold', 'de froid'], ['Lightning', 'de foudre'], ['Poison', 'de poison'], ['Shadow', 'd’ombre'], ['Physical', 'physiques'], ['Holy', 'Sacrés']];
+  const PAIRS = ELEMENTS.flatMap((a) => ELEMENTS.filter((b) => b !== a).map((b) => [`x#% ${a[0]} and ${b[0]} Damage Multiplier`, `Multiplicateur de dégâts ${a[1]} et ${b[1]} : x#%`]));
+  const AFFIXES = [...DB.AFFIXES, ...PAIRS];
+  const affixIndex = lazy(() => AFFIXES.flatMap(([en, fr]) => [['en', en], ['fr', fr]].map(([lang, t]) => ({ key: en, lang, text: t, p: pairs(t), nums: tokens(t, lang), mult: /\bx#/.test(t) }))));
   const nameIndex = (rows, i, lang) => rows.map((r) => ({ row: r, lang, p: pairs(r[i]) }));
   const uniqueNames = lazy(() => [...nameIndex(DB.UNIQUES, 0, 'en'), ...nameIndex(DB.UNIQUES, 1, 'fr')]);
   const uniqueTexts = lazy(() => [...nameIndex(DB.UNIQUES, 2, 'en'), ...nameIndex(DB.UNIQUES, 3, 'fr')]);
   const aspectTexts = lazy(() => [...nameIndex(DB.ASPECTS, 2, 'en'), ...nameIndex(DB.ASPECTS, 3, 'fr')]);
-  const AFFIX_FR = lazy(() => new Map(DB.AFFIXES.map(([en, fr]) => [en, fr])));
+  const AFFIX_FR = lazy(() => new Map(AFFIXES.map(([en, fr]) => [en, fr])));
 
   function best(index, text, min) {
     const p = pairs(text);
@@ -229,6 +235,8 @@
   function parseTooltip(lines, opts = {}) {
     const ls = (lines || []).map((l) => (typeof l === 'string' ? { text: l } : l)).filter((l) => l && String(l.text || '').trim());
     let at = ls.findIndex((l) => isPowerLine(l.text));
+    // the bottom of a tooltip seen before: its name, type and power are out of sight
+    if (opts.known) return readBody(ls.slice(Math.max(0, ls.findIndex((l) => l.icon))), { ...opts.known, stats: [], power: null, ref: null, truncated: false });
     if (at < 0) return null;
     const lang = opts.lang || guessLang(ls.map((l) => l.text).join(' '));
     const itemPower = numbers(ls[at].text, lang).slice(0, 2).reduce((a, b, i) => (i === 0 ? b : /\+/.test(ls[at].text) ? a + b : a), null);
@@ -246,10 +254,14 @@
       name: titleCase(nameLines.join(' ')), lang, itemPower, rarity: type.rarity || 'common', ancestral: type.ancestral, type: type.type, slotKind: type.slotKind,
       stats: [], power: null, ref: null, truncated: false,
     };
+    return readBody(ls.slice(at + 1), item);
+  }
 
-    let body = ls.slice(at + 1);
+  // Everything under the item power line: base values, stats, power, gems.
+  function readBody(body, item) {
+    const lang = item.lang;
     if (body.some((l) => SCROLL.test(plain(l.text)))) item.truncated = true;
-    const end = body.findIndex((l) => { const p = plain(l.text); return SCROLL.test(p) || FOOTER.test(p) || LOST.test(p); });
+    const end = body.findIndex((l) => { const p = plain(l.text); return l.aside || SCROLL.test(p) || FOOTER.test(p) || LOST.test(p); });
     if (end >= 0) body = body.slice(0, end);
 
     const entries = group(body).filter((g) => !EMPTY.test(plain(g.text)))
@@ -268,7 +280,7 @@
       if (!st.key && (g.loose || g.words > 20)) continue; // flavour text, stray scenery
       if (!st.key && !/\d/.test(g.text) && !matchRune(g.text)) continue;
       if (afterPower || (g.icon && g.icon.gem && !st.range)) st.kind = 'gem';
-      else st.ga = !st.range && !!st.key && (g.icon ? !!g.icon.big : true) && type.rarity !== 'mythic';
+      else st.ga = !st.range && !!st.key && (g.icon ? !!g.icon.big : true) && item.rarity !== 'mythic';
       item.stats.push(st);
     }
     // without any visible range (the game option is off), a missing range says nothing
@@ -305,7 +317,7 @@
   const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().split(' ').map((w, i) => (i && SMALL.has(w) ? w : w.replace(/^((?:d|l)')?(\p{L})/u, (m, a, b) => (a && i ? a : a ? a.toUpperCase() : '') + b.toUpperCase()))).join(' ') : s);
 
   // what is left of a misread "[x]" or "[+]" is dropped too
-  const powerText = (s) => stripExtras(s).replace(/\s*\[?\s*[+x]?\s*\]/gi, '').replace(/\s+([.,])(?=\s|$)/g, '$1').replace(/^\W*(imprinted|impr[ée]gn\p{L}*|empreinte)\s*:?\s*/iu, '');
+  const powerText = (s) => stripExtras(s).replace(/\s*\|/g, '').replace(/\s*\[?\s*[+x]?\s*\]/gi, '').replace(/\s+([.,])(?=\s|$)/g, '$1').replace(/^\W*(imprinted|impr[ée]gn\p{L}*|empreinte)\s*:?\s*/iu, '');
   function identifyPower(text, item) {
     const t = powerText(text);
     const uniq = item.rarity === 'unique' || item.rarity === 'mythic';
@@ -339,13 +351,24 @@
   function mergeItems(a, b) {
     if (!a) return b;
     if (!b) return a;
-    const same = (x, y) => (x.key || plain(x.text)) === (y.key || plain(y.text)) && String(x.v) === String(y.v);
-    const out = { ...a, stats: [...a.stats], truncated: false };
+    // one line read twice can differ by a letter, or by a digit that OCR got wrong once
+    const same = (x, y) => (x.key || y.key ? x.key === y.key : likeness(pairs(x.text), pairs(y.text)) > 0.8);
+    const out = { ...a, stats: [...a.stats], truncated: !!b.truncated };
+    // the last line of the first capture may have been cut in the middle: the second one has it whole
+    const last = out.stats[out.stats.length - 1];
+    if (last) {
+      const start = plain(last.text);
+      const whole = b.stats.find((s) => plain(s.text).startsWith(start) && plain(s.text).length > start.length);
+      if (whole) out.stats[out.stats.length - 1] = whole;
+    }
     for (const s of b.stats) {
       const n = (list) => list.filter((o) => same(o, s)).length;
       if (n(out.stats) < n(b.stats)) out.stats.push(s);
     }
-    if (!out.power || (b.power && b.power.text.length > out.power.text.length)) { out.power = b.power || out.power; out.ref = b.ref || out.ref; }
+    const rank = { base: 0, affix: 1, gem: 2 };
+    out.stats.sort((x, y) => rank[x.kind] - rank[y.kind]);
+    // a power that was cut in the middle isn't recognised: the recognised reading wins, then the longest
+    if (b.power && (!out.power || (b.ref && !out.ref) || (!!b.ref === !!out.ref && b.power.text.length > out.power.text.length))) { out.power = b.power; out.ref = b.ref || out.ref; }
     return out;
   }
 

@@ -509,6 +509,7 @@ ipcMain.handle('vendor:capture', async () => {
 const CHAR_KEY = 'F9';
 let charWaiting = null; // 'char' | 'item' while the capture key is armed
 let charBusy = false;
+let lastTip = null; // the last item read: a second capture can complete it after scrolling
 let charStore = null;
 const chars = () => (charStore = charStore || CharStore.open(path.join(app.getPath('userData'), 'characters')));
 
@@ -527,14 +528,15 @@ async function captureGame() {
   return { img: src.thumbnail, cursor };
 }
 
-async function captureChar(kind, onShot) {
+async function captureChar(kind, onShot, rest) {
   let shot = null;
   try { shot = await captureGame(); } catch (e) { console.error(e); }
   if (!shot) return { kind, error: tr('calib.err.capture') };
   if (onShot) onShot(); // the picture is taken: the player can move the mouse again
   try {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
-    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache) : await GearCapture.readItem(shot.img, shot.cursor, cache);
+    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null);
+    if (kind === 'item' && res.item && !rest) lastTip = { item: res.item, at: res.at };
     return { kind, ...res };
   } catch (e) {
     console.error('character capture failed', e);
@@ -550,7 +552,7 @@ function stopCharWait() {
 }
 
 // Arms the in-game capture key for one kind of capture. Returns the key, or null if it can't be used.
-ipcMain.handle('chars:wait', (_e, kind, backToGame, note) => {
+ipcMain.handle('chars:wait', (_e, kind, backToGame, note, rest) => {
   kind = kind === 'char' ? 'char' : 'item';
   stopVendorWait();
   stopCharWait();
@@ -561,7 +563,7 @@ ipcMain.handle('chars:wait', (_e, kind, backToGame, note) => {
       charBusy = true;
       try {
         stopCharWait();
-        const res = await captureChar(kind, () => send('chars:capturing', { kind }));
+        const res = await captureChar(kind, () => send('chars:capturing', { kind }), !!rest);
         showWindow();
         send('chars:result', res);
       } finally { charBusy = false; }
@@ -577,14 +579,14 @@ ipcMain.handle('chars:wait', (_e, kind, backToGame, note) => {
 ipcMain.handle('chars:cancel', () => { stopCharWait(); return true; });
 
 // Button: minimise, leave 5 s to go back to the game, then capture.
-ipcMain.handle('chars:capture', async (_e, kind) => {
+ipcMain.handle('chars:capture', async (_e, kind, rest) => {
   if (charBusy) return { kind, error: tr('ch.err.busy') };
   charBusy = true;
   try {
     stopCharWait();
     if (win) win.minimize();
     await new Promise((r) => setTimeout(r, 5000));
-    return await captureChar(kind === 'char' ? 'char' : 'item', () => showWindow());
+    return await captureChar(kind === 'char' ? 'char' : 'item', () => showWindow(), !!rest);
   } finally { charBusy = false; showWindow(); }
 });
 

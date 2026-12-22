@@ -52,6 +52,26 @@ assert.equal(sum.parts.length, 2);
 const more = R.mergeItems(wand, { ...wand, stats: [...wand.stats, R.parseStat('+25.0% Critical Strike Chance', 'en')] });
 assert.equal(more.stats.length, wand.stats.length + 1);
 
+// a gem that multiplies two elements isn't taken for the single-element stat
+const ruby = R.parseStat('x28% Fire and Holy Damage Multiplier', 'en');
+assert.equal(ruby.key, 'x#% Fire and Holy Damage Multiplier');
+assert.deepEqual(ruby.v, [28]);
+assert.equal(R.parseStat('x28% Fire Damage Multiplier', 'en').key, 'x#% Fire Damage Multiplier');
+
+// bottom of a scrolled tooltip: no header, and it completes a line and a power that were cut
+const cutItem = { ...wand, truncated: true, stats: [...wand.stats, { ...R.parseStat('x28% Fire and Holy', 'en'), kind: 'gem' }] };
+const bottom = R.parseTooltip([
+  { text: 'half a line', icon: null }, { text: 'Imprinted: Ice Spikes and Meteorites', icon: { warm: true } }, { text: 'deal 100%[x] [80 - 100]% increased damage and have 50%[+] increased size.', icon: null },
+  { text: 'x28% Fire and Holy Damage', icon: { gem: true } }, { text: 'Multiplier', icon: null }, { text: 'words in any language', icon: null, aside: true },
+], { known: wand });
+assert.equal(bottom.ref.en, 'Blasting');
+assert.equal(bottom.stats.length, 1);
+const joined = R.mergeItems(cutItem, bottom);
+assert.equal(joined.truncated, false);
+assert.equal(joined.ref.en, 'Blasting');
+assert.equal(joined.stats.length, cutItem.stats.length);
+assert.equal(joined.stats[joined.stats.length - 1].key, 'x#% Fire and Holy Damage Multiplier');
+
 // every class has a full set of pieces
 for (const c of ['barbarian', 'druid', 'necromancer', 'rogue', 'sorcerer', 'spiritborn', 'paladin', 'warlock']) assert.ok(R.slotsFor(c).length >= 9, c);
 assert.equal(R.parseTooltip([]), null);

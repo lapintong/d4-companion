@@ -117,7 +117,7 @@
 
   // ---- capture (shared by the character page and the gear) ----
   async function arm(kind, minimise) {
-    const k = await api.charsWait(kind, !!minimise);
+    const k = await api.charsWait(kind, !!minimise, null, merging);
     key = k;
     for (const e of document.querySelectorAll('[data-ch-key]')) { e.hidden = !k; e.textContent = T(e.dataset.chKey, { key: k || '' }); }
     return k;
@@ -132,7 +132,7 @@
     tick();
     const iv = setInterval(() => { s -= 1; if (s > 0) tick(); else { clearInterval(iv); reading(); } }, 1000);
     let res;
-    try { res = await api.charsCapture(kind); } finally { clearInterval(iv); }
+    try { res = await api.charsCapture(kind, merging); } finally { clearInterval(iv); }
     onResult(res);
   }
   function reading() { wait.box.hidden = false; wait.title.textContent = T('ch.reading'); wait.hint.textContent = ''; }
