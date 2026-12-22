@@ -1,0 +1,68 @@
+# Development notes
+
+Technical notes for D4 Companion. For what the app does and how to install it, see the [README](../README.md).
+
+## Run and build
+
+1. Install [Node.js](https://nodejs.org) (LTS).
+2. Double-click `run.bat`, or run `npm install` then `npm start`.
+
+- `npm test` runs every test in `test/`.
+- `npm run dist` builds the Windows installer into `dist/`. `npm run dist:zip` builds the portable zip on any OS.
+- Publishing a GitHub release runs `.github/workflows/release.yml`, which builds the installer and the zip on Windows and
+  attaches them to the release.
+- The in-app update check reads the latest published (non-draft) release of `lapintong/d4-companion` and needs the installer
+  attached to it. An installed copy downloads the new setup, runs it silently and reopens the app.
+
+## Text in two languages
+
+Every label goes through `src/i18n.js` and needs an English and a French entry, with the game's official French names.
+`test/i18n.test.js` checks this.
+
+## Where things live
+
+| Part | Code |
+|---|---|
+| Event rules | `src/schedule.js` |
+| Custom and vendor timers | `src/timers.js`, `src/vendorread.js`, `src/vendorocr.js` |
+| Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |
+| Unique Locator | `src/uniques.js` (data), `src/tooltips.js` (stats from Wowhead) |
+| Patch notes | `src/patchnotes.js` |
+| Season Tiers S | `src/tierlist.js` |
+| Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
+| Characters import | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
+| Updates | `src/updater.js` |
+
+Event anchors, in UTC: World Boss 2026-10-24 14:30, Legion 2026-10-24 19:55, Helltide on the hour, Nahantu / Skovos Helltide at
+:30 every other hour (17:30, 19:30…, inferred).
+
+Set `D4_OCR_DEBUG=<folder>` to save the image crops that text recognition works on.
+
+User data is in `%APPDATA%\D4 Companion`: `settings.json`, `unique-stats.json` (Wowhead stats, refreshed weekly) and
+`characters/`. Settings from the older "D4 Event Tracker" name are carried over on first launch.
+
+## Refresh each season or patch
+
+- `src/uniques.js`: boss loot tables and EN/FR names.
+- `src/tierlist.js`, then `src/lootfilter-data.js`: S-tier builds and their variants. Maxroll does not allow apps to read its
+  pages, so the app only links to its tier list.
+- `src/patchnotes.js`: the latest patch, in English and French.
+- `src/itemdb.js`: run `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`.
+- `src/schedule.js`: check the event times in game.
+- The loot filter code format comes from community work on in-game exports, so a game patch can break it.
+- The README names the current season and patch, and shows screenshots from `docs/images/`.
+
+## Third-party software and data
+
+The app is built on [Electron](https://github.com/electron/electron) (MIT), reads text with
+[tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0) and is packaged with
+[electron-builder](https://github.com/electron-userland/electron-builder) (MIT, build tool only). Electron bundles Chromium and
+Node.js, whose licenses electron-builder ships inside the installer (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
+No third-party source code is copied into this repository. The loot filter format was worked out from the MIT-licensed
+community projects [d4-lootfilter-codec](https://github.com/alcaras/d4-lootfilter-codec),
+[diablo4-loot-filter-viewer](https://github.com/fnuecke/diablo4-loot-filter-viewer) and
+[diablo4-lootfilter-generator](https://github.com/Freitag47/diablo4-lootfilter-generator) (the encoder here is our own);
+unique and talisman set ids come from the latter's data files (MIT, built from D4LootBench and d4data). The official
+stat, aspect, unique and rune texts in `src/itemdb.js` are generated from the data files of
+[Diablo4Companion](https://github.com/josdemmers/Diablo4Companion) (MIT, © its authors; the game texts belong to Blizzard). The event schedule rules are facts taken from the community
+RadMage Diablo IV tracker; no code from it is used.

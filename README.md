@@ -1,136 +1,181 @@
-# D4 Companion
+<p align="center"><img src="build/icon.png" width="96" alt=""></p>
 
-A desktop app (Electron) that tracks Diablo IV **Helltide**, **World Boss** and **Legion** events in real time,
-warns you before the ones you pick, and includes a **Pit stopwatch** with optional auto-start.
+<h1 align="center">D4 Companion</h1>
 
-## Run it
+<p align="center">
+  A Windows companion app for Diablo IV: event timers, Pit stopwatch, uniques, builds and loot filters.<br>
+  <em>Une application Windows pour Diablo IV : minuteurs d'événements, chrono de la Fosse, uniques, builds et filtres de butin.</em>
+</p>
 
-1. Install [Node.js](https://nodejs.org) (LTS).
-2. Double-click `run.bat` (or run `npm install` then `npm start` in this folder).
+<p align="center">
+  <a href="https://github.com/lapintong/d4-companion/releases/latest"><b>Download / Télécharger</b></a> ·
+  <a href="#english">English</a> ·
+  <a href="#français">Français</a>
+</p>
 
-Build a Windows installer: `npm run dist` (the `.exe` appears in `dist/`). A portable `.zip` builds on any OS with `npm run dist:zip`.
+## English
 
-Releases: download the installer (`D4-Companion-Setup-x.y.z.exe`) or the portable zip from the GitHub **Releases** page.
-Publishing a release runs `.github/workflows/release.yml`, which builds the installer on Windows and attaches it.
+![Events tab with the World Boss, Legion and Helltide countdowns](docs/images/en-events.png)
 
-## Features
+### Install
 
-- **Live countdowns** for World Boss, Helltide (base game), Helltide (Nahantu / Skovos) and Legion, in your local time,
-  with a "Coming up" timeline.
-- **Alerts**: click the bell on a card, choose 1 / 5 / 10 / 15 minutes (or any 1-60) before the event.
-  Optional alert at the moment it starts. Windows notification + chime + in-app toast. Alerts keep working when the
-  window is hidden in the tray. The World Boss is pre-set to a 5-minute warning.
-- **Custom time trackers** (Events tab, under World event tracker): a **vendor timer** reads a vendor's name and the
-  countdown under "New Stock Delivery" from your game screen. Open the vendor's shop in Diablo IV, click capture (the
-  app minimises and takes a screenshot 5 s later) or press F9 in the game while the capture dialog is open. Only the
-  vendor panel on the left of the screen is read: the app finds "New Stock Delivery", reads the panel's column for the
-  name under "VENDOR", then zooms in on the H:MM:SS box and reads it as digits (`src/vendorread.js`). Text is read
-  offline with tesseract.js and the English + French models in `tessdata/`; you check or correct the result (and can
-  add a location) before the timer is added. A **custom timer** is just a name and a duration. Both can repeat
-  (every 1-12 h, day or week), show up as cards next to the events and in "Coming up", and use the same alerts.
-  Parsing lives in `src/vendorocr.js`, timer logic in `src/timers.js`. Set `D4_OCR_DEBUG=<folder>` to save the
-  zoomed countdown crops and log what each pass read.
-- **Pit stopwatch**: Start, Pause / Resume, Stop, Reset, optional tier label, history of recent runs with best time.
-  Global hotkeys (default F6 start/pause, F7 stop, F8 reset) work while the game has focus; rebind them in Settings.
-- **Auto-start (experimental)**: see below.
-- **Unique Locator**: pick your class (Barbarian, Druid, Necromancer, Rogue, Sorcerer, Spiritborn, Paladin, Warlock) to list
-  every unique it can wear, plus the all-class and Mythic uniques, with the bosses whose hoard drops each one and how to
-  reach them (Lair Key, Greater Lair Key, Belial, Astaroth, Bartuc; all on any Torment difficulty). Search works with
-  English or French names. Hover (or Tab to) a unique to see its stats in a pop-up: base stats, affixes, unique power
-  and flavor text in the app's language, downloaded from Wowhead's item tooltips the first time and cached in
-  `unique-stats.json` in the app's data folder (refreshed weekly) so they also work offline. Data (Season 16 loot tables, official EN/FR names) lives in `src/uniques.js`.
-- **Patch Notes for Naner**: the latest Diablo IV patch (3.3.1 on top of 3.3.0) in plain words, with a link to
-  Blizzard's official notes, a class filter (buffs, nerfs, reworks and fixes per class) and a crafting section (recipes,
-  materials, components). Ends with a note for Naner and a button that says "Doofy is happy" (an original synthesized
-  voice: pitched-up text-to-speech, not a recording or imitation of any actor). Data lives in `src/patchnotes.js`;
-  update it when a new patch ships.
-- **Season Tiers S**: the S-tier endgame builds of the season on Mobalytics, D4Builds and Icy Veins, filterable by site
-  and class. Builds that are S tier on several sites are flagged. Each build has a YouTube link (the guide's video, or
-  a YouTube search when the guide has none), a link to the guide, and **Import build**, which shows its gear (unique or
-  aspect per slot) with each piece's stats and tempering, its talisman (seal and charms with their stats) and its skill
-  bar inside the app, in English or French. Stats are flagged by importance: ★ key stat (greater affix or masterwork
-  target), then the guide's priority number. Tick ★ to make a build a favourite: favourites
-  stay at the top of the tab, whatever the filters, until you untick them (even if a later update drops the build from
-  the S tier). Maxroll does not allow apps to read its pages, so the tab only links to its tier list. Data lives in
-  `src/tierlist.js`; refresh it each season.
-- **Loot Filter Generator** (experimental): makes Diablo IV loot filters and gives their import code, to copy or save
-  as a `.txt` file (in game: Loot Filter > New Filter > Import Loot Filter, then paste the code). Part 1 is a general
-  generator: highlight uniques, Codex of Power upgrades, greater affixes, seals and set charms, pick wanted stats per
-  slot, hide low rarities, non-ancestral gear or gear under an item power. Part 2 makes one filter per variant of each
-  S-tier build (leveling, endgame, push…) from the gear, stats and greater affixes in its guide, and offers the guide
-  author's own filter when Mobalytics publishes one. Rule names follow the app language (EN/FR). The code format comes
-  from community work on in-game exports, so a game patch can break it. Data lives in `src/lootfilter-data.js`
-  (stat ids and official EN/FR names from Wowhead, variants read from the guides); refresh it with the tier list.
-- **Characters import**: turns screenshots of your character page and gear into a character sheet. Capture the character
-  page (name, title, attributes, weapon damage, toughness), then hover each piece in turn, from the helm to the weapons,
-  and press F9 in the game (or use the button and its 5 s delay). Each piece is read, compared with the official EN/FR
-  names (uniques, aspects, stats) and shown for you to confirm, edit or capture again before the next one. The character
-  is then displayed with its gear (hover a piece for its stats), a card per piece and the total of each stat. **Export**
-  saves a file in Downloads/D4 Companion and opens the site: D4 Companion (web), D4 Damage Calc and AusCraft Theorycraft
-  can load it; Maxroll, D4Builds and Mobalytics have no character import, so they get a text sheet to copy from.
-  Only the item's own window is read: the box of controls under it is cut off, and a window that fades to black at the
-  bottom ("Scroll Down") has more to show, so the app offers a second capture and joins the two.
-  Paragon, skills and charms are not captured. Characters are stored in `characters/` in the app's data folder. Capture
-  is in `src/gearcapture.js`, parsing in `src/itemread.js`, exports in `src/charexport.js`. Refresh the official names
-  each season with `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`, which rewrites `src/itemdb.js`.
-- Always-on-top option, tray icon, 12 / 24 h clock, per-event time offsets.
-- **English / French**: Settings -> General -> Language. Switches every label, event name, alert and the tray menu
-  instantly (French uses the in-game names: Marée infernale, Boss mondial, Événement de Légion, la Fosse). On first run
-  the app follows your Windows display language. Translations live in `src/i18n.js`.
+Get the latest version from the [Releases page](https://github.com/lapintong/d4-companion/releases/latest):
 
-## Auto-start the Pit stopwatch
+- **Installer**: `D4-Companion-Setup-x.y.z.exe`
+- **Portable**: `D4-Companion-x.y.z-win-x64.zip`. Unzip it and run `D4 Companion.exe`.
 
-Diablo IV exposes no API for this, so the app watches a small area of your screen:
+Windows may show a SmartScreen warning because the app is not code-signed.
 
-1. Pit Timer tab, then **Calibrate...** D4 Companion minimises and takes a screenshot 5 seconds later. Bring Diablo IV to the
-   front with the Pit HUD visible (for example during the countdown at the start of a Pit).
-2. Drag a box around something that looks the same at the start of every Pit (an icon, frame or label, **not** the changing digits).
-3. Turn **Auto-start** on. When that area matches your reference the stopwatch resets and starts; it re-arms once the HUD disappears.
-4. Use the live match bar and the threshold slider to tune sensitivity.
+After that, the app tells you when a new version is out. With the installer version, **Settings > Updates > Update now**
+installs it for you. With the portable version, it opens the download page.
 
-Notes: the game must be in borderless / windowed-fullscreen mode (exclusive fullscreen can give a black capture),
-only the primary monitor is watched, and the D4 Companion window should not sit on top of the watched area
-(put it on a second monitor or move it).
+### What it does
 
-## Updates
+- **Events**: live countdowns for World Boss, Helltide (base game and Nahantu / Skovos) and Legion, in your local time.
+  Click the bell on a card to be warned 1 to 60 minutes before. Alerts keep working when the app is hidden in the tray.
+- **Custom time trackers**: a vendor timer that reads the restock countdown from the vendor's shop on your screen, or your
+  own timer with a name and a duration. Both can repeat.
+- **Pit Timer**: a stopwatch with hotkeys that work in the game (F6 start / pause, F7 stop, F8 reset) and a history of
+  your runs. It can also [start by itself](#start-the-pit-stopwatch-automatically) (experimental).
+- **Unique Locator**: pick your class to see every unique it can wear and which boss drops it. Hover a unique to see its stats.
+- **Patch Notes for Naner**: the latest patch (3.3.1) in plain words, by class.
+- **Season Tiers S**: the Season 16 S-tier builds from Mobalytics, D4Builds and Icy Veins, with video and guide links.
+  Import a build to see its gear, stats, talisman and skills in the app, and keep your favourites at the top.
+- **Loot Filter Generator** (experimental): make a loot filter, or take a ready one for an S-tier build, then paste its
+  import code in the game.
+- **Characters import**: capture your character page and your gear piece by piece to get a full sheet with the total of each
+  stat. Export it to D4 Companion (web), D4 Damage Calc or AusCraft Theorycraft. Paragon, skills and charms are not captured.
 
-Settings › Updates shows the installed version and checks the latest release on GitHub (`lapintong/d4-companion`),
-by button or at startup (on by default, it only notifies). On an installed copy, **Update now** downloads the new
-`D4-Companion-Setup-x.y.z.exe`, runs it silently and reopens the app. The portable zip and source checkouts open the
-release page instead. The check needs a published (non-draft) release with the installer attached, and it can only
-see releases if the repository is public.
+The app is in English and French (**Settings > General > Language**). It has been tried mostly with the English game client,
+so reading the screen may be less reliable with the game in French.
 
-## Where the times come from
+![Season Tiers S tab with the list of S-tier builds](docs/images/en-tiers.png)
 
-Timers are calculated locally (nothing is sent anywhere) from community-researched rules, anchored in UTC:
+![Loot Filter Generator tab with its options and import code](docs/images/en-loot.png)
+
+### Start the Pit stopwatch automatically
+
+The app can watch a small area of your screen and start the stopwatch when the Pit HUD appears.
+
+1. In the **Pit Timer** tab, click **Calibrate…**, then bring Diablo IV to the front with the Pit HUD visible. The screenshot
+   is taken 5 seconds later.
+2. Draw a box around something that looks the same at the start of every Pit, such as an icon or a label. Avoid the
+   changing digits.
+3. Turn **Auto-start** on. If it starts too easily or not at all, adjust the sensitivity threshold.
+
+The game must be in borderless / windowed-fullscreen mode on your main monitor, and D4 Companion must not cover the watched area.
+
+### Where the times come from
+
+Times are calculated on your PC from rules worked out by the community (RadMage tracker, Season 16):
 
 | Event | Rule |
 |---|---|
-| Helltide (base game) | every hour on the hour, active 55 min |
-| Helltide (Nahantu / Skovos) | :30 every other hour (17:30, 19:30 ... UTC), active 55 min *(inferred)* |
-| World Boss | every 3 h 30 min (anchor 2026-10-24 14:30 UTC) |
-| Legion | every 25 min (anchor 2026-10-24 19:55 UTC) |
+| World Boss | every 3 h 30 min |
+| Helltide (base game) | every hour, active 55 min |
+| Helltide (Nahantu / Skovos) | every 2 hours at :30, active 55 min *(estimated)* |
+| Legion | every 25 min |
 
-Rules follow the RadMage Diablo IV tracker (updated for Season 16). The app does **not** predict which boss or which
-zone; check in game. If Blizzard changes a schedule or your realm is offset, use **Settings -> Timer calibration** to shift
-any event by a number of minutes. The rules live in `src/schedule.js`.
+The app does not predict which boss or which zone. If a timer is off in your game, shift it in
+**Settings > Timer calibration**.
 
-Settings and run history are stored in your user-data folder (`%APPDATA%\D4 Companion`). Settings from the older "D4 Event Tracker" name are carried over on first launch.
+### Your data
 
+Settings, run history and characters stay on your PC, in `%APPDATA%\D4 Companion`. Screenshots are read on your PC.
+The app goes online to check for updates on GitHub, to download unique stats from Wowhead, and when you open a link or
+export a character.
+
+## Français
+
+![Onglet Événements avec les comptes à rebours du Boss mondial, de la Légion et des Marées infernales](docs/images/fr-events.png)
+
+### Installation
+
+Téléchargez la dernière version sur la [page des versions](https://github.com/lapintong/d4-companion/releases/latest) :
+
+- **Installateur** : `D4-Companion-Setup-x.y.z.exe`
+- **Version portable** : `D4-Companion-x.y.z-win-x64.zip`. Décompressez-la, puis lancez `D4 Companion.exe`.
+
+Windows peut afficher un avertissement SmartScreen, car l'application n'est pas signée.
+
+Ensuite, l'application vous prévient quand une nouvelle version est disponible. Avec la version installée,
+**Paramètres > Mises à jour > Mettre à jour** s'occupe de tout. Avec la version portable, la page de téléchargement s'ouvre.
+
+### Fonctionnalités
+
+- **Événements** : comptes à rebours du Boss mondial, des Marées infernales (jeu de base et Nahantu / Skovos) et de
+  l'Événement de Légion, à votre heure locale. Cliquez sur la cloche d'une carte pour être prévenu de 1 à 60 minutes avant.
+  Les alertes continuent quand l'application est réduite dans la zone de notification.
+- **Minuteurs personnalisés** : un minuteur de marchand qui lit à l'écran le délai avant le réapprovisionnement de sa
+  boutique, ou votre propre minuteur avec un nom et une durée. Les deux peuvent se répéter.
+- **Chrono Fosse** : un chronomètre avec des raccourcis utilisables en jeu (F6 démarrer / pause, F7 arrêter,
+  F8 réinitialiser) et l'historique de vos courses. Il peut aussi
+  [démarrer tout seul](#démarrer-le-chrono-de-la-fosse-automatiquement) (expérimental).
+- **Localisateur d'uniques** : choisissez votre classe pour voir tous les objets uniques qu'elle peut porter et le boss qui
+  les donne. Survolez un unique pour voir ses statistiques.
+- **Notes de patch pour Naner** : le dernier patch (3.3.1) en langage simple, par classe.
+- **Tiers S de la saison** : les builds de tier S de la saison 16 sur Mobalytics, D4Builds et Icy Veins, avec liens vidéo et
+  guide. Importez un build pour voir son équipement, ses statistiques, son talisman et ses compétences dans l'application, et
+  gardez vos favoris en haut de la liste.
+- **Générateur de filtre de butin** (expérimental) : créez un filtre de butin, ou prenez-en un tout prêt pour un build de
+  tier S, puis collez son code d'importation dans le jeu.
+- **Importation de personnages** : capturez votre page de personnage et votre équipement pièce par pièce pour obtenir une
+  fiche complète avec le total de chaque statistique. Exportez-la vers D4 Companion (web), D4 Damage Calc ou AusCraft
+  Theorycraft. Le Parangon, les compétences et les charmes ne sont pas capturés.
+
+L'application est en français et en anglais (**Paramètres > Général > Langue**). Elle a surtout été essayée avec le jeu en
+anglais : la lecture de l'écran peut être moins fiable avec le jeu en français.
+
+![Onglet Tiers S de la saison avec la liste des builds de tier S](docs/images/fr-tiers.png)
+
+![Onglet Générateur de filtre de butin avec ses options et le code d'importation](docs/images/fr-loot.png)
+
+### Démarrer le chrono de la Fosse automatiquement
+
+L'application peut surveiller une petite zone de votre écran et lancer le chrono quand l'interface de la Fosse apparaît.
+
+1. Dans l'onglet **Chrono Fosse**, cliquez sur **Calibrer…**, puis affichez Diablo IV au premier plan avec l'interface de la
+   Fosse visible. La capture d'écran est prise 5 secondes plus tard.
+2. Tracez un cadre autour d'un élément identique au début de chaque Fosse, comme une icône ou un libellé. Évitez les chiffres
+   qui changent.
+3. Activez **Démarrage auto**. S'il se déclenche trop facilement ou pas du tout, ajustez le seuil de sensibilité.
+
+Le jeu doit être en mode fenêtré sans bordure / plein écran fenêtré sur votre écran principal, et D4 Companion ne doit pas
+recouvrir la zone surveillée.
+
+### D'où viennent les horaires
+
+Les horaires sont calculés sur votre PC à partir de règles établies par la communauté (tracker RadMage, saison 16) :
+
+| Événement | Règle |
+|---|---|
+| Boss mondial | toutes les 3 h 30 |
+| Marée infernale (jeu de base) | toutes les heures, active 55 min |
+| Marée infernale (Nahantu / Skovos) | toutes les 2 heures à la demie, active 55 min *(estimation)* |
+| Événement de Légion | toutes les 25 min |
+
+L'application ne prédit ni le boss ni la zone. Si un minuteur est décalé dans votre jeu, corrigez-le dans
+**Paramètres > Calage des minuteurs**.
+
+### Vos données
+
+Les paramètres, l'historique des courses et les personnages restent sur votre PC, dans `%APPDATA%\D4 Companion`. Les captures
+d'écran sont lues sur votre PC. L'application se connecte à Internet pour chercher les mises à jour sur GitHub, télécharger
+les statistiques des uniques depuis Wowhead, et quand vous ouvrez un lien ou exportez un personnage.
+
+## Development / Développement
+
+With [Node.js](https://nodejs.org) (LTS) installed, double-click `run.bat`, or run `npm install` then `npm start`.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for builds, code layout and seasonal data updates.
+
+*Avec [Node.js](https://nodejs.org) (LTS) installé, double-cliquez sur `run.bat`, ou lancez `npm install` puis `npm start`.
+Les détails techniques sont dans [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (en anglais).*
+
+## License / Licence
+
+MIT, see [LICENSE](LICENSE). Third-party credits are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#third-party-software-and-data).
 Unofficial fan tool, not affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment.
 
-## License
-
-MIT, see [LICENSE](LICENSE).
-
-Third-party software: the app is built on [Electron](https://github.com/electron/electron) (MIT) and packaged with
-[electron-builder](https://github.com/electron-userland/electron-builder) (MIT, build tool only). Electron bundles Chromium and
-Node.js, whose licenses electron-builder ships inside the installer (`LICENSE.electron.txt`, `LICENSES.chromium.html`).
-No third-party source code is copied into this repository. The loot filter format was worked out from the MIT-licensed
-community projects [d4-lootfilter-codec](https://github.com/alcaras/d4-lootfilter-codec),
-[diablo4-loot-filter-viewer](https://github.com/fnuecke/diablo4-loot-filter-viewer) and
-[diablo4-lootfilter-generator](https://github.com/Freitag47/diablo4-lootfilter-generator) (the encoder here is our own);
-unique and talisman set ids come from the latter's data files (MIT, built from D4LootBench and d4data). The official
-stat, aspect, unique and rune texts in `src/itemdb.js` are generated from the data files of
-[Diablo4Companion](https://github.com/josdemmers/Diablo4Companion) (MIT, © its authors; the game texts belong to Blizzard). The event schedule rules are facts taken from the community
-RadMage Diablo IV tracker; no code from it is used.
+*MIT, voir [LICENSE](LICENSE). Les crédits des projets tiers sont dans
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#third-party-software-and-data). Outil de fan non officiel, non affilié à Blizzard
+Entertainment. Diablo est une marque de Blizzard Entertainment.*
