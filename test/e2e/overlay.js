@@ -82,6 +82,22 @@ app.whenReady().then(async () => {
     game.showInactive();
     await sleep(500);
     if (process.platform !== 'win32') { ov.moveTop(); await sleep(500); } // no window manager under Xvfb
+    // the window's controls, while the game is the active window
+    game.focus();
+    await sleep(500);
+    const was = ov.getBounds();
+    const bar = [was.x + 120, was.y + 20];
+    await moveTo(...bar);
+    mouse('down');
+    await sleep(300);
+    for (let i = 1; i <= 5; i++) await moveTo(bar[0] + 10 * i, bar[1] + 6 * i);
+    mouse('up');
+    await sleep(500);
+    log('moved', JSON.stringify(was), JSON.stringify(ov.getBounds()));
+    if (Math.abs(ov.getBounds().x - was.x - 50) > 3 || ov.getBounds().width !== was.width) throw new Error('the overlay did not follow the mouse');
+    if (process.platform === 'win32' && !game.isFocused()) throw new Error('the game did not get the focus back');
+    await click(ov, '#ov-clear');
+    log('transparency', await js(ov, "document.querySelector('#ov-clear-v').textContent"));
     for (const [button, key] of [['New capture', false], ['Update capture', true]]) {
       await click(ov, '.ov-big .btn', button);
       await click(ov, '.chip', 'Helm');
@@ -93,7 +109,7 @@ app.whenReady().then(async () => {
       await sleep(500);
       await shot(ov, 'read');
       log('read:', (await js(ov, "document.querySelector('#ov-main').innerText")).replace(/\n+/g, ' | ').slice(0, 400));
-      log('focus', BrowserWindow.getFocusedWindow() && BrowserWindow.getFocusedWindow().webContents.getURL().slice(-14), 'overlay', ov.isVisible(), ov.isFocusable(), JSON.stringify(ov.getBounds()), 'windows', BrowserWindow.getAllWindows().length);
+      if (process.platform === 'win32') { game.focus(); await sleep(400); } // the player clicked in the game meanwhile
       const before = stored().updated;
       await click(ov, '.btn.primary', 'Save');
       await sleep(1000);
@@ -104,6 +120,7 @@ app.whenReady().then(async () => {
       log('stored:', c.gear.helm.name, c.gear.helm.itemPower, c.gear.helm.stats.length);
       const main = await js(win, "document.querySelector('.ch-row.on small').textContent");
       if (!main.includes('1')) throw new Error(`the Characters tab was not updated: ${main}`);
+      if (process.platform === 'win32' && !game.isFocused()) throw new Error('the game did not get the focus back');
       if (await js(ov, "!!document.querySelector('.ov-row')")) throw new Error('the overlay did not go back to its first screen');
     }
     await click(ov, '#ov-close');

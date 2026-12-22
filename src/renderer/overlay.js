@@ -263,6 +263,7 @@
   api.onOverlayReading((target) => show({ name: 'reading', target }));
   api.onOverlayResult(onResult);
   api.onOverlayCancelled(() => { if (held) { onResult({ target: { ...view.target, rest: false }, res: held }); } });
+  addEventListener('pointerup', () => setTimeout(api.overlayRelease, 0)); // after the click: the game gets the keyboard back
   (async () => {
     setLang(await api.getSettings());
     const info = await api.overlayInfo();

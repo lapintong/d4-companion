@@ -1,9 +1,11 @@
 /*
  * Capture overlay (main process): a small window that stays above Diablo IV, and the area selector it opens.
  *
- * Neither window ever takes the focus, so the game keeps the keyboard. The selector covers the whole screen but
- * lets the mouse through, except on its frame and buttons: an item's details stay open under it. Dragging and
- * resizing are done here from the mouse position, because windows that can't be focused aren't moved by the system.
+ * Both open without taking the focus, and give it back to the window under them after each click, so the game keeps
+ * the keyboard. (They can't be made unfocusable: on Windows, Chromium drops the mouse presses such a window gets
+ * while another one is active, and its buttons do nothing.) The selector covers the whole screen but lets the mouse
+ * through, except on its frame and buttons: an item's details stay open under it. Moving and resizing are done here
+ * from the mouse position, so that the window's size stays the one asked for.
  */
 const path = require('path');
 const { BrowserWindow, ipcMain, screen, globalShortcut } = require('electron');
@@ -27,7 +29,6 @@ function create(ctx) {
   let charId = null;
   let target = null; // what is being captured: { id, kind, slot, which, rest, label }
   let folded = false;
-  let away = false; // out of the screen while the selector is open, see park()
   let watch = null; // follows the mouse while the selector is open
   let taking = false;
 
@@ -39,7 +40,8 @@ function create(ctx) {
   function make(page, bounds) {
     const w = new BrowserWindow({
       ...bounds, show: false, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      skipTaskbar: true, focusable: false, alwaysOnTop: true, title: 'D4 Companion',
+      skipTaskbar: true, ...(process.platform === 'win32' && { type: 'toolbar' }), // not in Alt+Tab either
+       alwaysOnTop: true, title: 'D4 Companion',
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
     });
     w.setAlwaysOnTop(true, 'screen-saver'); // above games in borderless windowed mode
@@ -60,23 +62,13 @@ function create(ctx) {
     const home = screen.getPrimaryDisplay().workArea;
     return { ...(seen ? at : { x: home.x + 24, y: home.y + 120 }), ...size };
   }
-  // Out of every screen. The overlay must never be hidden: on Windows, a window that can't be focused stops
-  // receiving mouse presses once it has been hidden and shown again.
-  function park(on) {
-    away = on;
-    if (!alive(win)) return;
-    if (!on) { refit(); return; }
-    const left = Math.min(...screen.getAllDisplays().map((d) => d.bounds.x));
-    win.setBounds({ ...place(), x: left - 4000 });
-  }
-  const refit = () => { if (alive(win) && !away) win.setBounds(place()); };
+  const refit = () => { if (alive(win)) win.setBounds(place()); };
 
   function open(id) {
     if (!ctx.character(id)) return false;
     charId = id;
     if (alive(win)) { closeArea(); tell(win, 'overlay:char', { id }); state(); return true; }
     folded = false;
-    away = false;
     win = make('overlay.html', place());
     const mine = win;
     win.once('ready-to-show', () => { if (alive(mine)) mine.showInactive(); });
@@ -89,7 +81,7 @@ function create(ctx) {
   // the window follows the mouse until the button is released
   let grab = null;
   function drag(what) {
-    if (!alive(win) || away) return;
+    if (!alive(win)) return;
     const m = screen.getCursorScreenPoint();
     if (what === 'move' || what === 'size') { grab = { what, m, b: win.getBounds() }; return; }
     if (!grab) return;
@@ -113,7 +105,7 @@ function create(ctx) {
     // the app's own window must not be in the picture
     const main = ctx.mainWindow();
     if (alive(main) && main.isVisible() && !main.isMinimized() && screen.getDisplayMatching(main.getBounds()).id === display.id) main.minimize();
-    park(true);
+    win.hide();
     area = make('area.html', display.bounds);
     const mine = area;
     mine.display = display;
@@ -158,7 +150,7 @@ function create(ctx) {
     if (alive(w)) w.destroy();
     if (globalShortcut.isRegistered(ctx.key)) globalShortcut.unregister(ctx.key);
     ctx.hotkeys();
-    park(false);
+    if (alive(win) && !win.isVisible()) win.showInactive();
   }
 
   async function take(r) {
@@ -192,6 +184,7 @@ function create(ctx) {
     ctx.saveSettings();
     return { scale: o.scale, opacity: o.opacity, folded };
   });
+  ipcMain.on('overlay:release', (e) => { const w = [win, area].find((x) => from(x, e)); if (w && w.isFocused()) w.blur(); });
   ipcMain.on('overlay:drag', (e, what) => { if (from(win, e)) drag(what); });
   ipcMain.handle('overlay:pick', (e, t) => from(win, e) && pick(t));
   ipcMain.handle('area:info', (e) => {

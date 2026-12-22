@@ -95,6 +95,7 @@
   api.onAreaKey(() => { if (r) capture(); });
   api.onSettings((s) => { lang = s.language; if (info) { words(); draw(); } });
   addEventListener('resize', () => { if (r) draw(); });
+  addEventListener('pointerup', () => setTimeout(api.overlayRelease, 0)); // after the click: the game gets the keyboard back
   (async () => {
     const s = await api.getSettings();
     lang = s.language;

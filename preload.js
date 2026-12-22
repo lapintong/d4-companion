@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('d4', {
   overlayInfo: () => ipcRenderer.invoke('overlay:info'),
   overlayLook: (patch) => ipcRenderer.invoke('overlay:look', patch),
   overlayDrag: (what) => ipcRenderer.send('overlay:drag', what),
+  overlayRelease: () => ipcRenderer.send('overlay:release'),
   overlayPick: (target) => ipcRenderer.invoke('overlay:pick', target),
   onOverlayChar: on('overlay:char'),
   onOverlayReading: on('overlay:reading'),
