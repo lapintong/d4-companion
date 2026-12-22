@@ -32,6 +32,10 @@ assert.equal(P.classOf('Whirlwind Barbarian Build'), 'barbarian');
 // ---- names ----
 assert.equal(N.stat('+ Crit Chance'), 'Critical Strike Chance');
 assert.equal(N.stat('Stat 1'), null);
+assert.equal(N.stat('vulnerable-damage-multiplier-sealaffix-set-rogue-03-vulnerabledamage'), 'Vulnerable Damage Multiplier');
+assert.equal(N.stat('1-charm-slot'), null);
+assert.equal(N.stat('maximum-ferocity-stacks'), 'Maximum Ferocity Stacks');
+assert.equal(N.stat('some-unknown-stat'), 'Some Unknown Stat');
 assert.equal(N.temper('worldly-endurance-maximum-life'), 'Maximum Life');
 assert.equal(N.frOf("Hangman's Hand").replace(/’/g, "'"), 'Main du pendu');
 assert.equal(N.gear('Not A Real Item'), 'Not A Real Item');

@@ -51,6 +51,8 @@
     const { TL, U, L, I, T } = o;
     const stats = new Map(), items = new Map(), skills = new Map(), charms = new Map();
     const put = (map, en, fr) => { const k = norm(en); if (k && !map.has(k)) map.set(k, [tidy(en), fr ? tidy(fr).replace(/'/g, '’') : null]); };
+    put(stats, 'Maximum Ferocity Stacks', 'Cumuls de férocité maximum'); // the words of the aspect "farouche"
+    put(charms, 'Seal', 'Sceau'); // a guide that asks for any seal
     for (const [en, fr] of Object.entries(TL.STAT_FR)) put(stats, en, fr);
     for (const a of L.AFFIXES) put(stats, a[1], a[2]);
     for (const u of U.ITEMS) { put(items, u.en, u.fr); put(charms, u.en, u.fr); }
@@ -80,8 +82,8 @@
 
     /** The app's name of a stat, or null when the text is not a stat. */
     function stat(text) {
-      let s = tidy(text).replace(/^[+\-#\s]+/, '').replace(/^\d+[.)]\s*/, '').replace(/\s*\((?:[^()]*\s-\s)?(?:offensive|defensive|resource|weapons?|mobility|utility)\)\s*$/i, '').trim();
-      if (!s || /^(horadric affix|transfigure|weapon type|tempering stat \d*|stat \d*|none|empty)$/i.test(s)) return null;
+      let s = tidy(text).replace(/-sealaffix-.*$/i, '').replace(/^[+\-#\s]+/, '').replace(/^\d+[.)]\s*/, '').replace(/\s*\((?:[^()]*\s-\s)?(?:offensive|defensive|resource|weapons?|mobility|utility)\)\s*$/i, '').trim();
+      if (!s || /^(horadric affix|transfigure|weapon type|tempering stat \d*|stat \d*|none|empty|\d+[ -]charm[ -]slots?)$/i.test(s)) return null;
       let k = norm(s);
       if (STAT_ALIASES[k]) { s = STAT_ALIASES[k]; k = norm(s); }
       if (/^lucky hit .*restore .*primary resource/.test(k)) s = 'Lucky Hit: Chance to Restore Primary Resource';
@@ -96,7 +98,8 @@
           if (fr) put(stats, s, `Rangs à ${fr}`);
         }
       }
-      if (!known(s)) s = capital(s);
+      // an id with no known name ("maximum-fire-stacks") is at least written as words
+      if (!known(s)) s = /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(s) ? s.split('-').map(capital).join(' ') : capital(s);
       return look(stats, 'STAT_FR', s);
     }
     /** Tempering ids start with the recipe's name ("worldly-endurance-maximum-life"): keep the longest known stat at the end. */
@@ -121,6 +124,7 @@
       // the longest skill named in the title; the rest of the title stays as the site wrote it
       let best = null;
       for (const [k, v] of skills) if (v[1] && k.length > 3 && ` ${norm(base)} `.includes(` ${k} `) && (!best || k.length > best[0].length)) best = [k, v];
+      if (!best && held) return held.name;
       if (!best) { missing.add(en); return { en, fr: `${CLASSES[cls]} (${base})` }; }
       const rest = tidy(base.replace(new RegExp(best[1][0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ''));
       return { en, fr: `${CLASSES[cls]} ${best[1][1]}${rest ? ` (${rest})` : ''}` };

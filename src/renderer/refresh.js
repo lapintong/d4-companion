@@ -136,7 +136,7 @@
     PARTS.forEach((p) => show(p, 'ref.st.waiting'));
     const next = structuredClone(pack);
     const ctx = { next, season: M.TL.SEASON, uniqueIds: next.uniqueIds, ids: null, N: null };
-    let ok = 0;
+    let ok = 0; // parts read, even with a gap
     try {
       // French names of the newest aspects and uniques, and the ids the game's loot filter uses
       let extra = null;
@@ -163,7 +163,7 @@
       const r = await api.refSave(next);
       if (!r || r.error) { finished = 'ref.saveFail'; return; }
       put(r.pack);
-      finished = ok === PARTS.length ? 'ref.done' : 'ref.donePart';
+      finished = PARTS.every((p) => state[p].cls === 'ok') ? 'ref.done' : 'ref.donePart';
       if (ctx.N.missing.size) console.info('no official French name yet:', [...ctx.N.missing].join('; '));
     } catch (e) {
       console.error('refresh failed', e);
