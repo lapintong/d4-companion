@@ -33,6 +33,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Part | Code |
 |---|---|
 | Event rules | `src/schedule.js` |
+| Easter egg | `src/eggcode.js` (the code typed in Settings with Alt held, QWERTY and AZERTY), `src/renderer/egg.js` (sound, black and white, crow), `settings.easterEgg` |
 | End-of-season countdown | `src/season.js` |
 | Custom and vendor timers | `src/timers.js`, `src/vendorread.js`, `src/vendorocr.js` |
 | Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |

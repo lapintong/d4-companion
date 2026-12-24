@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node test/schedule.test.js && node test/season.test.js && node test/i18n.test.js && node test/uniques.test.js && node test/tooltips.test.js && node test/updater.test.js && node test/patchnotes.test.js && node test/tierlist.test.js && node test/refparse.test.js && node test/refdata.test.js && node test/refbuild.test.js && node test/lootfilter.test.js && node test/timers.test.js && node test/order.test.js && node test/vendorocr.test.js && node test/itemread.test.js && node test/charexport.test.js && node test/gearcapture.test.js && node test/buildstats.test.js && node test/talisman.test.js && node test/mercs.test.js && node test/boardread.test.js && node test/paragontree.test.js && node test/capturetargets.test.js && node test/sheetstats.test.js",
+    "test": "node test/schedule.test.js && node test/season.test.js && node test/i18n.test.js && node test/uniques.test.js && node test/tooltips.test.js && node test/updater.test.js && node test/patchnotes.test.js && node test/eggcode.test.js && node test/tierlist.test.js && node test/refparse.test.js && node test/refdata.test.js && node test/refbuild.test.js && node test/lootfilter.test.js && node test/timers.test.js && node test/order.test.js && node test/vendorocr.test.js && node test/itemread.test.js && node test/charexport.test.js && node test/gearcapture.test.js && node test/buildstats.test.js && node test/talisman.test.js && node test/mercs.test.js && node test/boardread.test.js && node test/paragontree.test.js && node test/capturetargets.test.js && node test/sheetstats.test.js",
     "dist": "electron-builder --win",
     "dist:zip": "electron-builder --win zip --x64"
   },

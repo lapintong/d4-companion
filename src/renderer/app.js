@@ -971,6 +971,7 @@
     $('#s-lang').value = settings.language;
     $('#s-theme').value = settings.theme;
     document.documentElement.dataset.theme = settings.theme;
+    syncEgg();
     updateCardControls();
     buildTimerCards();
     if (!reorder.dragging() && !D4Order.same(shownOrder, D4Order.apply(usualOrder(), settings.eventOrder))) placeCards();
@@ -1186,7 +1187,7 @@
   $('#uq-bossonly').addEventListener('change', renderUniques);
 
   // -------------------------------------------------------------------------------------
-  // patch notes for Naner: plain-language summary, class filter, crafting changes, Doofy
+  // patch notes for Naner: plain-language summary, class filter, crafting changes, easter egg
   // -------------------------------------------------------------------------------------
   const PN = D4PatchNotes;
   const PN_KEY = 'd4.patchClass';
@@ -1246,17 +1247,37 @@
     }));
   }
 
-  // "Doofy is happy": an original synthesized voice (pitched-up text-to-speech), bundled with the app
-  let doofy = null;
-  $('#pn-doofy').addEventListener('click', () => {
-    doofy = doofy || new Audio('assets/doofy-happy.mp3');
-    doofy.volume = Math.max(0.3, settings ? settings.volume : 0.8);
-    doofy.currentTime = 0;
-    doofy.play().catch(() => {});
-    const b = $('#pn-doofy');
-    b.classList.remove('bounce');
-    void b.offsetWidth; // restart the animation
-    b.classList.add('bounce');
+  // Easter egg: hidden until it is unlocked in Settings (see egg.js for what it does)
+  $('#pn-socony').addEventListener('click', () => {
+    const b = $('#pn-socony');
+    if (!D4Egg.play(Math.max(0.3, settings ? settings.volume : 0.8), () => { b.disabled = false; })) return;
+    b.disabled = true;
+  });
+
+  // Its unlocker shows in Settings once the code is typed with Alt held down, and stays there while the egg is unlocked
+  let eggFound = false;
+  function syncEgg() {
+    const on = settings.easterEgg;
+    $('#pn-socony').hidden = !on;
+    $('#btn-egg').hidden = !on && !eggFound;
+    $('#btn-egg').textContent = on ? T('set.eggLock') : T('set.eggUnlock');
+  }
+  const eggCode = D4EggCode.matcher();
+  document.addEventListener('keydown', (e) => {
+    if (!settings || !$('#tab-settings').classList.contains('active') || e.target.closest('.hk')) { eggCode.reset(); return; }
+    if (e.key === 'Alt') { e.preventDefault(); return; } // or Windows opens the hidden menu when Alt is let go
+    const got = eggCode.press(e);
+    if (got) e.preventDefault(); // no Windows beep, nothing typed in a field
+    if (got !== 'done') return;
+    eggFound = true;
+    syncEgg();
+    $('#btn-egg').scrollIntoView({ block: 'nearest' });
+  });
+  document.addEventListener('keyup', (e) => eggCode.release(e));
+  window.addEventListener('blur', () => eggCode.reset());
+  $('#btn-egg').addEventListener('click', async () => {
+    await save({ easterEgg: !settings.easterEgg });
+    toast(T('set.egg'), settings.easterEgg ? T('set.eggOn') : T('set.eggOff'));
   });
 
   // -------------------------------------------------------------------------------------

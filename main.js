@@ -42,6 +42,7 @@ const DEFAULTS = {
   sound: true,
   volume: 0.6,
   hour12: false,
+  easterEgg: false, // unlocked in Settings with a code, see src/eggcode.js
   updates: { checkOnStart: true }, // look for a newer release a few seconds after launch
   events: {
     worldboss: { alert: true, lead: 5, atStart: true, offsetMin: 0 },
@@ -231,6 +232,7 @@ const normTheme = (t) => (t === 'light' ? 'light' : 'dark');
 function clampSettings() {
   settings.theme = normTheme(settings.theme);
   settings.language = I18n.norm(settings.language);
+  settings.easterEgg = settings.easterEgg === true;
   settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));
   if (!Array.isArray(settings.pit.runs)) settings.pit.runs = [];

@@ -406,8 +406,20 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .pn-naner { text-align: center; border-color: rgba(229, 56, 59, .35); }
 .pn-naner-text { max-width: 720px; margin: 10px auto 16px; font-size: 14px; line-height: 1.6; }
 .pn-naner .btn { font-size: 15px; padding: 11px 22px; }
-.btn.bounce { animation: doofy-bounce .6s ease; }
-@keyframes doofy-bounce { 25% { transform: scale(1.12) rotate(-4deg); } 50% { transform: scale(.95) rotate(3deg); } 75% { transform: scale(1.05) rotate(-2deg); } }
+.pn-naner .btn[hidden], #btn-egg[hidden] { display: none; }
+/* easter egg: black and white app, manga crow crossing it (egg.js) */
+html { transition: filter .4s ease; }
+html.egg-bw { filter: grayscale(1); }
+.egg-crow { position: fixed; z-index: 100; left: 0; top: 34vh; width: clamp(280px, 30vw, 560px); pointer-events: none; }
+.egg-crow svg { display: block; width: 100%; overflow: visible; animation: egg-bob 1.6s ease-in-out infinite; }
+.egg-line { fill: #fff; stroke: #fff; stroke-width: 11; stroke-linejoin: round; stroke-linecap: round; }
+.egg-ink { fill: #000; }
+.egg-ink .egg-wing { stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.egg-feet { fill: none; }
+.egg-ink .egg-feet { stroke: #000; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.egg-wing { transform-origin: 300px 96px; animation: egg-flap .8s ease-in-out infinite; }
+@keyframes egg-bob { 50% { transform: translateY(-14px); } }
+@keyframes egg-flap { 50% { transform: scaleY(-.55); } }
 .uq-item { cursor: default; outline: none; }
 .uq-item:hover, .uq-item:focus-visible { border-color: rgba(233, 194, 122, 0.45); background: var(--surface2); }
 .uq-hover-hint { font-size: 12px; margin-left: auto; }

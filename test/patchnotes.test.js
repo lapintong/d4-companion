@@ -1,6 +1,4 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const P = require('../src/patchnotes.js');
 const U = require('../src/uniques.js');
 const I = require('../src/i18n.js');
@@ -39,8 +37,5 @@ for (const lang of Object.keys(I.LANGS)) {
   for (const k of P.KINDS) assert.ok(I.STRINGS[lang][`pn.kind.${k}`], `${lang} pn.kind.${k}`);
   for (const a of P.CRAFT_AREAS) assert.ok(I.STRINGS[lang][`pn.area.${a}`], `${lang} pn.area.${a}`);
 }
-
-// The Doofy sound ships with the app.
-assert.ok(fs.statSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'doofy-happy.mp3')).size > 1000);
 
 console.log('patch notes tests passed');
