@@ -13,6 +13,10 @@
   <a href="#français">Français</a>
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/github/downloads/lapintong/d4-companion/easter-egg-unlocked.txt?displayAssetName=false&amp;label=easter%20egg%20unlocked%20%2F%20d%C3%A9bloqu%C3%A9&amp;color=b678ff" alt="Easter egg unlocks / Déblocages de l'easter egg">
+</p>
+
 ## English
 
 ![Events calendar tab with the World Boss, Legion and Helltide countdowns](docs/images/en-events.png)
@@ -74,7 +78,8 @@ installs it for you. With the portable version, it opens the download page.
 - **Capture overlay**: a small window that stays above Diablo IV, switched on in each character. Pick a new capture or an
   update (a piece of gear, a charm, the skill tree, a Paragon board, a mercenary...), adjust the frame on the screen, then Capture
   or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
-- **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class.
+- **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class. An easter egg hides there: the release notes say how to
+  unlock it. The first unlock on a PC adds one to the anonymous counter at the top of this page.
 - **Website data refresh**: **Settings > Website data** reads the latest S-tier builds, boss drops and official patch notes again, without
   waiting for a new version. Your characters, favourites and settings are never changed, and one click brings back the data the app came with.
 
@@ -188,7 +193,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   Choisissez une nouvelle capture ou une mise à jour (une pièce d'équipement, un charme, l'arbre de compétences, un plateau de
   Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Sa taille et sa transparence se règlent. Le jeu
   doit être en mode fenêtré ou fenêtré sans bordure.
-- **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe.
+- **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe. Un easter egg s'y cache : les notes
+  de version disent comment le débloquer. Le premier déblocage sur un PC ajoute un au compteur anonyme en haut de cette page.
 - **Mise à jour des données des sites** : **Paramètres > Données des sites** relit les derniers builds de tier S, les butins des boss et les
   notes de patch officielles, sans attendre une nouvelle version. Vos personnages, vos favoris et vos paramètres ne changent jamais, et
   un clic suffit pour retrouver les données fournies avec l'application.

@@ -1260,6 +1260,7 @@
     const on = settings.easterEgg;
     $('#pn-socony').hidden = !on;
     $('#btn-egg').hidden = !on && !eggFound;
+    $('#egg-hint').hidden = $('#btn-egg').hidden;
     $('#btn-egg').textContent = on ? T('set.eggLock') : T('set.eggUnlock');
   }
   const eggCode = D4EggCode.matcher();
@@ -1271,7 +1272,7 @@
     if (got !== 'done') return;
     eggFound = true;
     syncEgg();
-    $('#btn-egg').scrollIntoView({ block: 'nearest' });
+    $('#egg-hint').scrollIntoView({ block: 'nearest' });
   });
   document.addEventListener('keyup', (e) => eggCode.release(e));
   window.addEventListener('blur', () => eggCode.reset());

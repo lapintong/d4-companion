@@ -31,6 +31,19 @@ jobs:
       - run: npm install
       - run: npm test
       - run: npx electron-builder --win nsis zip --x64 --publish never
+      # The app downloads this file once when the easter egg is unlocked, and GitHub counts the downloads
+      # (src/unlockcount.js). Never replaced when the build runs again: that would put its count back to zero.
+      - name: Attach the easter egg counter file
+        if: env.TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=easter-egg-unlocked.txt
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' --repo "$GITHUB_REPOSITORY" | grep -qx "$f"; then
+            echo "Downloads of this file = easter eggs unlocked with this version." > "$f"
+            gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"
+          fi
       - name: Attach installer to the release
         if: env.TAG != ''
         shell: bash

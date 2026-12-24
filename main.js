@@ -7,6 +7,7 @@ const {
 const { spawn } = require('child_process');
 const S = require('./src/schedule.js');
 const U = require('./src/updater.js');
+const UnlockCount = require('./src/unlockcount.js');
 const I18n = require('./src/i18n.js');
 const TT = require('./src/tooltips.js');
 const Timers = require('./src/timers.js');
@@ -44,6 +45,7 @@ const DEFAULTS = {
   volume: 0.6,
   hour12: false,
   easterEgg: false, // unlocked in Settings with a code, see src/eggcode.js
+  easterEggCount: 'no', // 'no' | 'pending' | 'done', see src/unlockcount.js
   updates: { checkOnStart: true }, // look for a newer release a few seconds after launch
   events: {
     worldboss: { alert: true, lead: 5, atStart: true, offsetMin: 0 },
@@ -216,8 +218,11 @@ function showWindow() {
 // Settings patches + side effects
 // ---------------------------------------------------------------------------------------
 function applyPatch(patch) {
+  const hadEgg = settings.easterEgg;
   merge(settings, patch);
   clampSettings();
+  settings.easterEggCount = UnlockCount.nextState(settings.easterEggCount, hadEgg, settings.easterEgg);
+  countUnlock();
   applyTheme();
   if (win && !win.isDestroyed()) win.setAlwaysOnTop(!!settings.alwaysOnTop);
   if (tray && tray.rebuild) tray.rebuild();
@@ -234,6 +239,7 @@ function clampSettings() {
   settings.theme = normTheme(settings.theme);
   settings.language = I18n.norm(settings.language);
   settings.easterEgg = settings.easterEgg === true;
+  if (!UnlockCount.STATES.includes(settings.easterEggCount)) settings.easterEggCount = 'no';
   settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));
   if (!Array.isArray(settings.pit.runs)) settings.pit.runs = [];
@@ -829,6 +835,20 @@ async function installUpdate() {
   } finally { updating = false; }
 }
 
+// Adds this install to the easter egg counter, once; tried again at the next launch when it fails
+let counting = false;
+async function countUnlock() {
+  const testUrl = process.env.D4_COUNT_URL; // a run from the source code never counts
+  if (settings.easterEggCount !== 'pending' || counting || !(app.isPackaged || testUrl)) return;
+  counting = true;
+  const version = app.getVersion();
+  const done = await UnlockCount.count(net.fetch, testUrl || UnlockCount.countUrl(version), { 'User-Agent': `D4-Companion/${version}` });
+  counting = false;
+  if (!done) return;
+  settings.easterEggCount = 'done';
+  saveSoon();
+}
+
 async function startupUpdateCheck() {
   if (!settings.updates.checkOnStart || !app.isPackaged) return;
   const info = await checkForUpdate();
@@ -1087,6 +1107,7 @@ if (!app.requestSingleInstanceLock()) {
     restartDetection();
     setInterval(alertLoop, 1000);
     setTimeout(startupUpdateCheck, 8000);
+    setTimeout(countUnlock, 8000);
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => { globalShortcut.unregisterAll(); OCR.stop(); });

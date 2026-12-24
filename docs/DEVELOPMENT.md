@@ -34,6 +34,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 |---|---|
 | Event rules | `src/schedule.js` |
 | Easter egg | `src/eggcode.js` (the code typed in Settings with Alt held, QWERTY and AZERTY), `src/renderer/egg.js` (sound, black and white, crow), `settings.easterEgg` |
+| Easter egg counter | `src/unlockcount.js`: the first unlock of an install downloads `easter-egg-unlocked.txt` from its version's release, and GitHub counts the downloads. The release workflow attaches the file; the README badge adds up all versions; one version's number: `gh api repos/lapintong/d4-companion/releases/tags/vX.Y.Z`. Deleting a release or its file loses its count. `D4_COUNT_URL` tries it from the source code |
 | End-of-season countdown | `src/season.js` |
 | Custom and vendor timers | `src/timers.js`, `src/vendorread.js`, `src/vendorocr.js` |
 | Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |
