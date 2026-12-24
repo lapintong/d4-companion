@@ -971,7 +971,6 @@
     $('#s-lang').value = settings.language;
     $('#s-theme').value = settings.theme;
     document.documentElement.dataset.theme = settings.theme;
-    syncEgg();
     updateCardControls();
     buildTimerCards();
     if (!reorder.dragging() && !D4Order.same(shownOrder, D4Order.apply(usualOrder(), settings.eventOrder))) placeCards();
@@ -1247,39 +1246,41 @@
     }));
   }
 
-  // Easter egg: hidden until it is unlocked in Settings (see egg.js for what it does)
-  $('#pn-socony').addEventListener('click', () => {
-    const b = $('#pn-socony');
-    if (!D4Egg.play(Math.max(0.3, settings ? settings.volume : 0.8), () => { b.disabled = false; })) return;
-    b.disabled = true;
+  // Easter egg: the button opens a box, and the right code typed in it plays egg.js
+  const eggBox = $('#egg-box');
+  const eggSay = (text) => { $('#egg-msg').textContent = text; };
+  $('#egg-btn').addEventListener('click', () => {
+    const open = eggBox.hidden;
+    eggBox.hidden = !open;
+    $('#egg-hint').hidden = !open;
+    $('#egg-btn').setAttribute('aria-expanded', String(open));
+    eggBox.value = '';
+    eggSay('');
+    if (open) eggBox.focus();
   });
-
-  // Its unlocker shows in Settings once the code is typed with Alt held down, and stays there while the egg is unlocked
-  let eggFound = false;
-  function syncEgg() {
-    const on = settings.easterEgg;
-    $('#pn-socony').hidden = !on;
-    $('#btn-egg').hidden = !on && !eggFound;
-    $('#egg-hint').hidden = $('#btn-egg').hidden;
-    $('#btn-egg').textContent = on ? T('set.eggLock') : T('set.eggUnlock');
+  function eggCheck(entered) {
+    const got = D4EggCode.check(eggBox.value);
+    if (got === 'right') {
+      if (!D4Egg.play(Math.max(0.3, settings ? settings.volume : 0.8), () => { eggBox.disabled = false; })) return;
+      eggSay('');
+      eggBox.value = '';
+      eggBox.disabled = true;
+      if (settings.easterEggCount === 'no') save({ easterEggCount: 'pending' }); // counted once per PC, see unlockcount.js
+    } else if (got === 'wrong' || (entered && eggBox.value.trim())) {
+      eggSay(T('pn.eggWrong'));
+      if (entered) eggBox.value = '';
+    } else eggSay('');
   }
-  const eggCode = D4EggCode.matcher();
-  document.addEventListener('keydown', (e) => {
-    if (!settings || !$('#tab-settings').classList.contains('active') || e.target.closest('.hk')) { eggCode.reset(); return; }
-    if (e.key === 'Alt') { e.preventDefault(); return; } // or Windows opens the hidden menu when Alt is let go
-    const got = eggCode.press(e);
-    if (got) e.preventDefault(); // no Windows beep, nothing typed in a field
-    if (got !== 'done') return;
-    eggFound = true;
-    syncEgg();
-    $('#egg-hint').scrollIntoView({ block: 'nearest' });
+  eggBox.addEventListener('keydown', (e) => {
+    const arrow = D4EggCode.ARROWS[e.key];
+    if (e.key === 'Enter') eggCheck(true);
+    if (!arrow) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    eggBox.value = (eggBox.value + arrow).slice(-20); // never full, so the code still fits after many tries
+    eggCheck();
   });
-  document.addEventListener('keyup', (e) => eggCode.release(e));
-  window.addEventListener('blur', () => eggCode.reset());
-  $('#btn-egg').addEventListener('click', async () => {
-    await save({ easterEgg: !settings.easterEgg });
-    toast(T('set.egg'), settings.easterEgg ? T('set.eggOn') : T('set.eggOff'));
-  });
+  eggBox.addEventListener('input', () => eggCheck());
 
   // -------------------------------------------------------------------------------------
   // season tiers S: S-tier builds of the main build sites, YouTube links, in-app import and

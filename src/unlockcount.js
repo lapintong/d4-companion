@@ -6,11 +6,8 @@
 const { REPO } = require('./updater.js');
 
 const FILE = 'easter-egg-unlocked.txt';
-const STATES = ['no', 'pending', 'done']; // settings.easterEggCount; pending: unlocked but not counted yet (offline, for example)
+const STATES = ['no', 'pending', 'done']; // settings.easterEggCount; pending: the code was found but not counted yet (offline, for example)
 const countUrl = (version) => `https://github.com/${REPO}/releases/download/v${version}/${FILE}`;
-
-// The state after a settings change: the first unlock is counted, locking and unlocking again is not.
-const nextState = (state, was, now) => (state === 'no' && !was && now ? 'pending' : state);
 
 // true once GitHub has served the file; never throws, so a failure is simply tried again at the next launch
 async function count(fetch, url, headers) {
@@ -22,4 +19,4 @@ async function count(fetch, url, headers) {
   } catch { return false; }
 }
 
-module.exports = { FILE, STATES, countUrl, nextState, count };
+module.exports = { FILE, STATES, countUrl, count };

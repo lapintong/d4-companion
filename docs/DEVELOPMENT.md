@@ -11,6 +11,7 @@ Technical notes for D4 Companion. For what the app does and how to install it, s
 - `npm run dist` builds the Windows installer into `dist/`. `npm run dist:zip` builds the portable zip on any OS.
 - Publishing a GitHub release runs `.github/workflows/release.yml`, which builds the installer and the zip on Windows and
   attaches them to the release.
+- The notes of every release and pre-release give the easter egg code, in English and French.
 - The in-app update check reads the latest published (non-draft) release of `lapintong/d4-companion` and needs the installer
   attached to it. An installed copy downloads the new setup, runs it silently and reopens the app.
 
@@ -33,8 +34,8 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Part | Code |
 |---|---|
 | Event rules | `src/schedule.js` |
-| Easter egg | `src/eggcode.js` (the code typed in Settings with Alt held, QWERTY and AZERTY), `src/renderer/egg.js` (sound, black and white, crow), `settings.easterEgg` |
-| Easter egg counter | `src/unlockcount.js`: the first unlock of an install downloads `easter-egg-unlocked.txt` from its version's release, and GitHub counts the downloads. The release workflow attaches the file; the README badge adds up all versions; one version's number: `gh api repos/lapintong/d4-companion/releases/tags/vX.Y.Z`. Deleting a release or its file loses its count. `D4_COUNT_URL` tries it from the source code |
+| Easter egg | `src/eggcode.js` (the arrow code typed under "A word for Naner" in Patch notes Nanerization), `src/renderer/egg.js` (sound, black and white, crow) |
+| Easter egg counter | `src/unlockcount.js`: the first right code of an install (`settings.easterEggCount`) downloads `easter-egg-unlocked.txt` from its version's release, and GitHub counts the downloads. The release workflow attaches the file; the README badge adds up all versions; one version's number: `gh api repos/lapintong/d4-companion/releases/tags/vX.Y.Z`. Deleting a release or its file loses its count. `D4_COUNT_URL` tries it from the source code |
 | End-of-season countdown | `src/season.js` |
 | Custom and vendor timers | `src/timers.js`, `src/vendorread.js`, `src/vendorocr.js` |
 | Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |

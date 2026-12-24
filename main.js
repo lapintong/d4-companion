@@ -44,7 +44,6 @@ const DEFAULTS = {
   sound: true,
   volume: 0.6,
   hour12: false,
-  easterEgg: false, // unlocked in Settings with a code, see src/eggcode.js
   easterEggCount: 'no', // 'no' | 'pending' | 'done', see src/unlockcount.js
   updates: { checkOnStart: true }, // look for a newer release a few seconds after launch
   events: {
@@ -220,10 +219,8 @@ function showWindow() {
 // Settings patches + side effects
 // ---------------------------------------------------------------------------------------
 function applyPatch(patch) {
-  const hadEgg = settings.easterEgg;
   merge(settings, patch);
   clampSettings();
-  settings.easterEggCount = UnlockCount.nextState(settings.easterEggCount, hadEgg, settings.easterEgg);
   countUnlock();
   applyTheme();
   if (win && !win.isDestroyed()) win.setAlwaysOnTop(!!settings.alwaysOnTop);
@@ -240,7 +237,6 @@ const normTheme = (t) => (t === 'light' ? 'light' : 'dark');
 function clampSettings() {
   settings.theme = normTheme(settings.theme);
   settings.language = I18n.norm(settings.language);
-  settings.easterEgg = settings.easterEgg === true;
   if (!UnlockCount.STATES.includes(settings.easterEggCount)) settings.easterEggCount = 'no';
   settings.volume = Math.min(1, Math.max(0, Number(settings.volume) || 0));
   settings.pit.threshold = Math.min(0.98, Math.max(0.4, Number(settings.pit.threshold) || 0.8));

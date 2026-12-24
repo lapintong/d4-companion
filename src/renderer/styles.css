@@ -406,7 +406,11 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .pn-naner { text-align: center; border-color: rgba(229, 56, 59, .35); }
 .pn-naner-text { max-width: 720px; margin: 10px auto 16px; font-size: 14px; line-height: 1.6; }
 .pn-naner .btn { font-size: 15px; padding: 11px 22px; }
-.pn-naner .btn[hidden], #btn-egg[hidden] { display: none; }
+.egg-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+#egg-box { width: 230px; padding: 10px 14px; font: 600 16px var(--mono); letter-spacing: .12em; text-align: center; color: var(--text); background: rgb(var(--well) / .3); border: 1px solid var(--line2); border-radius: 10px; }
+#egg-box::placeholder { font: 400 13px inherit; letter-spacing: 0; color: var(--muted); }
+#egg-box[hidden], #egg-hint[hidden] { display: none; }
+.egg-msg { min-height: 1.5em; margin: 10px 0 0; font-weight: 600; color: var(--warn); }
 /* easter egg: black and white app, manga crow crossing it (egg.js) */
 html { transition: filter .4s ease; }
 html.egg-bw { filter: grayscale(1); }

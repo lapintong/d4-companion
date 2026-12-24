@@ -282,7 +282,12 @@
         <div class="card-plain pn-naner">
           <h3 data-i18n="pn.nanerTitle">A word for Naner</h3>
           <p class="pn-naner-text" data-i18n="pn.nanerText"></p>
-          <button id="pn-socony" class="btn primary" hidden data-i18n="pn.socony">You too be a Socony</button>
+          <div class="egg-row">
+            <button id="egg-btn" class="btn primary" aria-expanded="false" aria-controls="egg-box" data-i18n="pn.eggButton">A word for Naner</button>
+            <input id="egg-box" type="text" maxlength="60" autocomplete="off" spellcheck="false" hidden data-i18n-attr="placeholder:pn.eggBox,aria-label:pn.eggBox" />
+          </div>
+          <p id="egg-msg" class="egg-msg" aria-live="polite"></p>
+          <p id="egg-hint" class="hint" hidden data-i18n="pn.eggHint"></p>
         </div>
       </div>
     </section>
@@ -428,8 +433,6 @@
           <label class="setting"><span data-i18n="set.volume">Volume</span>
             <input id="s-volume" type="range" min="0" max="100" step="5" /></label>
           <button id="btn-test" class="btn small" data-i18n="set.test">Send test alert</button>
-          <button id="btn-egg" class="btn small primary" hidden></button>
-          <p id="egg-hint" class="hint" hidden data-i18n="set.eggHint"></p>
         </div>
 
         <div class="card-plain">
