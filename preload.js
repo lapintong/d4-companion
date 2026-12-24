@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('d4', {
   areaCapture: () => ipcRenderer.send('area:capture'),
   areaCancel: () => ipcRenderer.send('area:cancel'),
   uniqueStats: (id, lang) => ipcRenderer.invoke('unique:stats', id, lang),
+  hotNews: (force) => ipcRenderer.invoke('news:get', force === true),
   // website data (Settings)
   refPack: () => ipcRenderer.sendSync('ref:get'),
   refPage: (url) => ipcRenderer.invoke('ref:page', url),

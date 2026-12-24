@@ -20,6 +20,7 @@ const SheetCapture = require('./src/sheetcapture.js');
 const CharExport = require('./src/charexport.js');
 const Overlay = require('./src/overlay.js');
 const RefSources = require('./src/refsources.js');
+const HotNews = require('./src/hotnews.js');
 const RefData = require('./src/refdata.js');
 const { D4B_READ } = require('./src/refparse.js');
 const { D4B_TREES } = require('./src/refbuild.js');
@@ -994,6 +995,70 @@ ipcMain.handle('ref:save', (e, pack) => {
     return { pack: refPack };
   } catch (err) { console.error('website data not saved', err); return { error: 'save' }; }
 });
+// ---------------------------------------------------------------------------------------
+// Hot News: the YouTube feeds of the channels in src/hotnews.js and Blizzard's announcements of Twitch Drops
+// ---------------------------------------------------------------------------------------
+const NEWS_FRESH = 30 * 60 * 1000; // read again after that when the tab is opened
+const DROPS_FRESH = 6 * 60 * 60 * 1000;
+const newsFile = () => path.join(app.getPath('userData'), 'hot-news.json');
+let newsCache = null; // { at, videos, failed, drops, dropsAt }
+let newsRun = null;
+
+async function newsText(url) {
+  const res = await refSes().fetch(url, { headers: { 'User-Agent': `D4-Companion/${app.getVersion()}` }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.length > REF_MAX) throw new Error('too large');
+  return text;
+}
+async function readVideos(old, now) {
+  const videos = [], failed = [], todo = [...HotNews.CHANNELS];
+  const worker = async () => {
+    for (let c = todo.shift(); c; c = todo.shift()) {
+      try { videos.push(...HotNews.readFeed(await newsText(HotNews.FEED + c.id), c, now)); } catch (e) {
+        console.error('channel not read', c.name, e.message);
+        failed.push(c.name);
+        videos.push(...old.filter((v) => v.channel === c.name)); // what was read last time stays, until it is too old
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return { videos, failed };
+}
+async function readTwitchDrops(now) {
+  const base = 'https://news.blizzard.com';
+  const out = [];
+  for (const a of HotNews.articles(await newsText(`${base}/en-us/feed/diablo-4`))) {
+    const en = await newsText(base + a.path);
+    if (now - HotNews.publishedAt(en) > 75 * 24 * 60 * 60 * 1000) break; // newest first: the rest is older
+    if (!HotNews.readDrops(en).some((d) => d.end > now)) continue;
+    const fr = await newsText(base + a.path.replace('/en-us/', '/fr-fr/')).catch(() => ''); // the reward keeps its English name then
+    out.push(...HotNews.readDrops(en, fr).filter((d) => d.end > now).map((d) => ({ ...d, url: { en: base + a.path, fr: base + a.path.replace('/en-us/', '/fr-fr/') } })));
+  }
+  return out;
+}
+async function hotNews(force) {
+  if (!newsCache) {
+    try { newsCache = JSON.parse(fs.readFileSync(newsFile(), 'utf8')); } catch { /* never read yet */ }
+    if (!newsCache || !Array.isArray(newsCache.videos) || !Array.isArray(newsCache.drops)) newsCache = { at: 0, videos: [], failed: [], drops: [], dropsAt: 0 };
+  }
+  const now = Date.now();
+  const late = (at, fresh) => force || !(now - at < fresh) || at > now;
+  const next = { ...newsCache };
+  await Promise.all([
+    late(newsCache.at, NEWS_FRESH) && readVideos(newsCache.videos, now).then((r) => { Object.assign(next, r); if (r.failed.length < HotNews.CHANNELS.length) next.at = now; }),
+    late(newsCache.dropsAt, DROPS_FRESH) && readTwitchDrops(now).then((drops) => { next.drops = drops; next.dropsAt = now; }, (e) => console.error('Twitch Drops not read', e.message)),
+  ]);
+  newsCache = next;
+  try { fs.writeFileSync(newsFile(), JSON.stringify(next)); } catch (e) { console.error('hot news not saved', e.message); }
+  return next;
+}
+ipcMain.handle('news:get', (e, force) => {
+  if (!fromMain(e)) return null;
+  newsRun = newsRun || hotNews(force === true).finally(() => { newsRun = null; });
+  return newsRun;
+});
+
 ipcMain.handle('ref:reset', (e) => {
   if (!fromMain(e)) return { error: 'refused' };
   try { fs.rmSync(refFile(), { force: true }); return { pack: useRefPack(null) }; } catch (err) { console.error(err); return { error: 'save' }; }

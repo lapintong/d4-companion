@@ -959,6 +959,50 @@ button.cx-fl { cursor: pointer; } button.cx-fl:hover { border-color: var(--line2
 [data-theme="light"] .ecard.active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent), 0 10px 30px -18px var(--c); }
 [data-theme="light"] ::-webkit-scrollbar-thumb { background: rgb(var(--ink) / 0.28); background-clip: padding-box; }
 
+/* ---------------- hot news ---------------- */
+.hn-top { margin-bottom: 18px; }
+.hn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.hn-head .btn { flex: none; }
+.hn-filters { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 14px; align-items: center; margin: 14px 0 4px; font-size: 12.5px; color: var(--muted); }
+.hn-filters .uq-classes .chip { font-size: 12px; padding: 5px 12px; }
+.hn-sec { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; }
+.hn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.hn-card { --cc: var(--line2); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--cc); transition: transform .15s, border-color .15s; }
+.hn-card:hover { transform: translateY(-2px); border-color: var(--cc); }
+.hn-pic { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--surface2); overflow: hidden; }
+.hn-pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.hn-card:hover .hn-pic img { transform: scale(1.04); }
+/* on a picture: the same in both modes */
+.hn-play { position: absolute; inset: 0; margin: auto; width: 54px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: rgba(10, 8, 14, .72); color: #fff; transition: background .15s; }
+.hn-pic:hover .hn-play, .hn-pic:focus-visible .hn-play { background: #e5383b; }
+.hn-pic:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hn-tag { position: absolute; top: 8px; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(10, 8, 14, .78); color: #fff; }
+.hn-tag.l { left: 8px; } .hn-tag.r { right: 8px; }
+.hn-body { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px 14px; flex: 1; }
+.hn-title { font-size: 14px; font-weight: 650; line-height: 1.35; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.hn-title:hover { color: var(--accent); }
+.hn-meta { font-size: 11.5px; color: var(--muted); }
+.hn-sum { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--soft); user-select: text; }
+.hn-sum.auto { color: var(--muted); font-style: italic; }
+.hn-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
+.hn-tags span { --cc: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 999px; color: var(--cc); border: 1px solid color-mix(in srgb, var(--cc) 50%, transparent); }
+.k-c-bug { --cc: var(--bad) !important; } .k-c-farm { --cc: var(--gold) !important; } .k-c-build { --cc: var(--sky) !important; } .k-c-news { --cc: var(--ok) !important; }
+.k-barbarian { --cc: var(--k-barbarian) !important; }
+.k-druid { --cc: var(--k-druid) !important; }
+.k-necromancer { --cc: var(--k-necromancer) !important; }
+.k-rogue { --cc: var(--k-rogue) !important; }
+.k-sorcerer { --cc: var(--k-sorcerer) !important; }
+.k-spiritborn { --cc: var(--k-spiritborn) !important; }
+.k-paladin { --cc: var(--k-paladin) !important; }
+.k-warlock { --cc: var(--k-warlock) !important; }
+.hn-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 14px; padding: 14px 18px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 12%, var(--surface)); }
+.hn-drop > div { flex: 1 1 320px; }
+.hn-drop h3 { color: var(--violet); }
+.hn-drop b { display: block; margin: 5px 0 2px; font-size: 16px; }
+.hn-drop .hint { margin: 0; }
+.hn-drop-links { flex: none !important; display: flex; flex-wrap: wrap; gap: 8px; }
+.hn-drop-links .btn { text-decoration: none; }
+
 /* ---------------- wide windows ----------------
  * The page fills the window: more columns first, then a larger page (--zoom). The trees and boards that follow the
  * mouse (.cx-port) stay at 1:1, because their maths is in screen pixels. */

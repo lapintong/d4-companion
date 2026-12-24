@@ -34,6 +34,9 @@ installs it for you. With the portable version, it opens the download page.
 - **Events calendar**: a countdown to the end of the season (estimated until Blizzard announces the date), and live countdowns for World Boss, Helltide (base game and Nahantu / Skovos) and Legion, in your local time.
   Click the bell on a card to be warned 1 to 60 minutes before. Alerts keep working when the app is hidden in the tray.
   Turn on **Move the boxes** at the top right to put the boxes in your own order.
+- **Hot News**: Diablo IV videos of the last 6 days from the main YouTube channels in English and French, with a clickable
+  picture and a summary taken from the author's description. Filter and sort them by class and category (bugs and exploits, farming, builds, news).
+  Test realm videos are left out. When Blizzard has announced Twitch Drops that are still running, they show at the top.
 - **Custom time trackers**: a vendor timer that reads the restock countdown from the vendor's shop on your screen, or your
   own timer with a name and a duration. Both can repeat.
 - **Toolbox**: move the mouse over this tab to open the Pit Timer, Unique Locator, Season Tiers S or Loot Filter Generator.
@@ -113,7 +116,7 @@ The app does not predict which boss or which zone. If a timer is off in your gam
 
 Settings, run history and characters stay on your PC, in `%APPDATA%\D4 Companion`. Screenshots are read on your PC.
 The app goes online to check for updates on GitHub, to download unique stats from Wowhead, to read the reference websites when you ask for
-a refresh, and when you open a link or export a character.
+a refresh, to read YouTube's channel feeds and Blizzard's news when you open Hot News, and when you open a link or export a character.
 
 ## Français
 
@@ -137,6 +140,9 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   l'Événement de Légion, à votre heure locale. Cliquez sur la cloche d'une carte pour être prévenu de 1 à 60 minutes avant.
   Les alertes continuent quand l'application est réduite dans la zone de notification.
   Activez **Déplacer les cadres** en haut à droite pour ranger les cadres dans l'ordre de votre choix.
+- **À la une** : les vidéos Diablo IV des 6 derniers jours des principales chaînes YouTube en anglais et en français, avec une image
+  cliquable et un résumé tiré de la description de l'auteur. Filtrez-les et triez-les par classe et par catégorie (bugs et exploits, farm, builds,
+  actus). Les vidéos sur le royaume public de test sont écartées. Quand des drops Twitch annoncés par Blizzard sont en cours, ils s'affichent en haut.
 - **Minuteurs personnalisés** : un minuteur de marchand qui lit à l'écran le délai avant le réapprovisionnement de sa
   boutique, ou votre propre minuteur avec un nom et une durée. Les deux peuvent se répéter.
 - **Boîte à outils** : passez la souris sur cet onglet pour ouvrir Chrono Fosse, Localisateur d'uniques, Tiers S de la saison ou
@@ -226,7 +232,7 @@ L'application ne prédit ni le boss ni la zone. Si un minuteur est décalé dans
 
 Les paramètres, l'historique des courses et les personnages restent sur votre PC, dans `%APPDATA%\D4 Companion`. Les captures
 d'écran sont lues sur votre PC. L'application se connecte à Internet pour chercher les mises à jour sur GitHub, télécharger
-les statistiques des uniques depuis Wowhead, relire les sites de référence quand vous le demandez, et quand vous ouvrez un lien ou exportez un personnage.
+les statistiques des uniques depuis Wowhead, relire les sites de référence quand vous le demandez, lire les flux des chaînes YouTube et les actualités de Blizzard quand vous ouvrez À la une, et quand vous ouvrez un lien ou exportez un personnage.
 
 ## Development / Développement
 

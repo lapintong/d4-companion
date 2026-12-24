@@ -41,6 +41,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Patch notes | `src/patchnotes.js` |
 | Order of the event boxes and characters | `src/order.js` (rules), `src/renderer/reorder.js` (mouse and arrow keys); saved as `eventOrder` and `charOrder` in the settings, empty = the usual order |
 | Season Tiers S | `src/tierlist.js` |
+| Hot News | `src/hotnews.js`: the channels, what counts as a Diablo IV video, class and category words, summary (the author's description without links and adverts), Twitch Drops from Blizzard's articles (Twitch has no public list readable without an account). `main.js` reads (`news:get`, videos at most every 30 min, drops every 6 h, copy in `hot-news.json`), `src/renderer/hotnews.js` shows |
 | Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
 | Characters: page and gear | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |
 | Characters: other subtabs | `src/renderer/chartabs.js`; `src/treecapture.js` with `src/treeread.js` (skill, mercenary and seasonal trees) and `src/boardread.js` (Paragon boards); `src/charmread.js` (charms and sets); `src/buildstats.js` (recaps, global stats, comparison); `src/treedb.js` (game data) |
@@ -83,6 +84,7 @@ summary only comes with a new version. Everything else below needs a new version
   `node build/make-treedb.js <d4data> <season>`. French texts come from `build/treedb-fr.json`; `OLD=<file>` lists the ones that no
   longer match. The seasonal subtab shows whatever board this file holds, and choices saved on an older tree are not counted.
 - `src/schedule.js`: check the event times in game.
+- `src/hotnews.js`: drop channels that left the game, add new ones (the id is `externalId` in the channel page's source).
 - `src/season.js`: number, EN/FR name, start and end of the season. Leave `confirmed: false` while the end is an estimate, and set the
   real date with `confirmed: true` once Blizzard announces it (check the wording of `sn.note` too).
 - The loot filter code format comes from community work on in-game exports, so a game patch can break it.

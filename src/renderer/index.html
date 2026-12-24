@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'" />
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; media-src 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>D4 Companion</title>
   <script src="theme.js"></script>
@@ -17,6 +17,7 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="events" role="tab" data-i18n="tab.events">Events calendar</button>
+      <button class="tab" data-tab="news" role="tab" data-i18n="tab.news">Hot News</button>
       <div class="toolbox" id="toolbox">
         <button class="tools-btn" id="tools-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tools-menu">
           <span data-i18n="tab.tools">Toolbox</span>
@@ -42,6 +43,25 @@
   </header>
 
   <main>
+    <!-- ===================== HOT NEWS ===================== -->
+    <section id="tab-news" class="panel">
+      <div id="hn-drops" hidden></div>
+      <div class="card-plain hn-top">
+        <div class="hn-head">
+          <div><h3 data-i18n="tab.news">Hot News</h3><p class="hint" data-i18n="hn.intro"></p></div>
+          <button id="hn-refresh" class="btn small" type="button" data-i18n="hn.refresh">Refresh</button>
+        </div>
+        <div class="hn-filters">
+          <span data-i18n="hn.cat"></span><div id="hn-cats" class="uq-classes"></div>
+          <span data-i18n="hn.class"></span><div id="hn-classes" class="uq-classes"></div>
+          <span data-i18n="hn.lang"></span><div id="hn-langs" class="uq-classes"></div>
+          <span data-i18n="hn.sort"></span><div id="hn-sorts" class="uq-classes"></div>
+        </div>
+        <p id="hn-status" class="hint" aria-live="polite"></p>
+      </div>
+      <div id="hn-list"></div>
+    </section>
+
     <!-- ===================== EVENTS ===================== -->
     <section id="tab-events" class="panel active">
       <div class="ev-top">
@@ -527,7 +547,9 @@
   <script src="refresh.js"></script>
   <script src="reference.js"></script>
   <script src="reorder.js"></script>
+  <script src="../hotnews.js"></script>
   <script src="app.js"></script>
+  <script src="hotnews.js"></script>
   <script src="characters.js"></script>
   <script src="../paragontree.js"></script>
   <script src="gamelook.js"></script>
