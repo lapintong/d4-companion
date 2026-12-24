@@ -1485,6 +1485,7 @@
       (v) => { stClass = v; localStorage.setItem(ST_CLS_KEY, v); renderTiers(); });
     $('#st-tierlinks').replaceChildren(...ST_SOURCES.map((k) => linkBtn('btn small ghost', T('st.tierLink', { site: TL.SOURCES[k].name }), TL.SOURCES[k].tierUrl)));
     $('#st-maxroll').href = TL.SOURCES.maxroll.tierUrl;
+    $('#st-infinity').href = settings.language === 'fr' ? TL.SOURCES.infinitybuilds.tierUrlFr : TL.SOURCES.infinitybuilds.tierUrl;
 
     // favourites: always shown, whatever the filters, with the newest data when the build is still listed
     const favs = Object.keys(stFavs).map((id) => stById.get(id) || stFavs[id]).filter((b) => b && b.name && Array.isArray(b.gear) && Array.isArray(b.skills));

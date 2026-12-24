@@ -73,8 +73,8 @@ ships is ignored, so a new version still wins. Refreshed patch notes are Blizzar
 summary only comes with a new version. Everything else below needs a new version.
 
 - `src/uniques.js`: boss loot tables (from D4Builds, same reader as the refresh) and EN/FR names.
-- `src/tierlist.js`, then `src/lootfilter-data.js`: S-tier builds and their variants. Maxroll does not allow apps to read its
-  pages, so the app only links to its tier list.
+- `src/tierlist.js`, then `src/lootfilter-data.js`: S-tier builds and their variants. Maxroll and Infinity Builds
+  restrict automated reading of their pages, so the app only links to their tier lists.
 - `src/patchnotes.js`: the latest patch, in English and French.
 - `src/itemdb.js`: run `node build/make-itemdb.js <Diablo4Companion>/D4Companion/Data`.
 - `src/treedb.js` (skill trees, Paragon, glyphs, mercenaries, seasonal board, charms and sets): run

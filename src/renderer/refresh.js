@@ -219,7 +219,7 @@
   const CREDITS = {
     sites: [
       ['mobalytics', 'Mobalytics', 'https://mobalytics.gg/diablo-4'], ['d4builds', 'D4Builds', 'https://d4builds.gg/'], ['icyveins', 'Icy Veins', 'https://www.icy-veins.com/d4/'],
-      ['maxroll', 'Maxroll', 'https://maxroll.gg/d4'], ['wowhead', 'Wowhead', 'https://www.wowhead.com/diablo-4'], ['game8', 'Game8', 'https://game8.co/games/Diablo-4'],
+      ['maxroll', 'Maxroll', 'https://maxroll.gg/d4'], ['infinitybuilds', 'Infinity Builds', 'https://infinitybuilds.gg/'], ['wowhead', 'Wowhead', 'https://www.wowhead.com/diablo-4'], ['game8', 'Game8', 'https://game8.co/games/Diablo-4'],
       ['blizzard', 'Blizzard Entertainment', 'https://news.blizzard.com/'], ['d4guides', 'd4guides.gg', 'https://d4guides.gg/'], ['radmage', 'RadMage', null],
       ['webcompanion', 'D4 Companion (web), joaopmanso', 'https://github.com/joaopmanso/d4companion'], ['dmgcalc', 'D4 Damage Calc, jlian', 'https://github.com/jlian/d4-damage-calc'], ['auscraft', 'AusCraft D4 Theorycraft', 'https://d4theorycraft.auscraft.games/'],
     ],

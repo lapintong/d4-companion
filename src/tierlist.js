@@ -37,6 +37,8 @@
     d4builds: { name: 'D4Builds', tierUrl: 'https://d4builds.gg/tierlist/', readable: true },
     icyveins: { name: 'Icy Veins', tierUrl: 'https://www.icy-veins.com/d4/guides/endgame-tier-list/', readable: true },
     maxroll: { name: 'Maxroll', tierUrl: 'https://maxroll.gg/d4/tierlists/endgame-tier-list', readable: false },
+    // robots.txt checked on 2026-12-24: text and data mining rights reserved, so never read it
+    infinitybuilds: { name: 'Infinity Builds', tierUrl: 'https://infinitybuilds.gg/en/tier-list/endgame', tierUrlFr: 'https://infinitybuilds.gg/fr/tier-list/endgame', readable: false },
   };
 
   // gear slot -> i18n key

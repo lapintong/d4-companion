@@ -440,8 +440,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .st-links { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 14px; }
 .st-tierlinks { display: flex; flex-wrap: wrap; gap: 6px; }
 .st-links a.btn { text-decoration: none; white-space: nowrap; }
-.st-maxroll { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.st-maxroll .hint { margin: 0; max-width: 460px; }
+.st-maxroll { display: flex; align-items: center; gap: 10px; flex: 1 0 100%; } /* one line per site that is only linked */
+.st-maxroll .hint { margin: 0; flex: 0 1 460px; }
 .st-sec h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; align-items: start; }
 .st-grid > .hint { grid-column: 1 / -1; margin: 0; }

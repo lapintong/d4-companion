@@ -18,7 +18,7 @@ const accepted = (src, r) => D.clean({ v: 1, builds: { [src]: { at: '2027-01-01'
 
 // ---- addresses: only the known pages, never Maxroll, never another host ----
 for (const ok of ['https://mobalytics.gg/diablo-4/tier-list', 'https://d4builds.gg/page-data/tierlist/page-data.json', 'https://www.icy-veins.com/d4/guides/some-build', 'https://news.blizzard.com/fr-fr/article/123/notes']) assert.ok(S.allowed(ok), ok);
-for (const no of ['https://maxroll.gg/d4/tierlists/endgame-tier-list', 'http://mobalytics.gg/diablo-4/tier-list', 'https://mobalytics.gg.evil.com/diablo-4/tier-list', 'https://mobalytics.gg/diablo-4/builds/../../x', 'https://d4builds.gg/data/x.json', 'file:///etc/passwd', '']) assert.ok(!S.allowed(no), no);
+for (const no of ['https://maxroll.gg/d4/tierlists/endgame-tier-list', 'https://infinitybuilds.gg/en/tier-list/endgame', 'http://mobalytics.gg/diablo-4/tier-list', 'https://mobalytics.gg.evil.com/diablo-4/tier-list', 'https://mobalytics.gg/diablo-4/builds/../../x', 'https://d4builds.gg/data/x.json', 'file:///etc/passwd', '']) assert.ok(!S.allowed(no), no);
 assert.ok(S.rendered('https://d4builds.gg/builds/abc-def/') && !S.rendered('https://maxroll.gg/builds/abc/'));
 assert.ok(S.renderHost('https://firestore.googleapis.com/x') && !S.renderHost('https://ads.example.com/') && !S.renderHost('http://d4builds.gg/') && !S.renderHost('nope'));
 

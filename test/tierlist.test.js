@@ -9,6 +9,7 @@ const uniques = new Set(U.ITEMS.map((it) => it.en.replace(/’/g, "'")));
 const hosts = { mobalytics: 'https://mobalytics.gg/', d4builds: 'https://d4builds.gg/', icyveins: 'https://www.icy-veins.com/' };
 
 assert.equal(T.SOURCES.maxroll.readable, false, 'Maxroll is link-only');
+assert.equal(T.SOURCES.infinitybuilds.readable, false, 'Infinity Builds is link-only');
 const ids = new Set();
 for (const b of T.BUILDS) {
   assert.ok(!ids.has(b.id), `duplicate id ${b.id}`);
