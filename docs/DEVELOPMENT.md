@@ -38,6 +38,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Text recognition (tesseract.js, offline, English + French models) | `src/ocr.js`, `tessdata/` |
 | Unique Locator | `src/uniques.js` (data), `src/tooltips.js` (stats from Wowhead) |
 | Patch notes | `src/patchnotes.js` |
+| Order of the event boxes and characters | `src/order.js` (rules), `src/renderer/reorder.js` (mouse and arrow keys); saved as `eventOrder` and `charOrder` in the settings, empty = the usual order |
 | Season Tiers S | `src/tierlist.js` |
 | Loot filters | `src/lootfilter.js` (code format), `src/lootfilter-data.js` (stat ids, names, build variants) |
 | Characters: page and gear | `src/gearcapture.js` (capture), `src/itemread.js` (parsing), `src/charstore.js`, `src/charexport.js`, `src/itemdb.js` (official names) |

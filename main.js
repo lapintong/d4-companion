@@ -10,6 +10,7 @@ const U = require('./src/updater.js');
 const I18n = require('./src/i18n.js');
 const TT = require('./src/tooltips.js');
 const Timers = require('./src/timers.js');
+const Order = require('./src/order.js');
 const VendorRead = require('./src/vendorread.js');
 const OCR = require('./src/ocr.js');
 const GearCapture = require('./src/gearcapture.js');
@@ -49,6 +50,8 @@ const DEFAULTS = {
     legion: { alert: false, lead: 5, atStart: false, offsetMin: 0 },
   },
   timers: [], // custom time trackers (vendor restocks, custom countdowns); see src/timers.js
+  eventOrder: [], // the player's order for the event boxes and timers (ids); empty = the usual one; see src/order.js
+  charOrder: [], // same for the characters; empty = last changed first
   pit: {
     hotkeysEnabled: true,
     hotkeys: { startPause: 'F6', stop: 'F7', reset: 'F8' },
@@ -233,6 +236,8 @@ function clampSettings() {
   if (!Array.isArray(settings.pit.runs)) settings.pit.runs = [];
   settings.pit.runs = settings.pit.runs.slice(0, 50);
   settings.timers = Timers.sanitizeAll(settings.timers);
+  settings.eventOrder = Order.sanitize(settings.eventOrder);
+  settings.charOrder = Order.sanitize(settings.charOrder);
   for (const id of S.ORDER) {
     const e = settings.events[id];
     e.lead = Math.min(60, Math.max(1, Math.round(Number(e.lead) || 5)));
@@ -634,7 +639,12 @@ ipcMain.handle('chars:capture', async (_e, kind, rest, which) => {
 });
 
 const safely = (fn) => (_e, ...args) => { try { return fn(...args); } catch (e) { console.error('character store', e); return { error: tr('ch.err.save') }; } };
-ipcMain.handle('chars:list', safely(() => chars().list()));
+ipcMain.handle('chars:list', safely(() => {
+  const list = chars().list();
+  if (!settings.charOrder.length) return list;
+  const ids = Order.apply(list.map((c) => c.id), settings.charOrder, true); // a new character comes first
+  return ids.map((id) => list.find((c) => c.id === id));
+}));
 ipcMain.handle('chars:pictures', safely((id) => chars().pictures(id)));
 // Changes are told to the other window: the overlay and the Characters tab show the same characters.
 // subOf: the subtab where the change shows.

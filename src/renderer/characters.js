@@ -1,4 +1,4 @@
-/* global D4App, D4Targets, D4Sheet, D4Build, D4ItemRead, D4ItemDb, D4Uniques */
+/* global D4App, D4Reorder, D4Targets, D4Sheet, D4Build, D4ItemRead, D4ItemDb, D4Uniques */
 // Characters import tab: guided capture of a character and its gear, character view, totals and export.
 (() => {
   'use strict';
@@ -85,11 +85,24 @@
         toast(T('ch.deleted'), c.name);
         refresh();
       });
-      return el('div', { class: `ch-row${char && char.id === c.id ? ' on' : ''}` },
+      return el('div', { class: `ch-row${char && char.id === c.id ? ' on' : ''}`, 'data-id': c.id },
+        list.length > 1 ? el('button', { class: 'ch-grip', type: 'button', title: T('mv.char'), 'aria-label': `${c.name} · ${T('mv.char')}` }, '⠿') : null,
         el('div', {}, el('b', {}, c.name), el('small', {}, `${c.cls ? T(`uq.cls.${c.cls}`) : ''} · ${T(n === 1 ? 'ch.pieces1' : 'ch.pieces', { n, total })}`)),
         btn('small', T('ch.open'), () => openChar(c.id)), del);
     }));
   }
+
+  // the player's own order, kept in the settings
+  D4Reorder($('#ch-list'), {
+    item: '.ch-row',
+    handle: '.ch-grip',
+    move: (row, to) => { const box = row.parentElement; row.remove(); box.insertBefore(row, box.children[to] || null); },
+    done: async () => {
+      const ids = [...$('#ch-list').children].map((r) => r.dataset.id);
+      list = ids.map((id) => list.find((c) => c.id === id)).filter(Boolean);
+      await api.setSettings({ charOrder: ids });
+    },
+  });
 
   async function openChar(id) {
     const c = list.find((x) => x.id === id);

@@ -44,7 +44,13 @@
   <main>
     <!-- ===================== EVENTS ===================== -->
     <section id="tab-events" class="panel active">
-      <h2 class="sec-head" data-i18n="sn.head">Season</h2>
+      <div class="ev-top">
+        <h2 class="sec-head" data-i18n="sn.head">Season</h2>
+        <button id="ev-reset" class="btn small ghost" type="button" data-i18n="mv.reset" hidden>Reset positions</button>
+        <label class="ev-move"><span data-i18n="mv.switch">Move the boxes</span>
+          <span class="switch"><input id="ev-move" type="checkbox" role="switch" /><span></span></span></label>
+      </div>
+      <p id="ev-move-hint" class="hint ev-move-hint" data-i18n="mv.hint" hidden></p>
       <article id="season-card" class="ecard season">
         <div class="ehead">
           <div class="eico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></div>
@@ -494,6 +500,7 @@
   <script src="../schedule.js"></script>
   <script src="../season.js"></script>
   <script src="../timers.js"></script>
+  <script src="../order.js"></script>
   <script src="../vendorocr.js"></script>
   <script src="../i18n.js"></script>
   <script src="../uniques.js"></script>
@@ -516,6 +523,7 @@
   <script src="../refcompare.js"></script>
   <script src="refresh.js"></script>
   <script src="reference.js"></script>
+  <script src="reorder.js"></script>
   <script src="app.js"></script>
   <script src="characters.js"></script>
   <script src="../paragontree.js"></script>

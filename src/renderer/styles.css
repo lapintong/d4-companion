@@ -576,6 +576,17 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .sec-head { margin: 0 0 12px; font-size: 15px; font-weight: 650; letter-spacing: 0.02em; color: var(--text); display: flex; align-items: center; gap: 10px; }
 .sec-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .events-layout + .sec-head { margin-top: 26px; }
+/* moving the boxes */
+.ev-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; min-height: 28px; }
+.ev-top .sec-head { flex: 1; margin: 0; }
+.ev-move { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.ev-move input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-move-hint { margin: 0 0 12px; }
+.moving .ecard { cursor: grab; border-style: dashed; border-color: var(--line2); user-select: none; touch-action: none; }
+.moving .ecard:hover { border-color: var(--c); }
+.moving .ecard:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.ecard.dragging, .ch-row.dragging { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 16px 36px -14px var(--shadow); }
+.reordering, .reordering * { cursor: grabbing !important; }
 .erow.trow { grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
 .ecard.tcard { --c: var(--c-timer); }
 .ecard.tcard[data-kind="custom"] { --c: var(--c-custom); }
@@ -638,6 +649,8 @@ html.calm *, html.calm *::before, html.calm *::after { animation-play-state: pau
 .ch-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 11px; }
 .ch-row.on { border-color: color-mix(in srgb, var(--c-timer) 60%, transparent); }
 .ch-row > div { flex: 1; min-width: 0; }
+.ch-grip { flex: none; margin: 0 -2px 0 -6px; padding: 4px 6px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; }
+.ch-grip:hover, .ch-grip:focus-visible { color: var(--text); background: rgb(var(--ink) / 0.07); }
 .ch-row b { display: block; font-size: 14px; }
 .ch-row small { color: var(--muted); font-size: 12px; }
 .ch-progress { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
@@ -945,6 +958,10 @@ button.cx-fl { cursor: pointer; } button.cx-fl:hover { border-color: var(--line2
   .ch-layout:not(:has(> #ch-main:empty)), .ch-layout:has(> #cx-main:not([hidden])) { grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; }
   .ch-layout:not(:has(> #ch-main:empty)) .ch-choices { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .ch-layout > .card-plain { position: sticky; top: 0; max-height: calc(100vh / var(--zoom) - 90px); overflow: auto; }
+  /* the list is narrow here: the buttons go under the name */
+  .ch-layout:not(:has(> #ch-main:empty)) .ch-row { flex-wrap: wrap; }
+  .ch-layout:not(:has(> #ch-main:empty)) .ch-row > div { flex-basis: calc(100% - 50px); }
+  .ch-layout:not(:has(> #ch-main:empty)) .ch-row > div + .btn { margin-left: auto; }
   .ch-totals { columns: auto 340px; }
   .ch-totals section > h4 { margin-top: 0; } /* the tops of the columns line up */
   .cx-src { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }

@@ -1,4 +1,4 @@
-/* global D4Schedule, D4Season, D4I18n, D4Timers, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
+/* global D4Schedule, D4Season, D4I18n, D4Timers, D4Order, D4Reorder, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
 (() => {
   'use strict';
   const S = D4Schedule;
@@ -127,25 +127,14 @@
   // event cards
   // -------------------------------------------------------------------------------------
   const cardRefs = {};
+  // Usual places. Row 1: World Boss + Legion. Row 2: every Helltide, sharing the row equally (2 or 3 boxes, same space).
+  const EVENT_ROWS = [
+    S.ORDER.filter((id) => !id.startsWith('helltide')),
+    S.ORDER.filter((id) => id.startsWith('helltide')),
+  ];
 
   function buildCards() {
-    const wrap = $('#cards');
-    wrap.innerHTML = '';
-    // Row 1: World Boss + Legion. Row 2: every Helltide, sharing the row equally (2 or 3 boxes, same space).
-    const rows = [
-      S.ORDER.filter((id) => !id.startsWith('helltide')),
-      S.ORDER.filter((id) => id.startsWith('helltide')),
-    ];
-    const rowEls = rows.map((ids) => {
-      const row = document.createElement('div');
-      row.className = 'erow';
-      row.style.setProperty('--n', String(Math.max(1, ids.length)));
-      row.dataset.n = String(ids.length);
-      wrap.appendChild(row);
-      return row;
-    });
-    const rowOf = (id) => rowEls[id.startsWith('helltide') ? 1 : 0];
-    for (const id of [...rows[0], ...rows[1]]) {
+    for (const id of EVENT_ROWS.flat()) {
       const el = document.createElement('article');
       el.className = 'ecard';
       el.dataset.id = id;
@@ -173,7 +162,6 @@
           <label class="chk"><input type="checkbox" class="atstart" /> <span data-i18n="card.atStart"></span></label>
         </div>`;
       applyI18n(el);
-      rowOf(id).appendChild(el);
       cardRefs[id] = {
         el, pill: $('.pill', el), big: $('.big', el), cap: $('.cap', el), bar: $('.bar i', el),
         l1: $('.l1', el), v1: $('.v1', el), l2: $('.l2', el), v2: $('.v2', el), nexts: $('.nexts', el),
@@ -305,22 +293,12 @@
     const key = JSON.stringify(list.map((t) => [t.id, t.kind, t.name, t.location, t.repeatMs])) + settings.language;
     if (key === timersKey) return;
     timersKey = key;
-    let row = $('#cards .trow');
-    if (!list.length) { if (row) row.remove(); timerRefs = {}; return; }
-    if (!row) {
-      row = document.createElement('div');
-      row.className = 'erow trow';
-      $('#cards').appendChild(row);
-    }
-    const n = Math.min(3, list.length);
-    row.style.setProperty('--n', String(n));
-    row.dataset.n = String(n);
-    row.innerHTML = '';
     timerRefs = {};
     for (const t of list) {
       const vendor = t.kind === 'vendor';
       const el = document.createElement('article');
       el.className = 'ecard tcard';
+      el.dataset.id = t.id;
       el.dataset.kind = t.kind;
       el.innerHTML = `
         <div class="ehead">
@@ -351,7 +329,6 @@
       $('.etitle', el).title = t.name;
       $('.esub', el).textContent = t.location || T(vendor ? 'tc.vendor' : 'tc.custom');
       $('.v2', el).textContent = repeatLabel(t.repeatMs);
-      row.appendChild(el);
       const r = {
         el, pill: $('.pill', el), big: $('.big', el), cap: $('.cap', el), bar: $('.bar i', el), v1: $('.v1', el),
         bell: $('.bell', el), lead: $('.lead', el), segBtns: $$('.seg button', el), restart: $('.t-restart', el), del: $('.t-del', el),
@@ -374,7 +351,55 @@
       });
     }
     updateTimerControls();
+    placeCards();
   }
+
+  // -------------------------------------------------------------------------------------
+  // places of the boxes: the rows keep their shape, the player chooses which box goes where
+  // -------------------------------------------------------------------------------------
+  let shownOrder = []; // ids of the boxes, as they are on the page
+  const usualOrder = () => [...EVENT_ROWS.flat(), ...timers().map((t) => t.id)];
+
+  function placeCards(order = D4Order.apply(usualOrder(), settings.eventOrder)) {
+    const wrap = $('#cards');
+    shownOrder = order;
+    const sizes = EVENT_ROWS.map((r) => r.length);
+    const left = order.length - sizes[0] - sizes[1];
+    if (left > 0) sizes.push(left); // the timers' row
+    let at = 0;
+    const rows = sizes.map((size, i) => {
+      const row = wrap.children[i] || wrap.appendChild(document.createElement('div'));
+      const n = String(Math.max(1, Math.min(3, size)));
+      row.className = i < EVENT_ROWS.length ? 'erow' : 'erow trow';
+      row.style.setProperty('--n', n);
+      row.dataset.n = n;
+      row.replaceChildren(...order.slice(at, at += size).map((id) => (cardRefs[id] || timerRefs[id]).el));
+      return row;
+    });
+    while (wrap.children.length > rows.length) wrap.lastChild.remove();
+    updateMoving();
+  }
+
+  // Unlocked, a box is one thing to grab: its own buttons are out of reach.
+  function updateMoving() {
+    const on = $('#ev-move').checked;
+    $('#cards').classList.toggle('moving', on);
+    $('#ev-move-hint').hidden = !on;
+    $('#ev-reset').hidden = D4Order.same(shownOrder, usualOrder());
+    for (const el of $$('#cards .ecard')) {
+      for (const part of el.children) part.inert = on;
+      if (on) el.tabIndex = 0; else el.removeAttribute('tabindex');
+    }
+  }
+
+  const reorder = D4Reorder($('#cards'), {
+    item: '.ecard',
+    enabled: () => $('#ev-move').checked,
+    move: (el, to) => placeCards(D4Order.move(shownOrder, el.dataset.id, to)),
+    done: () => save({ eventOrder: D4Order.same(shownOrder, usualOrder()) ? [] : shownOrder }),
+  });
+  $('#ev-move').addEventListener('change', updateMoving);
+  $('#ev-reset').addEventListener('click', () => save({ eventOrder: [] }));
 
   function updateTimerControls() {
     for (const t of timers()) {
@@ -948,6 +973,7 @@
     document.documentElement.dataset.theme = settings.theme;
     updateCardControls();
     buildTimerCards();
+    if (!reorder.dragging() && !D4Order.same(shownOrder, D4Order.apply(usualOrder(), settings.eventOrder))) placeCards();
     updateTimerControls();
     $('#s-top').checked = settings.alwaysOnTop;
     $('#s-tray').checked = settings.closeToTray;
