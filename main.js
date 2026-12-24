@@ -55,6 +55,8 @@ const DEFAULTS = {
   },
   timers: [], // custom time trackers (vendor restocks, custom countdowns); see src/timers.js
   eventOrder: [], // the player's order for the event boxes and timers (ids); empty = the usual one; see src/order.js
+  newsOrder: [], // same for the boxes of Hot News
+  newsChannels: [], // the player's own YouTube channels: [{ id, name, lang }]; see src/hotnews.js
   charOrder: [], // same for the characters; empty = last changed first
   pit: {
     hotkeysEnabled: true,
@@ -247,6 +249,8 @@ function clampSettings() {
   settings.timers = Timers.sanitizeAll(settings.timers);
   settings.eventOrder = Order.sanitize(settings.eventOrder);
   settings.charOrder = Order.sanitize(settings.charOrder);
+  settings.newsOrder = Order.sanitize(settings.newsOrder);
+  settings.newsChannels = HotNews.sanitizeOwn(settings.newsChannels);
   for (const id of S.ORDER) {
     const e = settings.events[id];
     e.lead = Math.min(60, Math.max(1, Math.round(Number(e.lead) || 5)));
@@ -1031,14 +1035,15 @@ async function newsText(url) {
   if (text.length > REF_MAX) throw new Error('too large');
   return text;
 }
+const newsChannels = () => [...HotNews.CHANNELS, ...settings.newsChannels];
 async function readVideos(old, now) {
-  const videos = [], failed = [], todo = [...HotNews.CHANNELS];
+  const videos = [], failed = [], todo = newsChannels();
   const worker = async () => {
     for (let c = todo.shift(); c; c = todo.shift()) {
       try { videos.push(...HotNews.readFeed(await newsText(HotNews.FEED + c.id), c, now)); } catch (e) {
         console.error('channel not read', c.name, e.message);
         failed.push(c.name);
-        videos.push(...old.filter((v) => v.channel === c.name)); // what was read last time stays, until it is too old
+        videos.push(...old.filter((v) => v.cid === c.id)); // what was read last time stays, until it is too old
       }
     }
   };
@@ -1061,22 +1066,120 @@ async function hotNews(force) {
   if (!newsCache) {
     try { newsCache = JSON.parse(fs.readFileSync(newsFile(), 'utf8')); } catch { /* never read yet */ }
     if (!newsCache || !Array.isArray(newsCache.videos) || !Array.isArray(newsCache.drops)) newsCache = { at: 0, videos: [], failed: [], drops: [], dropsAt: 0 };
+    for (const v of newsCache.videos) if (!v.cid) v.cid = (HotNews.CHANNELS.find((c) => c.name === v.channel) || {}).id; // copy made by 1.9.0
   }
   const now = Date.now();
   const late = (at, fresh) => force || !(now - at < fresh) || at > now;
   const next = { ...newsCache };
   await Promise.all([
-    late(newsCache.at, NEWS_FRESH) && readVideos(newsCache.videos, now).then((r) => { Object.assign(next, r); if (r.failed.length < HotNews.CHANNELS.length) next.at = now; }),
+    late(newsCache.at, NEWS_FRESH) && readVideos(newsCache.videos, now).then((r) => { Object.assign(next, r); if (r.failed.length < newsChannels().length) next.at = now; }),
     late(newsCache.dropsAt, DROPS_FRESH) && readTwitchDrops(now).then((drops) => { next.drops = drops; next.dropsAt = now; }, (e) => console.error('Twitch Drops not read', e.message)),
   ]);
+  keepNews(next);
+}
+function keepNews(next) {
   newsCache = next;
   try { fs.writeFileSync(newsFile(), JSON.stringify(next)); } catch (e) { console.error('hot news not saved', e.message); }
-  return next;
 }
-ipcMain.handle('news:get', (e, force) => {
+// what the page gets: only the channels followed now
+function newsView(extra) {
+  const all = newsChannels(), ids = new Set(all.map((c) => c.id));
+  return { ...newsCache, videos: newsCache.videos.filter((v) => ids.has(v.cid)), own: settings.newsChannels, total: all.length, ...extra };
+}
+async function getNews(force) {
+  newsRun = newsRun || hotNews(force).finally(() => { newsRun = null; });
+  await newsRun;
+}
+
+// The page of a channel given by its name holds its id. In Europe YouTube first asks about cookies: its own question is then
+// shown in a small window and the player answers it. The answer is kept in memory only, until the app closes.
+const ytSession = () => {
+  if (ytSession.s) return ytSession.s;
+  const s = session.fromPartition('youtube-channel');
+  s.setPermissionRequestHandler((_w, _p, done) => done(false));
+  s.on('will-download', (e) => e.preventDefault());
+  ytSession.s = s;
+  return s;
+};
+const isHost = (url, host) => { try { const u = new URL(url); return u.protocol === 'https:' && u.hostname === host; } catch { return false; } };
+function askYoutubeCookies(url) {
+  return new Promise((resolve) => {
+    const w = new BrowserWindow({ parent: win, modal: true, width: 760, height: 780, autoHideMenuBar: true, title: 'YouTube', webPreferences: { session: ytSession(), sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    let answered = false;
+    w.webContents.on('will-navigate', (ev, to) => {
+      if (isHost(to, 'consent.youtube.com') || isHost(to, 'www.youtube.com')) return;
+      ev.preventDefault();
+      if (/^https:/.test(to)) shell.openExternal(to); // the privacy policy and such
+    });
+    w.webContents.on('did-navigate', (_ev, to) => { if (isHost(to, 'www.youtube.com')) { answered = true; w.close(); } }); // back to the channel: answered
+    w.webContents.setWindowOpenHandler(({ url: to }) => { if (/^https:/.test(to)) shell.openExternal(to); return { action: 'deny' }; });
+    w.webContents.setAudioMuted(true);
+    w.on('closed', () => resolve(answered));
+    w.loadURL(url).catch(() => {});
+  });
+}
+async function channelIdOf(page) {
+  for (let asked = false; ; asked = true) {
+    const res = await ytSession().fetch(page, { headers: { 'User-Agent': `D4-Companion/${app.getVersion()}` }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (res.status === 404) return { error: 'notFound' };
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const id = HotNews.pageChannelId(text);
+    if (!id && /https:\/\/consent\.youtube\.com\/save/.test(text)) {
+      if (asked || !(await askYoutubeCookies(page))) return { error: 'consent' };
+      continue;
+    }
+    return id ? { id } : { error: 'notFound' };
+  }
+}
+async function addNewsChannel(text) {
+  let want = HotNews.parseChannel(text);
+  if (!want) return { error: 'invalid' };
+  try {
+    if (want.video) {
+      const res = await refSes().fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${want.video}`)}`, { signal: AbortSignal.timeout(20000) });
+      if ([400, 401, 403, 404].includes(res.status)) return { error: 'notFound' };
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      want = HotNews.parseChannel((await res.json()).author_url);
+      if (!want || want.video) return { error: 'notFound' };
+    }
+    if (want.page) {
+      const r = await channelIdOf(want.page);
+      if (r.error) return r;
+      want = r;
+    }
+    const has = () => newsChannels().find((c) => c.id === want.id);
+    if (has()) return { error: 'already', name: has().name };
+    if (settings.newsChannels.length >= HotNews.MAX_OWN) return { error: 'full' };
+    const res = await refSes().fetch(HotNews.FEED + want.id, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (res.status === 404) return { error: 'notFound' };
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const xml = await res.text();
+    const channel = HotNews.feedChannel(xml, want.id);
+    const videos = HotNews.readFeed(xml, channel, Date.now());
+    await getNews(false); // a reading going on would write over the new videos
+    if (has()) return { error: 'already', name: has().name };
+    applyPatch({ newsChannels: [...settings.newsChannels, channel] });
+    keepNews({ ...newsCache, videos: [...newsCache.videos.filter((v) => v.cid !== want.id), ...videos] });
+    return { added: channel.name, count: videos.length };
+  } catch (e) { console.error('channel not added', e.message); return { error: 'network' }; }
+}
+ipcMain.handle('news:get', async (e, force) => {
   if (!fromMain(e)) return null;
-  newsRun = newsRun || hotNews(force === true).finally(() => { newsRun = null; });
-  return newsRun;
+  await getNews(force === true);
+  return newsView();
+});
+ipcMain.handle('news:add', async (e, text) => {
+  if (!fromMain(e)) return null;
+  const r = await addNewsChannel(text);
+  return newsCache ? newsView(r) : r;
+});
+ipcMain.handle('news:own', async (e, id, lang) => { // lang: 'en' | 'fr'; none = stop following the channel
+  if (!fromMain(e)) return null;
+  await getNews(false);
+  applyPatch({ newsChannels: settings.newsChannels.filter((c) => lang || c.id !== id).map((c) => (c.id === id ? { ...c, lang } : c)) });
+  keepNews({ ...newsCache, videos: newsCache.videos.filter((v) => lang || v.cid !== id).map((v) => (v.cid === id ? { ...v, lang: lang === 'fr' ? 'fr' : 'en' } : v)) });
+  return newsView();
 });
 
 ipcMain.handle('ref:reset', (e) => {

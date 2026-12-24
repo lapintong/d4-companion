@@ -1,6 +1,6 @@
 {
   "name": "d4-companion",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "D4 Companion: Diablo IV event timers (Helltide, World Boss, Legion) with alerts, a Pit stopwatch and a Unique Locator",
   "main": "main.js",
   "author": "lapintong",

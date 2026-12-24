@@ -63,6 +63,22 @@ assert.deepEqual(H.groups(H.select(list, all, now), 'cls', U.CLASSES).map((g) =>
 assert.equal(H.groups(list, 'cat', U.CLASSES).flatMap((g) => g[1]).length, 3);
 for (const c of H.CATS) assert.ok(en[`hn.cat.${c}`] && fr[`hn.cat.${c}`]);
 
+// the player's own channels
+const ID = 'UCaaaaaaaaaaaaaaaaaaaaaa';
+const P = H.parseChannel;
+assert.deepEqual(P(` ${ID} `), { id: ID });
+assert.deepEqual(P(`https://www.youtube.com/channel/${ID}/videos`), { id: ID });
+for (const t of ['@Some.One', 'Some.One', 'youtube.com/@Some.One', 'https://m.youtube.com/@Some.One/videos?x=1']) assert.deepEqual(P(t), { page: 'https://www.youtube.com/@Some.One' }, t);
+assert.deepEqual(P('https://www.youtube.com/c/someone'), { page: 'https://www.youtube.com/c/someone' });
+for (const t of ['https://youtu.be/abcdefghijk?si=1', 'https://www.youtube.com/watch?v=abcdefghijk&t=3', 'https://www.youtube.com/shorts/abcdefghijk']) assert.deepEqual(P(t), { video: 'abcdefghijk' }, t);
+for (const t of ['', null, 'hello world', 'https://evil.example/@Some.One', 'https://youtube.com.evil.example/@x1y2', 'https://www.youtube.com/', 'https://www.youtube.com/playlist?list=x', 'https://www.youtube.com/@%', '@a/../b']) assert.equal(P(t), null, String(t));
+assert.deepEqual(H.sanitizeOwn([{ id: ID, name: ' A  b ', lang: 'xx' }, { id: ID }, { id: H.CHANNELS[0].id }, { id: 'no' }, null]), [{ id: ID, name: 'A b', lang: 'en' }]);
+assert.deepEqual(H.sanitizeOwn('x'), []);
+const feed = (t, d) => `<feed><title>Ma &amp; Ta</title>${entry(t, d)}</feed>`;
+assert.deepEqual(H.feedChannel(feed('Diablo 4', 'Voici le build pour la saison avec les dégâts dans la Fosse'), ID), { id: ID, name: 'Ma & Ta', lang: 'fr' });
+assert.equal(H.feedChannel(feed('Diablo 4', 'This is the build for the season'), ID).lang, 'en');
+assert.equal(H.pageChannelId(`{"externalId":"${ID}"}`), ID);
+
 // Twitch Drops: same outline as Blizzard's Season 16 article
 const page = (h, items) => `"datePublished":"2026-11-24T19:31:11Z"<h2>Before</h2><p>December 1 to December 30, earn the Wrong Thing.</p><h2>${h}</h2><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul><h2>After</h2><p>x</p>`;
 const drops = H.readDrops(

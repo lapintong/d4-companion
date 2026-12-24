@@ -40,7 +40,7 @@ installs it for you. With the portable version, it opens the download page.
   Turn on **Move the boxes** at the top right to put the boxes in your own order.
 - **Hot News**: Diablo IV videos of the last 6 days from the main YouTube channels in English and French, with a clickable
   picture and a summary taken from the author's description. Filter and sort them by class and category (bugs and exploits, farming, builds, news).
-  Test realm videos are left out. When Blizzard has announced Twitch Drops that are still running, they show at the top.
+  Test realm videos are left out. Add your own channels with their @name or a link, and turn on **Move the boxes** to arrange the page. When Blizzard has announced Twitch Drops that are still running, they show at the top.
 - **Custom time trackers**: a vendor timer that reads the restock countdown from the vendor's shop on your screen, or your
   own timer with a name and a duration. Both can repeat.
 - **Toolbox**: move the mouse over this tab to open the Pit Timer, Unique Locator, Season Tiers S or Loot Filter Generator.
@@ -147,7 +147,7 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   Activez **Déplacer les cadres** en haut à droite pour ranger les cadres dans l'ordre de votre choix.
 - **À la une** : les vidéos Diablo IV des 6 derniers jours des principales chaînes YouTube en anglais et en français, avec une image
   cliquable et un résumé tiré de la description de l'auteur. Filtrez-les et triez-les par classe et par catégorie (bugs et exploits, farm, builds,
-  actus). Les vidéos sur le royaume public de test sont écartées. Quand des drops Twitch annoncés par Blizzard sont en cours, ils s'affichent en haut.
+  actus). Les vidéos sur le royaume public de test sont écartées. Ajoutez vos propres chaînes avec leur @nom ou un lien, et activez **Déplacer les cadres** pour organiser la page. Quand des drops Twitch annoncés par Blizzard sont en cours, ils s'affichent en haut.
 - **Minuteurs personnalisés** : un minuteur de marchand qui lit à l'écran le délai avant le réapprovisionnement de sa
   boutique, ou votre propre minuteur avec un nom et une durée. Les deux peuvent se répéter.
 - **Boîte à outils** : passez la souris sur cet onglet pour ouvrir Chrono Fosse, Localisateur d'uniques, Tiers S de la saison ou

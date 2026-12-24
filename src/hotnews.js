@@ -122,13 +122,58 @@
       let cats = pick(CAT_RE, title);
       if (!cats.length) cats = pick(CAT_RE, sum);
       out.push({
-        id, title, at, sum, classes, cats: cats.length ? cats : ['other'], channel: channel.name, lang: channel.lang,
+        id, title, at, sum, classes, cid: channel.id, cats: cats.length ? cats : ['other'], channel: channel.name, lang: channel.lang,
         views: Number((e.match(/<media:statistics views="(\d+)"/) || [])[1]) || 0,
         short: /<link rel="alternate" href="[^"]*\/shorts\//.test(e),
       });
     }
     return out;
   }
+  // ---------------------------------------------------------------------------------------
+  // The player's own channels: settings.newsChannels = [{ id, name, lang }]
+  // ---------------------------------------------------------------------------------------
+  const MAX_OWN = 30;
+  const BUILT_IN = new Set(CHANNELS.map((c) => c.id));
+  const CHANNEL_ID = /^UC[\w-]{22}$/;
+  function sanitizeOwn(list) {
+    const seen = new Set(BUILT_IN);
+    return (Array.isArray(list) ? list : [])
+      .filter((c) => c && CHANNEL_ID.test(c.id) && !seen.has(c.id) && seen.add(c.id))
+      .map((c) => ({ id: c.id, name: String(c.name || c.id).replace(/\s+/g, ' ').trim().slice(0, 80), lang: c.lang === 'fr' ? 'fr' : 'en' }))
+      .slice(0, MAX_OWN);
+  }
+  /** What the player typed or pasted -> { id } | { page: address of the channel's page } | { video: id } | null */
+  function parseChannel(text) {
+    const s = String(text || '').trim();
+    if (CHANNEL_ID.test(s)) return { id: s };
+    const at = (n) => ({ page: `https://www.youtube.com/@${encodeURIComponent(n)}` });
+    const NAME = /^[\p{L}\p{N}._·-]{3,60}$/u;
+    if (s.startsWith('@')) return NAME.test(s.slice(1)) ? at(s.slice(1)) : null;
+    if (!/[/\s]/.test(s) && !/youtu/i.test(s)) return NAME.test(s) ? at(s) : null;
+    let u;
+    try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { return null; }
+    const host = u.hostname.replace(/^(?:www|m|music)\./, '');
+    let parts;
+    try { parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent); } catch { return null; }
+    const video = host === 'youtu.be' ? parts[0] : host !== 'youtube.com' ? null : parts[0] === 'watch' ? u.searchParams.get('v') : ['shorts', 'live', 'embed'].includes(parts[0]) ? parts[1] : null;
+    if (video) return /^[\w-]{11}$/.test(video) ? { video } : null;
+    if (host !== 'youtube.com' || !parts.length) return null;
+    if (parts[0] === 'channel') return CHANNEL_ID.test(parts[1]) ? { id: parts[1] } : null;
+    if (parts[0].startsWith('@')) return NAME.test(parts[0].slice(1)) ? at(parts[0].slice(1)) : null;
+    if (['c', 'user'].includes(parts[0]) && NAME.test(parts[1] || '')) return { page: `https://www.youtube.com/${parts[0]}/${encodeURIComponent(parts[1])}` };
+    return null;
+  }
+  const pageChannelId = (html) => (html.match(/"externalId":"(UC[\w-]{22})"/) || html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/) || [])[1] || null;
+  /** Name and language of a channel, from its feed. The feed doesn't give the language: it is guessed from the titles and descriptions. */
+  function feedChannel(xml, id) {
+    const name = between(xml.split('<entry>')[0], 'title') || id;
+    const text = xml.split('<entry>').slice(1).map((e) => `${between(e, 'title')} ${between(e, 'media:description').slice(0, 400)}`).join(' ').toLowerCase();
+    const count = (re) => (text.match(re) || []).length;
+    const fr = count(/(?<![\p{L}])(?:le|la|les|des|une|est|dans|pour|avec|sur|vous|cette)(?![\p{L}])/gu);
+    const en = count(/(?<![\p{L}])(?:the|and|of|is|this|for|with|you|your|to|in)(?![\p{L}])/gu);
+    return { id, name, lang: fr > en ? 'fr' : 'en' };
+  }
+
   const videoUrl = (v) => `https://www.youtube.com/${v.short ? 'shorts/' : 'watch?v='}${v.id}`;
   const thumbUrl = (v) => `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
 
@@ -213,5 +258,5 @@
 
   const publishedAt = (html) => Date.parse((html.match(/"datePublished":"([^"]+)"/) || [])[1]) || 0;
 
-  return { MAX_AGE, FEED, CHANNELS, CATS, wanted, summary, readFeed, videoUrl, thumbUrl, select, groups, articles, readDrops, activeDrops, publishedAt };
+  return { MAX_AGE, MAX_OWN, FEED, CHANNELS, sanitizeOwn, parseChannel, pageChannelId, feedChannel, CATS, wanted, summary, readFeed, videoUrl, thumbUrl, select, groups, articles, readDrops, activeDrops, publishedAt };
 });

@@ -45,21 +45,45 @@
   <main>
     <!-- ===================== HOT NEWS ===================== -->
     <section id="tab-news" class="panel">
-      <div id="hn-drops" hidden></div>
-      <div class="card-plain hn-top">
-        <div class="hn-head">
-          <div><h3 data-i18n="tab.news">Hot News</h3><p class="hint" data-i18n="hn.intro"></p></div>
-          <button id="hn-refresh" class="btn small" type="button" data-i18n="hn.refresh">Refresh</button>
-        </div>
-        <div class="hn-filters">
-          <span data-i18n="hn.cat"></span><div id="hn-cats" class="uq-classes"></div>
-          <span data-i18n="hn.class"></span><div id="hn-classes" class="uq-classes"></div>
-          <span data-i18n="hn.lang"></span><div id="hn-langs" class="uq-classes"></div>
-          <span data-i18n="hn.sort"></span><div id="hn-sorts" class="uq-classes"></div>
-        </div>
-        <p id="hn-status" class="hint" aria-live="polite"></p>
+      <div class="ev-top">
+        <h2 class="sec-head" data-i18n="tab.news">Hot News</h2>
+        <button id="hn-reset" class="btn small ghost" type="button" data-i18n="mv.reset" hidden>Reset positions</button>
+        <label class="ev-move"><span data-i18n="mv.switch">Move the boxes</span>
+          <span class="switch"><input id="hn-move" type="checkbox" role="switch" /><span></span></span></label>
       </div>
-      <div id="hn-list"></div>
+      <p id="hn-move-hint" class="hint ev-move-hint" data-i18n="mv.hint" hidden></p>
+      <div id="hn-boxes" class="hn-boxes">
+        <div class="hn-box" data-id="drops" data-i18n-attr="aria-label:hn.drops"><div id="hn-drops"></div></div>
+        <div class="hn-box card-plain" data-id="filters" data-i18n-attr="aria-label:hn.box.filters">
+          <div class="hn-in">
+            <div class="hn-head">
+              <p class="hint" data-i18n="hn.intro"></p>
+              <button id="hn-refresh" class="btn small" type="button" data-i18n="hn.refresh">Refresh</button>
+            </div>
+            <div class="hn-filters">
+              <span data-i18n="hn.cat"></span><div id="hn-cats" class="uq-classes"></div>
+              <span data-i18n="hn.class"></span><div id="hn-classes" class="uq-classes"></div>
+              <span data-i18n="hn.lang"></span><div id="hn-langs" class="uq-classes"></div>
+              <span data-i18n="hn.sort"></span><div id="hn-sorts" class="uq-classes"></div>
+            </div>
+            <p id="hn-status" class="hint" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="hn-box card-plain" data-id="channels" data-i18n-attr="aria-label:hn.own">
+          <details id="hn-own" class="hn-in">
+            <summary><h3 data-i18n="hn.own">My YouTube channels</h3> <span id="hn-own-n" class="uq-n">0</span></summary>
+            <p class="hint" data-i18n="hn.own.intro"></p>
+            <form id="hn-add" class="hn-add" autocomplete="off">
+              <input id="hn-add-text" class="uq-search" type="text" maxlength="300" spellcheck="false" data-i18n-attr="placeholder:hn.own.ph,aria-label:hn.own.ph" />
+              <button id="hn-add-btn" class="btn small primary" type="submit" data-i18n="hn.own.add">Add</button>
+            </form>
+            <p id="hn-add-msg" class="hint" aria-live="polite"></p>
+            <ul id="hn-own-list" class="hn-own"></ul>
+            <p id="hn-builtin" class="hint"></p>
+          </details>
+        </div>
+        <div class="hn-box" data-id="videos" data-i18n-attr="aria-label:hn.box.videos"><div id="hn-list"></div></div>
+      </div>
     </section>
 
     <!-- ===================== EVENTS ===================== -->

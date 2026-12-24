@@ -591,6 +591,7 @@ html.egg-bw { filter: grayscale(1); }
 /* moving the boxes */
 .ev-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; min-height: 28px; }
 .ev-top .sec-head { flex: 1; margin: 0; }
+.ev-top .btn[hidden] { display: none; }
 .ev-move { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .ev-move input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ev-move-hint { margin: 0 0 12px; }
@@ -960,12 +961,29 @@ button.cx-fl { cursor: pointer; } button.cx-fl:hover { border-color: var(--line2
 [data-theme="light"] ::-webkit-scrollbar-thumb { background: rgb(var(--ink) / 0.28); background-clip: padding-box; }
 
 /* ---------------- hot news ---------------- */
-.hn-top { margin-bottom: 18px; }
+.hn-boxes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.hn-box { border-radius: var(--radius); }
+.hn-box:has(> #hn-drops:empty) { display: none; }
+.hn-boxes.moving .hn-box { display: block; cursor: grab; outline: 1px dashed var(--line2); user-select: none; touch-action: none; }
+.hn-boxes.moving .hn-box:hover, .hn-boxes.moving .hn-box:focus-visible { outline: 2px solid var(--accent); }
+.hn-boxes.moving .hn-box.dragging { outline: 2px solid var(--accent); box-shadow: 0 16px 36px -14px var(--shadow); }
+.hn-boxes.moving .hn-box[data-id="videos"] { max-height: 240px; overflow: hidden; } /* short enough to drag over */
+.hn-ph { margin: 0; padding: 16px 20px; font-size: 13px; color: var(--muted); }
+#hn-own > summary { cursor: pointer; }
+#hn-own > summary h3 { display: inline; }
+.hn-add { display: flex; gap: 10px; margin-top: 12px; }
+.hn-own { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.hn-own li { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); }
+.hn-own li a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; }
+.hn-own li a:hover { color: var(--accent); }
 .hn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .hn-head .btn { flex: none; }
+.hn-head .hint { margin-top: 0; }
 .hn-filters { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 14px; align-items: center; margin: 14px 0 4px; font-size: 12.5px; color: var(--muted); }
 .hn-filters .uq-classes .chip { font-size: 12px; padding: 5px 12px; }
 .hn-sec { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; }
+.hn-drop + .hn-drop { margin-top: 12px; }
+#hn-list > .hn-sec:first-child { margin-top: 4px; }
 .hn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
 .hn-card { --cc: var(--line2); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--cc); transition: transform .15s, border-color .15s; }
 .hn-card:hover { transform: translateY(-2px); border-color: var(--cc); }
@@ -995,7 +1013,7 @@ button.cx-fl { cursor: pointer; } button.cx-fl:hover { border-color: var(--line2
 .k-spiritborn { --cc: var(--k-spiritborn) !important; }
 .k-paladin { --cc: var(--k-paladin) !important; }
 .k-warlock { --cc: var(--k-warlock) !important; }
-.hn-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 14px; padding: 14px 18px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 12%, var(--surface)); }
+.hn-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 12%, var(--surface)); }
 .hn-drop > div { flex: 1 1 320px; }
 .hn-drop h3 { color: var(--violet); }
 .hn-drop b { display: block; margin: 5px 0 2px; font-size: 16px; }
