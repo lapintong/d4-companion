@@ -38,6 +38,8 @@ installs it for you. With the portable version, it opens the download page.
 - **Events calendar**: a countdown to the end of the season (estimated until Blizzard announces the date), and live countdowns for World Boss, Helltide (base game and Nahantu / Skovos) and Legion, in your local time.
   Click the bell on a card to be warned 1 to 60 minutes before. Alerts keep working when the app is hidden in the tray.
   Turn on **Move the boxes** at the top right to put the boxes in your own order.
+- **Help box and user manual**: type a question in the top bar (or press F1) and the answer comes from the manual, with pictures and
+  short videos. The whole manual is in Settings. It works offline.
 - **Hot News**: Diablo IV videos of the last 6 days from the main YouTube channels in English and French, with a clickable
   picture and a summary taken from the author's description. Filter and sort them by class and category (bugs and exploits, farming, builds, news).
   Test realm videos are left out. Add your own channels with their @name or a link, and turn on **Move the boxes** to arrange the page. When Blizzard has announced Twitch Drops that are still running, they show at the top.
@@ -145,6 +147,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   l'Événement de Légion, à votre heure locale. Cliquez sur la cloche d'une carte pour être prévenu de 1 à 60 minutes avant.
   Les alertes continuent quand l'application est réduite dans la zone de notification.
   Activez **Déplacer les cadres** en haut à droite pour ranger les cadres dans l'ordre de votre choix.
+- **Aide et manuel d'utilisation** : tapez une question dans la barre du haut (ou appuyez sur F1), la réponse vient du manuel, avec des
+  images et de courtes vidéos. Le manuel complet est dans les Paramètres. Il fonctionne hors ligne.
 - **À la une** : les vidéos Diablo IV des 6 derniers jours des principales chaînes YouTube en anglais et en français, avec une image
   cliquable et un résumé tiré de la description de l'auteur. Filtrez-les et triez-les par classe et par catégorie (bugs et exploits, farm, builds,
   actus). Les vidéos sur le royaume public de test sont écartées. Ajoutez vos propres chaînes avec leur @nom ou un lien, et activez **Déplacer les cadres** pour organiser la page. Quand des drops Twitch annoncés par Blizzard sont en cours, ils s'affichent en haut.

@@ -1154,7 +1154,7 @@
   const offKey = () => `cx-off-${char.id}`;
   const readOff = () => { try { return JSON.parse(localStorage.getItem(offKey())) || []; } catch { return []; } };
   const bare = (t) => t.replace(/[x+]?#\s?%/g, '').replace(/^\s*:|\s*:\s*$/g, '').trim();
-  const kindName = (k) => { const w = [`+#% ${k} Damage`, `+#% Damage ${k}`, `x#% ${k} Damage Multiplier`, `x#% ${k} Damage`].map(B.wording).find((y) => y[0] !== y[1]); return w ? bare(L(w)) : k; };
+  const kindName = (k) => { const w = [`+#% ${k} Damage`, `+#% Damage ${k}`, `x#% ${k} Damage Multiplier`, `x#% ${k} Damage`].map(B.wording).find((y) => y[0].replace(/^\+/, 'x') !== y[1].replace(/^\+/, 'x')); return w ? bare(L(w)) : k; };
   /** What everything amounts to together, and how much each subtab weighs in it. */
   function weightCard(g, st) {
     const t = g.total, x = (n) => `x${num(B.round(n))}`;
@@ -1406,6 +1406,8 @@
     if (!c || D4Chars.mode() !== 'view') sub = 'chars'; // a capture or an edit of the character itself is open
     render();
   });
+  // the first character can open before this file is ready: draw it again, with its subtabs
+  if (D4Chars.char()) { shown = D4Chars.char().id; D4Chars.rearm(); }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
     if (t.dataset.tab === 'chars' && sub !== 'chars' && waiting) arm(waiting.kind, waiting.which, waiting.rest, waiting.done);
   }));

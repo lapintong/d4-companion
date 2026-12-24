@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Drawing of the game's screens, for the user manual</title>
+<!-- Simple drawings that show where things are in Diablo IV. Nothing here is a picture of the game. make-media.js calls draw(). -->
+<style>
+  :root { --h: 1vh; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; overflow: hidden; background: radial-gradient(120vh 90vh at 32% 45%, #2b2430, #131017 70%); color: #d9d2c6; font: calc(1.75 * var(--h))/1.45 Georgia, 'Times New Roman', serif; }
+  svg { display: block; }
+  .ground { position: fixed; inset: 0; opacity: .5; }
+  .note { position: fixed; left: calc(2 * var(--h)); bottom: calc(2 * var(--h)); padding: calc(.7 * var(--h)) calc(1.4 * var(--h)); border-radius: calc(1 * var(--h)); background: #0008; color: #a9a2b4; font: calc(1.7 * var(--h)) 'Segoe UI', system-ui, sans-serif; }
+  .panel { position: fixed; top: 0; right: 0; height: 100vh; width: calc(64.2 * var(--h)); background: linear-gradient(#211b1c, #151112); border-left: calc(.25 * var(--h)) solid #5c4a34; }
+  .panel h1 { position: absolute; left: calc(6 * var(--h)); top: calc(7 * var(--h)); margin: 0; font-size: calc(2.7 * var(--h)); letter-spacing: .08em; color: #f0e3c4; }
+  .panel h1 small { display: block; font-size: calc(1.6 * var(--h)); letter-spacing: 0; color: #a59778; font-weight: 400; }
+  .panel dl { position: absolute; left: calc(3 * var(--h)); top: calc(17 * var(--h)); width: calc(16.5 * var(--h)); margin: 0; font-size: calc(1.55 * var(--h)); }
+  .panel dl div { display: flex; justify-content: space-between; padding: calc(.85 * var(--h)) 0; border-bottom: 1px solid #ffffff14; }
+  .panel dd { margin: 0; color: #fff; }
+  .body { position: absolute; left: calc(29 * var(--h)); top: calc(8 * var(--h)); width: calc(26 * var(--h)); height: calc(44 * var(--h)); opacity: .5; }
+  .slot { position: absolute; width: calc(6.2 * var(--h)); height: calc(7.6 * var(--h)); transform: translate(-50%, -50%); border: calc(.22 * var(--h)) solid var(--c); border-radius: calc(.5 * var(--h)); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 34%, #17120f), #17120f); display: grid; place-items: center; }
+  .slot svg { width: 58%; height: 58%; color: color-mix(in srgb, var(--c) 70%, #fff); }
+  .slot.on { box-shadow: 0 0 0 calc(.35 * var(--h)) #fff; }
+  .bag { position: absolute; left: calc(3 * var(--h)); right: calc(3 * var(--h)); bottom: calc(5 * var(--h)); height: calc(29 * var(--h)); display: grid; grid-template-columns: repeat(11, 1fr); gap: calc(.5 * var(--h)); }
+  .bag i { border: 1px solid #ffffff14; background: #0005; border-radius: calc(.3 * var(--h)); }
+  .tip { position: fixed; width: calc(33.5 * var(--h)); padding: calc(2.2 * var(--h)); background: #2a2521; border: calc(.2 * var(--h)) solid #6a5438; color: #f1ede6; }
+  .tip b { display: block; color: #ff9330; font-weight: 400; font-size: calc(2.1 * var(--h)); text-transform: uppercase; }
+  .tip p { margin: calc(.55 * var(--h)) 0 0; } .tip .s { padding-left: calc(1.9 * var(--h)); position: relative; } .tip .s::before { content: "◆"; position: absolute; left: 0; font-size: .6em; top: .5em; color: #b9a27c; } .tip .g::before { content: "★"; color: #ffd98a; font-size: .85em; top: .1em; }
+  .win { position: fixed; background: linear-gradient(#221c1d, #151112); border: calc(.25 * var(--h)) solid #5c4a34; padding: calc(2.4 * var(--h)); }
+  .win h2 { margin: 0 0 calc(1 * var(--h)); text-align: center; font-size: calc(2.3 * var(--h)); color: #f0e3c4; font-weight: 400; letter-spacing: .05em; }
+  .rows div { display: flex; justify-content: space-between; padding: calc(.65 * var(--h)) calc(.4 * var(--h)); border-bottom: 1px solid #ffffff10; } .rows b { font-weight: 400; color: #fff; } .rows .t { color: #d3b06b; border: 0; }
+  .frame { position: fixed; border: calc(.4 * var(--h)) solid #e5383b; border-radius: calc(.6 * var(--h)); }
+  .num { position: absolute; left: calc(-1.8 * var(--h)); top: calc(-1.8 * var(--h)); width: calc(4.6 * var(--h)); height: calc(4.6 * var(--h)); border-radius: 50%; display: grid; place-items: center; background: #e5383b; color: #fff; font: 700 calc(2.6 * var(--h)) 'Segoe UI', system-ui, sans-serif; }
+  .key { position: fixed; padding: calc(1.2 * var(--h)) calc(2.6 * var(--h)); border-radius: calc(1.2 * var(--h)); background: #f5f2ea; color: #1a1620; font: 700 calc(3.6 * var(--h)) 'Segoe UI', system-ui, sans-serif; box-shadow: 0 calc(.8 * var(--h)) 0 #b9b2a3, 0 calc(2 * var(--h)) calc(4 * var(--h)) #000a; }
+  .key.down { transform: translateY(calc(.6 * var(--h))); box-shadow: 0 calc(.2 * var(--h)) 0 #b9b2a3, 0 0 0 calc(1 * var(--h)) #e5383b88; }
+  .cursor { position: fixed; width: calc(4.4 * var(--h)); height: calc(4.4 * var(--h)); filter: drop-shadow(0 2px 4px #000); z-index: 9; }
+  .pasted { position: fixed; box-shadow: 0 10px 40px #000a; z-index: 5; }
+  .flash { position: fixed; inset: 0; background: #fff; z-index: 8; }
+</style>
+<body></body>
+<script>
+  const W = () => innerWidth, H = () => innerHeight;
+  const SPOTS = { helm: [0.386, 0.183], chest: [0.386, 0.324], gloves: [0.386, 0.465], pants: [0.386, 0.606], boots: [0.386, 0.747], amulet: [0.911, 0.331], ring1: [0.911, 0.474], ring2: [0.911, 0.615], weapon: [0.392, 0.903], offhand: [0.904, 0.903] };
+  const COLORS = { helm: '#c06bff', chest: '#d9b98a', gloves: '#ff9330', pants: '#ff9330', boots: '#d9b98a', amulet: '#ff9330', ring1: '#d9b98a', ring2: '#5c564f', weapon: '#ff9330', offhand: '#5c564f' };
+  const D = { helm: 'M5 13a7 7 0 0 1 14 0v5h-4v-4H9v4H5z', chest: 'M6 4l3 2h6l3-2 2 5-3 1v10H7V10L4 9z', gloves: 'M7 20v-6L5 8l2-1 2 4V4h2v6h1V3h2v7h1V5h2v9l-1 6z', pants: 'M7 4h10l1 16h-4l-2-10-2 10H6z', boots: 'M7 4h5v9l6 4v3H7z', amulet: 'M6 4c0 7 12 7 12 0M12 11l3 4-3 5-3-5z', ring1: 'M12 9a5 5 0 1 0 .01 0M10 5h4l-2 4z', ring2: 'M12 9a5 5 0 1 0 .01 0M10 5h4l-2 4z', weapon: 'M6 20L17 7M15 4l5 5', offhand: 'M12 5a7 7 0 1 0 .01 0M9 12h6' };
+  const spotAt = (s) => [W() - 0.642 * H() + SPOTS[s][0] * 0.642 * H(), SPOTS[s][1] * 0.62 * H()];
+  const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`;
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const ground = () => `<svg class="ground" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g fill="#0d0b10"><path d="M0 620l180-90 150 60 210-120 190 110 240-70 260 130 370-60v320H0z"/><path d="M90 560l40-300 45 290zM640 500l55-360 50 350zM420 540l26-190 32 180z"/></g><g fill="none" stroke="#3b3142" stroke-width="3"><path d="M0 760q400-80 800 0t800-20M0 830q500-60 900 10t700-30"/></g></svg>`;
+  /** o: { scene, t: texts, hover, tip: [lines], frame, cursor: [x, y], key, down, flash, pasted: [{ src, x, y, w }] } */
+  function draw(o) {
+    const t = o.t, out = [ground()];
+    const charPanel = () => `<div class="panel"><h1>${esc(t.name)}<small>${esc(t.title)}</small></h1><dl>${t.stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <svg class="body" viewBox="0 0 100 170" fill="#4a3d44"><circle cx="50" cy="18" r="12"/><path d="M30 36h40l14 46-10 4-10-26v34l10 72H56l-6-58-6 58H26l10-72V60L26 86l-10-4z"/></svg>
+      ${Object.entries(SPOTS).map(([s, [x, y]]) => `<div class="slot${o.hover === s ? ' on' : ''}" style="--c:${COLORS[s]};left:${x * 100}%;top:${y * 62}%">${icon(D[s])}</div>`).join('')}
+      <div class="bag">${'<i></i>'.repeat(33)}</div></div>`;
+    if (['char', 'stats'].includes(o.scene)) out.push(charPanel());
+    if (o.tip) { const [x, y] = spotAt(o.hover); out.push(`<div class="tip" style="right:${W() - x + 0.045 * H()}px;top:${Math.max(0.03 * H(), y - 0.18 * H())}px"><b>${esc(o.tip[0])}</b>${o.tip.slice(1).map((l) => `<p class="${/^[★◆]/.test(l) ? (l[0] === '★' ? 's g' : 's') : ''}">${esc(l.replace(/^[★◆] /, ''))}</p>`).join('')}</div>`); }
+    if (o.scene === 'stats') out.push(`<div class="win rows" style="right:calc(66 * var(--h));top:calc(9 * var(--h));width:calc(33 * var(--h));height:calc(80 * var(--h));overflow:hidden;-webkit-mask:linear-gradient(#0000,#000 9%,#000 88%,#0000)">${t.rows.map(([k, v]) => `<div class="${v ? '' : 't'}"><span>${esc(k)}</span><b>${esc(v || '')}</b></div>`).join('')}</div>`);
+    if (o.scene === 'vendor') out.push(`<div class="win" style="left:calc(3 * var(--h));top:calc(4 * var(--h));width:calc(62 * var(--h));height:calc(90 * var(--h));text-align:center"><p style="margin:0;color:#a59778">${esc(t.vendor)}</p><h2>${esc(t.vendorName)}</h2><svg viewBox="0 0 100 46" style="width:70%;margin:0 auto" fill="#4a3d44"><circle cx="50" cy="13" r="9"/><path d="M24 46c2-18 12-22 26-22s24 4 26 22z"/></svg><p style="margin:calc(2 * var(--h)) 0 calc(.6 * var(--h))">${esc(t.stock)}</p><span style="display:inline-block;padding:calc(.6 * var(--h)) calc(3 * var(--h));background:#0009;border:1px solid #6a5438;font-size:calc(2.6 * var(--h));color:#fff">1:42:10</span><div class="bag" style="bottom:calc(4 * var(--h));height:calc(34 * var(--h));grid-template-columns:repeat(8,1fr)">${'<i></i>'.repeat(32)}</div></div>`);
+    if (o.scene === 'board') {
+      const N = 21, c = [], on = new Set();
+      for (let i = 0; i < N; i++) on.add(`10,${N - 1 - i}`);
+      for (let i = 4; i < 17; i++) on.add(`${i},8`);
+      for (let i = 3; i < 9; i++) on.add(`15,${i}`);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const edge = Math.abs(x - 10) + Math.abs(y - 10), gate = (x === 10 && (y === 0 || y === 20)) || (y === 10 && (x === 0 || x === 20));
+        if (!gate && !on.has(`${x},${y}`) && (edge > 13 || x === 0 || y === 0 || x === 20 || y === 20 || (x * 7 + y * 5) % 4 === 0)) continue;
+        const lit = on.has(`${x},${y}`), rare = (x === 15 && y === 3) || (x === 4 && y === 8), socket = x === 10 && y === 8;
+        c.push(`<rect x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="${socket ? 4 : 1.5}" fill="${gate ? '#8f7a55' : socket ? '#c0392b' : rare ? '#caa53a' : lit ? '#8a5a4a' : '#3a3236'}" stroke="${lit ? '#ffb199' : '#5a4e50'}" stroke-width="${lit ? 1 : .5}"/>`);
+      }
+      out.push(`<svg style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);height:86vh;width:86vh" viewBox="-6 -6 222 222"><rect x="-4" y="-4" width="218" height="218" fill="#1a1518" stroke="#6a5438" stroke-width="1.5"/>${c.join('')}</svg>`);
+    }
+    if (o.scene === 'skills') {
+      // the whole tree, about three screens high, and the three pictures
+      const row = (y, k) => { const s = []; for (let i = 0; i < k; i++) { const x = 100 + (i - (k - 1) / 2) * 44; s.push(`<path d="M100 ${y}L${x} ${y + 26}" stroke="#6a5438" stroke-width="1.5"/><rect x="${x - 9}" y="${y + 18}" width="18" height="18" rx="4" fill="${i % 2 ? '#3a3236' : '#8a3a3a'}" stroke="#a98d63"/><circle cx="${x - 13}" cy="${y + 46}" r="5" fill="${i % 2 ? '#2a2427' : '#c0563e'}" stroke="#7d6a4a"/><circle cx="${x + 13}" cy="${y + 46}" r="5" fill="#2a2427" stroke="#7d6a4a"/>`); } return `${s.join('')}<circle cx="100" cy="${y}" r="7" fill="#caa53a" stroke="#f0e3c4"/>`; };
+      const ys = [16, 82, 148, 214, 280, 346];
+      const cam = (n, y, dx) => `<g><rect x="${dx}" y="${y}" width="${200 - 2 * dx}" height="152" fill="#e5383b10" stroke="#e5383b" stroke-width="2.5" rx="3"/><circle cx="${n % 2 ? dx : 200 - dx}" cy="${y + 76}" r="13" fill="#e5383b"/><text x="${n % 2 ? dx : 200 - dx}" y="${y + 81.5}" text-anchor="middle" fill="#fff" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="16">${n}</text></g>`;
+      out.push(`<svg style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);height:96vh;width:72vh" viewBox="-20 -8 240 430"><rect x="0" y="0" width="200" height="414" rx="6" fill="#1a1518" stroke="#6a5438"/><path d="M100 16V346" stroke="#6a5438" stroke-width="3"/>${ys.map((y, i) => row(y, i % 2 ? 4 : 3)).join('')}${cam(1, 2, -8)}${cam(2, 131, -2)}${cam(3, 260, -8)}</svg>`);
+    }
+    if (o.frame) { const [x, y, w, h] = o.frame; out.push(`<div class="frame" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`); }
+    for (const p of o.pasted || []) out.push(`<img class="pasted" src="${p.src}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px">`);
+    if (o.key) out.push(`<div class="key${o.down ? ' down' : ''}" style="left:calc(8 * var(--h));top:calc(8 * var(--h))">${o.key}</div>`);
+    if (o.cursor) out.push(`<svg class="cursor" style="left:${o.cursor[0]}px;top:${o.cursor[1]}px" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1 4 7-3 1.500-4-7-5 5z" fill="#fff" stroke="#000" stroke-width="1.300"/></svg>`);
+    if (o.flash) out.push(`<div class="flash" style="opacity:${o.flash}"></div>`);
+    if (!o.bare) out.push(`<div class="note">${esc(t.drawing)}</div>`);
+    document.body.innerHTML = out.join('');
+    return o.hover ? spotAt(o.hover) : null;
+  }
+</script>

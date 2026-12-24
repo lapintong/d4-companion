@@ -60,6 +60,7 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 | Refresh website data (Settings) | `src/renderer/refresh.js` (runs it, shows the result, thank-you section), `src/refparse.js` (readers for each site), `src/refsources.js` (the only addresses it may open), `src/refdata.js` (checks the saved copy, puts it in place of the shipped data). The copy is `reference-data.json` in the user data folder |
 | Reference build | `src/renderer/reference.js` (one per class, kept in localStorage `d4.refBuild`, read again after a day), `src/refbuild.js` (full reading of a guide: tree, boards, glyphs, mercenaries, gems for each variant; `D4B_TREES` runs in the hidden window on D4Builds; Icy Veins comes from its planner's `/api/d4-builds/<id>`), `src/refcompare.js` (score, `flags`: differences part by part, `report`: what to change, ordered by score points + 10 per doubling of the estimated damage). The seasonal tree is shown but never scored: check each season whether its nodes give power. A copy made with another season's trees is dropped (`sig`). Guides count Paragon rows and columns from 1, before the board is turned |
 | Refresh test | `npx electron test/e2e/refresh.js <data folder> [pages folder]`: presses the real button on the live sites, checks that characters and settings are unchanged, writes `result.json` |
+| User manual and help box | `src/manual.js`: every text, in both languages, with its own rules at the top. `src/manualsearch.js`: the offline search (accents, word endings, synonyms, typing mistakes). `src/renderer/manual.js`: the box of the top bar (F1) and the manual in Settings. Pictures and videos: `src/renderer/manual/en` and `fr`, made by `build/manual/make-media.js` in the real app |
 | Updates | `src/updater.js` |
 
 Event anchors, in UTC: World Boss 2026-10-24 14:30, Legion 2026-10-24 19:55, Helltide on the hour, Nahantu / Skovos Helltide at
@@ -70,6 +71,17 @@ Set `D4_REF_DEBUG=<folder>` to save the pages that the website data refresh read
 
 User data is in `%APPDATA%\D4 Companion`: `settings.json`, `unique-stats.json` (Wowhead stats, refreshed weekly) and
 `characters/`. Settings from the older "D4 Event Tracker" name are carried over on first launch.
+
+## User manual
+
+When a feature changes, change its item in `src/manual.js` and take its pictures again, in both languages:
+
+```
+npx electron build/manual/make-media.js en gear overlay   # only these; without names, all of them
+npx electron build/manual/make-media.js fr gear overlay
+```
+
+ffmpeg is needed. The character (`build/manual/sample.js`) is invented and the game screens are drawings (`build/manual/game.html`): this repository is public, so no screenshot of a real player goes in. `test/manual.test.js` fails when a text lacks a language, a label or a link no longer exists, a picture is missing or left over, or a typical question no longer finds its answer.
 
 ## Refresh each season or patch
 
