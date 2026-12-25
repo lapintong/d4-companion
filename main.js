@@ -12,19 +12,17 @@ const I18n = require('./src/i18n.js');
 const TT = require('./src/tooltips.js');
 const Timers = require('./src/timers.js');
 const Order = require('./src/order.js');
-const VendorRead = require('./src/vendorread.js');
 const OCR = require('./src/ocr.js');
-const GearCapture = require('./src/gearcapture.js');
-const TreeCapture = require('./src/treecapture.js');
 const CharStore = require('./src/charstore.js');
-const SheetCapture = require('./src/sheetcapture.js');
-const CharExport = require('./src/charexport.js');
 const Overlay = require('./src/overlay.js');
 const RefSources = require('./src/refsources.js');
 const HotNews = require('./src/hotnews.js');
 const RefData = require('./src/refdata.js');
 const { D4B_READ } = require('./src/refparse.js');
-const { D4B_TREES } = require('./src/refbuild.js');
+// What reads the game's pictures holds the game's data, several MB: loaded at the first capture (require keeps it after that)
+const later = (file) => () => require(file);
+const VendorRead = later('./src/vendorread.js'), GearCapture = later('./src/gearcapture.js'), TreeCapture = later('./src/treecapture.js');
+const SheetCapture = later('./src/sheetcapture.js'), CharExport = later('./src/charexport.js'), RefBuild = later('./src/refbuild.js');
 const REF_MODULES = { TL: require('./src/tierlist.js'), L: require('./src/lootfilter-data.js'), PN: require('./src/patchnotes.js'), U: require('./src/uniques.js') };
 let UNIQUE_IDS = new Set(REF_MODULES.U.ITEMS.map((it) => it.id));
 
@@ -74,6 +72,7 @@ let settingsFile;
 let settings = clone(DEFAULTS);
 let saveTimer = null;
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -136,6 +135,8 @@ function send(channel, payload) {
 // What Windows draws around the page: background before the first paint, window buttons. Same colours as src/renderer/styles.css
 const FRAME = { dark: { bg: '#0a0a0f', bar: '#0a0a0f', symbols: '#cfcad8' }, light: { bg: '#f1eff6', bar: '#f1eff6', symbols: '#3a3448' } };
 const titleBar = () => ({ color: FRAME[settings.theme].bar, symbolColor: FRAME[settings.theme].symbols, height: 40 });
+// known to every page before its first paint: the theme, so that light mode never flashes dark, and the PC's language for dates
+const pageArgs = () => [`--d4-theme=${settings.theme}`, `--d4-locale=${I18n.setSystem(app.getPreferredSystemLanguages()[0]) || ''}`];
 let shownTheme = null;
 function applyTheme() {
   if (settings.theme === shownTheme) return;
@@ -167,7 +168,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      additionalArguments: [`--d4-theme=${settings.theme}`], // known before the first paint, so light mode never flashes dark
+      additionalArguments: pageArgs(),
       backgroundThrottling: false, // keep timers + sounds accurate while hidden in the tray
     },
   });
@@ -182,6 +183,8 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
   win.once('ready-to-show', () => win.show());
+  // out of sight, the page stops drawing (it can't tell by itself: its timers are kept running)
+  for (const ev of ['show', 'hide', 'minimize', 'restore', 'maximize', 'enter-full-screen', 'focus']) win.on(ev, () => send('win:seen', win.isVisible() && !win.isMinimized()));
   win.on('close', (e) => {
     if (!quitting && settings.closeToTray && tray) { e.preventDefault(); win.hide(); }
   });
@@ -218,15 +221,28 @@ function showWindow() {
 // ---------------------------------------------------------------------------------------
 // Settings patches + side effects
 // ---------------------------------------------------------------------------------------
+const lastSeen = {};
+function changed(what, ...values) {
+  const now = JSON.stringify(values);
+  if (lastSeen[what] === now) return false;
+  lastSeen[what] = now;
+  return true;
+}
+let hotkeyErrors = {}; // of the last time they were set
+function applyPit() {
+  if (changed('hotkeys', settings.pit.hotkeysEnabled, settings.pit.hotkeys)) hotkeyErrors = applyHotkeys();
+  if (changed('detection', settings.pit.autoDetect, settings.pit.region, settings.pit.signature)) restartDetection();
+}
+
 function applyPatch(patch) {
   merge(settings, patch);
   clampSettings();
   countUnlock();
   applyTheme();
   if (win && !win.isDestroyed()) win.setAlwaysOnTop(!!settings.alwaysOnTop);
-  if (tray && tray.rebuild) tray.rebuild();
-  const hotkeyErrors = applyHotkeys();
-  restartDetection();
+  // the menu, the hotkeys and the detection only start again when what they depend on changed
+  if (tray && tray.rebuild && changed('tray', settings.language, settings.alwaysOnTop)) tray.rebuild();
+  applyPit();
   saveSoon();
   send('settings:changed', settings);
   if (overlay) overlay.settings(settings);
@@ -348,7 +364,7 @@ function timerAlerts(now) {
 }
 
 function fmtClock(ts) {
-  return new Date(ts).toLocaleTimeString(I18n.locale(settings.language), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
+  return I18n.dateFormat(settings.language, { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 }).format(ts);
 }
 
 function notify(payload) {
@@ -374,17 +390,15 @@ let hits = 0;
 let misses = 0;
 let lastCapture = null; // used by the calibration dialog
 
-async function captureScreen() {
-  const d = screen.getPrimaryDisplay();
-  const height = Math.round(CAP_W * (d.size.height / d.size.width));
-  const sources = await desktopCapturer.getSources({
-    types: ['screen'],
-    thumbnailSize: { width: CAP_W, height },
-  });
+/** Picture of a whole display, `width` pixels wide (its real size when missing). Null when Windows gives nothing. */
+async function captureDisplay(d, width) {
+  const scale = width ? width / d.size.width : d.scaleFactor || 1;
+  const thumbnailSize = { width: Math.round(d.size.width * scale), height: Math.round(d.size.height * scale) };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
   const src = sources.find((s) => s.display_id === String(d.id)) || sources[0];
-  if (!src || src.thumbnail.isEmpty()) return null;
-  return src.thumbnail;
+  return src && !src.thumbnail.isEmpty() ? src.thumbnail : null;
 }
+const captureScreen = () => captureDisplay(screen.getPrimaryDisplay(), CAP_W);
 
 function cropNormalised(img, r) {
   const { width, height } = img.getSize();
@@ -453,7 +467,7 @@ function restartDetection() {
 // Calibration: minimise, give the user 5 s to bring the game forward, grab a screenshot.
 ipcMain.handle('pit:calibrate:start', async () => {
   if (win) win.minimize();
-  await new Promise((r) => setTimeout(r, 5000));
+  await sleep(5000);
   let img = null;
   try { img = await captureScreen(); } catch (e) { console.error(e); }
   showWindow();
@@ -495,22 +509,16 @@ async function captureVendor() {
   let img = null;
   try {
     const d = screen.getPrimaryDisplay();
-    const scale = d.scaleFactor || 1;
-    let width = Math.round(d.size.width * scale);
-    let height = Math.round(d.size.height * scale);
-    if (width > 2560) { height = Math.round(height * 2560 / width); width = 2560; } // enough for OCR
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
-    const src = sources.find((s) => s.display_id === String(d.id)) || sources[0];
-    if (src && !src.thumbnail.isEmpty()) img = src.thumbnail;
+    img = await captureDisplay(d, Math.min(2560, Math.round(d.size.width * (d.scaleFactor || 1)))); // enough for OCR
   } catch (e) { console.error(e); }
   if (!img) return { error: tr('calib.err.capture') };
   const at = Date.now();
   try {
-    const res = await VendorRead.read(img, path.join(app.getPath('userData'), 'ocr-cache'));
+    const res = await VendorRead().read(img, path.join(app.getPath('userData'), 'ocr-cache'));
     return { ...res, at };
   } catch (e) {
     console.error('OCR failed', e);
-    return { error: tr('vt.err.ocr'), image: VendorRead.preview(img), at };
+    return { error: tr('vt.err.ocr'), image: VendorRead().preview(img), at };
   }
 }
 
@@ -544,7 +552,7 @@ ipcMain.handle('vendor:cancel', () => { stopVendorWait(); return true; });
 ipcMain.handle('vendor:capture', async () => {
   stopVendorWait();
   if (win) win.minimize();
-  await new Promise((r) => setTimeout(r, 5000));
+  await sleep(5000);
   const res = await captureVendor();
   showWindow();
   return res;
@@ -567,15 +575,11 @@ const chars = () => (charStore = charStore || CharStore.open(path.join(app.getPa
 async function captureGame(display) {
   const at = screen.getCursorScreenPoint();
   const d = display || screen.getDisplayNearestPoint(at);
-  const scale = d.scaleFactor || 1;
-  const width = Math.round(d.size.width * scale);
-  const height = Math.round(d.size.height * scale);
-  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } });
-  const src = sources.find((s) => s.display_id === String(d.id)) || sources[0];
-  if (!src || src.thumbnail.isEmpty()) return null;
-  const s = src.thumbnail.getSize();
+  const img = await captureDisplay(d);
+  if (!img) return null;
+  const s = img.getSize();
   const cursor = { x: ((at.x - d.bounds.x) / d.bounds.width) * s.width, y: ((at.y - d.bounds.y) / d.bounds.height) * s.height };
-  return { img: src.thumbnail, cursor };
+  return { img, cursor };
 }
 
 // which: the class or the mercenary whose tree or boards are on screen
@@ -587,11 +591,11 @@ async function captureChar(kind, onShot, rest, which, area, display) {
   if (onShot) onShot(); // the picture is taken: the player can move the mouse again
   try {
     const cache = path.join(app.getPath('userData'), 'ocr-cache');
-    if (kind === 'board') return { kind, ...TreeCapture.readBoard(shot.img, which, area) };
-    if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture.readTree(shot.img, kind, which, cache, area)) };
-    if (kind === 'stats') return { kind, ...(await SheetCapture.readSheet(shot.img, cache, area)) };
-    if (kind === 'talisman') return { kind, ...GearCapture.readTalisman(shot.img, area) };
-    const res = kind === 'char' ? await GearCapture.readCharacter(shot.img, cache, area) : await GearCapture.readItem(shot.img, shot.cursor, cache, rest ? lastTip : null, area);
+    if (kind === 'board') return { kind, ...TreeCapture().readBoard(shot.img, which, area) };
+    if (['skills', 'merc', 'season'].includes(kind)) return { kind, ...(await TreeCapture().readTree(shot.img, kind, which, cache, area)) };
+    if (kind === 'stats') return { kind, ...(await SheetCapture().readSheet(shot.img, cache, area)) };
+    if (kind === 'talisman') return { kind, ...GearCapture().readTalisman(shot.img, area) };
+    const res = kind === 'char' ? await GearCapture().readCharacter(shot.img, cache, area) : await GearCapture().readItem(shot.img, shot.cursor, cache, rest ? lastTip : null, area);
     if (kind !== 'char' && res.item && !rest) lastTip = { item: res.item, at: res.at };
     return { kind, ...res };
   } catch (e) {
@@ -642,7 +646,7 @@ ipcMain.handle('chars:capture', async (_e, kind, rest, which) => {
   try {
     stopCharWait();
     if (win) win.minimize();
-    await new Promise((r) => setTimeout(r, 5000));
+    await sleep(5000);
     return await captureChar(charKind(kind), () => showWindow(), !!rest, which);
   } finally { charBusy = false; showWindow(); }
 });
@@ -676,12 +680,12 @@ ipcMain.handle('chars:readBoard', (_e, id, slot, board) => {
     const c = chars().get(id), key = `board-${Number(slot)}`;
     const shot = ((c.shots || {})[key] || []).slice(-1)[0];
     if (!shot) return { found: false };
-    return TreeCapture.readBoardAs(nativeImage.createFromPath(chars().file(id, `shot-${key}-${shot.n}`)), c.cls, String(board), shot.map);
+    return TreeCapture().readBoardAs(nativeImage.createFromPath(chars().file(id, `shot-${key}-${shot.n}`)), c.cls, String(board), shot.map);
   } catch (e) { console.error('board not read again', e); return { found: false }; }
 });
 ipcMain.handle('chars:saveTalisman', changing((c) => c.id, () => 'charms', (id, image) => chars().saveTalisman(id, image)));
 ipcMain.handle('chars:remove', changing((_r, args) => args[0], () => 'chars', (id) => chars().remove(id)));
-ipcMain.handle('chars:sites', () => CharExport.SITES);
+ipcMain.handle('chars:sites', () => CharExport().SITES);
 
 overlay = Overlay.create({
   settings: () => settings,
@@ -697,6 +701,7 @@ overlay = Overlay.create({
   freeKey: () => { stopVendorWait(); stopCharWait(); },
   hotkeys: applyHotkeys,
   mainWindow: () => win,
+  pageArgs,
   toMain: send,
 });
 
@@ -713,7 +718,7 @@ async function webGuide(className) {
 
 // Writes the site's file(s) under Downloads, then opens the site in the default browser.
 ipcMain.handle('chars:export', async (_e, id, siteId) => {
-  const site = CharExport.SITES.find((s) => s.id === siteId);
+  const site = CharExport().SITES.find((s) => s.id === siteId);
   if (!site) return { error: tr('ch.err.export') };
   try {
     const c = chars().get(id);
@@ -728,16 +733,16 @@ ipcMain.handle('chars:export', async (_e, id, siteId) => {
       // only this export's own pictures from an earlier run are replaced
       for (const f of fs.readdirSync(target)) if (/^\d\d-[a-z0-9]+\.jpg$/.test(f)) fs.rmSync(path.join(target, f));
       let n = 0;
-      for (const slot of CharExport.slotsOf(c)) {
+      for (const slot of CharExport().slotsOf(c)) {
         const from = chars().file(id, `item-${slot}`);
         if (fs.existsSync(from)) fs.copyFileSync(from, path.join(target, `${String(++n).padStart(2, '0')}-${slot}.jpg`));
       }
       if (!n) return { error: tr('ch.err.noShots') };
     } else {
       let text;
-      if (site.id === 'd4cweb') text = CharExport.d4cweb(c, chars().pictures(id).items, await webGuide(CharExport.CLASS_NAME[c.cls]));
-      else if (site.id === 'dmgcalc') text = CharExport.dmgcalc(c);
-      else text = CharExport.sheet(c);
+      if (site.id === 'd4cweb') text = CharExport().d4cweb(c, chars().pictures(id).items, await webGuide(CharExport().CLASS_NAME[c.cls]));
+      else if (site.id === 'dmgcalc') text = CharExport().dmgcalc(c);
+      else text = CharExport().sheet(c);
       target = path.join(dir, `${base}.${site.mode === 'sheet' ? 'txt' : 'json'}`);
       fs.writeFileSync(target, text);
       if (site.mode === 'paste') { clipboard.writeText(text); copied = true; }
@@ -866,9 +871,6 @@ ipcMain.handle('update:openPage', () => {
 });
 
 // ---------------------------------------------------------------------------------------
-// IPC
-// ---------------------------------------------------------------------------------------
-// ---------------------------------------------------------------------------------------
 // Unique item stats (Unique Locator pop-up): fetched from Wowhead once, then cached on disk
 // ---------------------------------------------------------------------------------------
 let statsCache = null; // { 'fr:224074': { at, stats } }
@@ -989,7 +991,7 @@ async function display(url, full) {
       const data = await Promise.race([late, (async () => {
         await w.loadURL(url);
         const read = await w.webContents.executeJavaScript(D4B_READ);
-        if (read && full) read.trees = await w.webContents.executeJavaScript(D4B_TREES);
+        if (read && full) read.trees = await w.webContents.executeJavaScript(RefBuild().D4B_TREES);
         return read;
       })()]);
       refDebug(url, JSON.stringify(data));
@@ -1202,8 +1204,7 @@ if (!app.requestSingleInstanceLock()) {
     clampSettings();
     createWindow();
     createTray();
-    applyHotkeys();
-    restartDetection();
+    applyPit();
     setInterval(alertLoop, 1000);
     setTimeout(startupUpdateCheck, 8000);
     setTimeout(countUnlock, 8000);

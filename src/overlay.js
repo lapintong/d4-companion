@@ -14,7 +14,9 @@
 const os = require('os');
 const path = require('path');
 const { BaseWindow, BrowserWindow, ipcMain, screen, globalShortcut } = require('electron');
-const Targets = require('./capturetargets.js');
+
+// read at the first capture: it brings the whole game data with it
+const targets = () => require('./capturetargets.js');
 
 const BASE = { width: 340, height: 460 }; // size at 100%
 const MIN = { width: 250, height: 200 };
@@ -29,7 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * ctx: { settings(), saveSettings(), character(id), capture(kind, { rest, which, area, display }), busy(fn),
- *        key, freeKey(), hotkeys(), mainWindow(), toMain(channel, payload), text(key) }
+ *        key, freeKey(), hotkeys(), mainWindow(), pageArgs(), toMain(channel, payload), text(key) }
  */
 function create(ctx) {
   let win = null; // the overlay
@@ -54,7 +56,7 @@ function create(ctx) {
   function make(page, bounds, clear) {
     const w = above(new BrowserWindow({
       ...COMMON, ...bounds, ...(clear ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: SOLID }),
-      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, additionalArguments: ctx.pageArgs() },
     }));
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     w.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -113,7 +115,7 @@ function create(ctx) {
   // ---- the area selector ----
   function pick(t) {
     const c = charId && ctx.character(charId);
-    const known = c && t && Targets.find(c, String(t.id));
+    const known = c && t && targets().find(c, String(t.id));
     if (!known || taking || !alive(win)) return false;
     closeArea();
     target = { ...known, rest: !!t.rest, label: String(t.label || '').slice(0, 80) };
@@ -122,14 +124,14 @@ function create(ctx) {
     const main = ctx.mainWindow();
     if (alive(main) && main.isVisible() && !main.isMinimized() && screen.getDisplayMatching(main.getBounds()).id === display.id) main.minimize();
     win.hide();
-    area = { display, box: Targets.cleanArea(conf().areas[known.kind]) || usual(known.kind, display), lines: [], edit: null, height: 0 };
+    area = { display, box: targets().cleanArea(conf().areas[known.kind]) || usual(known.kind, display), lines: [], edit: null, height: 0 };
     const mine = area;
     holdKey();
     area.panel = make('area.html', { x: display.bounds.x, y: display.bounds.y, width: PANEL, height: 260 });
     area.panel.on('closed', () => { if (area === mine) closeArea(); });
     return true;
   }
-  const usual = (kind, { bounds: b }) => Targets.area(kind, b.width / b.height);
+  const usual = (kind, { bounds: b }) => targets().area(kind, b.width / b.height);
 
   // the panel and the lines, around the area
   function lay() {
@@ -245,7 +247,7 @@ function create(ctx) {
   const inArea = (e) => !!area && (from(area.panel, e) || from(area.edit, e));
   ipcMain.handle('area:info', (e) => inArea(e) && { label: target.label, kind: target.kind, rest: target.rest, hover: HOVER.includes(target.kind), seconds: COUNTDOWN, key: area.key ? ctx.key : null, area: area.box, usual: usual(target.kind, area.display) });
   ipcMain.on('area:height', (e, h) => { if (area && from(area.panel, e) && Number.isFinite(h)) { area.height = clamp(Math.ceil(h), 80, 700); lay(); } });
-  ipcMain.on('area:box', (e, r) => { const box = Targets.cleanArea(r); if (inArea(e) && box && !taking) { area.box = box; lay(); } });
+  ipcMain.on('area:box', (e, r) => { const box = targets().cleanArea(r); if (inArea(e) && box && !taking) { area.box = box; lay(); } });
   ipcMain.on('area:edit', (e) => { if (inArea(e)) edit(); });
   ipcMain.on('area:done', (e) => { if (inArea(e) && !taking) { endEdit(); lay(); } });
   ipcMain.on('area:capture', (e) => { if (inArea(e)) take(); });

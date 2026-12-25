@@ -456,7 +456,6 @@
       'ch.itemGo': 'Capture: {slot}',
       'ch.skip': 'Skip this piece',
       'ch.finish': 'Finish later',
-      'ch.showChar': 'See the character',
       'ch.backToGame': 'After I confirm a piece, go straight back to the game for the next one',
       'ch.reading': 'Reading the picture…',
       'ch.captured': '{slot} captured',
@@ -647,9 +646,7 @@
       'cx.clearSure': 'Really clear?',
       'cx.more': 'Capture another part',
       'cx.simHint': 'Click to add a point, right-click to remove one. Hover to read the effect.',
-      'cx.part': '{p}% of the tree has been seen. Scroll the tree in the game, then capture another part to complete it.',
       'cx.unsure': 'Rank not read, check it: {list}',
-      'cx.check': 'Your picture, to check the choices.',
       'cx.sk.title': 'Capture your skill tree',
       'cx.sk.1': 'In Diablo IV, open your skill tree and leave the zoom as it is. The tree is taller than the screen: start at the top.',
       'cx.sk.2': 'Keep the mouse away from the choices, so that no details window covers them.',
@@ -832,7 +829,6 @@
       'cx.pa.points': '{n} points on this board. Click a tile to correct it, hover to read it.',
       'cx.pa.turn': 'Turn',
       'cx.pa.drop': 'Remove',
-      'cx.pa.check': 'Your picture, to check the tiles.',
       'cx.pa.k.n': 'Normal node',
       'cx.pa.k.m': 'Magic node',
       'cx.pa.k.r': 'Rare node',
@@ -1819,7 +1815,6 @@
       'ch.itemGo': 'Capturer : {slot}',
       'ch.skip': 'Passer cette pièce',
       'ch.finish': 'Terminer plus tard',
-      'ch.showChar': 'Voir le personnage',
       'ch.backToGame': 'Après confirmation d\'une pièce, revenir directement au jeu pour la suivante',
       'ch.reading': 'Lecture de l\'image…',
       'ch.captured': '{slot} : pièce capturée',
@@ -2010,9 +2005,7 @@
       'cx.clearSure': 'Vraiment effacer ?',
       'cx.more': 'Capturer une autre partie',
       'cx.simHint': 'Cliquez pour ajouter un point, clic droit pour en retirer un. Survolez pour lire l’effet.',
-      'cx.part': '{p}% de l’arbre a été vu. Faites défiler l’arbre en jeu, puis capturez une autre partie pour le compléter.',
       'cx.unsure': 'Rang non lu, à vérifier : {list}',
-      'cx.check': 'Votre image, pour vérifier les choix.',
       'cx.sk.title': 'Capturez votre arbre de compétences',
       'cx.sk.1': 'Dans Diablo IV, ouvrez votre arbre de compétences et ne changez pas le zoom. L’arbre est plus haut que l’écran : commencez par le haut.',
       'cx.sk.2': 'Éloignez la souris des choix, pour qu’aucune fenêtre de détails ne les recouvre.',
@@ -2195,7 +2188,6 @@
       'cx.pa.points': '{n} points sur ce plateau. Cliquez une case pour la corriger, survolez-la pour la lire.',
       'cx.pa.turn': 'Pivoter',
       'cx.pa.drop': 'Retirer',
-      'cx.pa.check': 'Votre image, pour vérifier les cases.',
       'cx.pa.k.n': 'Nœud normal',
       'cx.pa.k.m': 'Nœud magique',
       'cx.pa.k.r': 'Nœud rare',
@@ -2746,6 +2738,12 @@
 
   const norm = (lang) => (LANGS[lang] ? lang : 'en');
 
+  // The language of the PC, for dates in English. The app only ships Chromium's English and French, so Chromium can't tell by itself:
+  // main.js finds it, and preload.js gives it to the pages.
+  let pc = null;
+  const system = () => pc || (typeof window !== 'undefined' && window.d4 && window.d4.locale) || undefined;
+  function setSystem(tag) { try { [pc = null] = Intl.getCanonicalLocales(tag || []); } catch { pc = null; } return pc; }
+
   function t(lang, key, vars) {
     const dict = STRINGS[norm(lang)];
     let s = key in dict ? dict[key] : (key in STRINGS.en ? STRINGS.en[key] : key);
@@ -2759,7 +2757,17 @@
     return LANGS[base] ? base : 'en';
   }
 
-  const locale = (lang) => LANGS[norm(lang)].locale;
+  const locale = (lang) => LANGS[norm(lang)].locale || system();
 
-  return { LANGS, STRINGS, t, fromLocale, locale, norm };
+  // Making a date format is slow and the clocks need one every second: each is made once, and again if the PC changes time zone.
+  let formats = new Map(), zone = null;
+  function dateFormat(lang, opts) {
+    const now = new Date().getTimezoneOffset();
+    if (now !== zone) { zone = now; formats = new Map(); }
+    const key = locale(lang) + JSON.stringify(opts);
+    if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat(locale(lang), opts));
+    return formats.get(key);
+  }
+
+  return { LANGS, STRINGS, t, fromLocale, locale, setSystem, dateFormat, norm };
 });

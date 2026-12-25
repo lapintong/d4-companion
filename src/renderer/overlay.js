@@ -1,10 +1,11 @@
-/* global D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Sheet, D4Targets, D4Schedule, D4TimerRows */
+/* global D4Dom, D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Sheet, D4Targets, D4Schedule, D4TimerRows */
 // Capture overlay: stays above the game, asks what to capture, shows what was read and saves it to its character.
 // A second tab shows the timers of the Events calendar.
 (() => {
   'use strict';
   const api = window.d4;
   const R = D4ItemRead, Db = D4TreeDb, B = D4Build, Targets = D4Targets;
+  const { el, put } = D4Dom;
   const $ = (s) => document.querySelector(s);
   const main = $('#ov-main'), box = $('#ov');
 
@@ -20,18 +21,6 @@
   const T = (k, v) => D4I18n.t(lang, k, v);
   const L = (t) => (Array.isArray(t) ? t[lang === 'fr' ? 1 : 0] || t[0] : t || '');
   const nf = (n) => Number(n).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US');
-  function el(tag, props = {}, ...kids) {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (v == null || v === false) continue;
-      if (k === 'class') e.className = v;
-      else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
-      else if (k in e) e[k] = v;
-      else e.setAttribute(k, v);
-    }
-    e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
-    return e;
-  }
   const btn = (cls, text, click) => el('button', { class: `btn ${cls}`, type: 'button', on: { click } }, text);
   const warn = (text, ...more) => el('div', { class: 'ch-warn' }, el('span', {}, text), more);
 
@@ -80,12 +69,11 @@
     clearTimeout(clock);
     if (tab !== 'timers' || look.folded) return;
     const now = Date.now();
-    const time = new Intl.DateTimeFormat(D4I18n.locale(lang), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
-    const set = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+    const time = D4I18n.dateFormat(lang, { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
     for (const r of D4TimerRows.rows(settings, now)) {
       const l = lines.get(r.id);
-      set(l.left, D4Schedule.formatCountdown(r.left));
-      set(l.sub, [r.state === 'done' ? `${T(r.stateKey)} ${time.format(r.at)}` : [r.stateKey && T(r.stateKey), `${T(r.atKey)} ${time.format(r.at)}`], r.place].flat().filter(Boolean).join(' · '));
+      put(l.left, D4Schedule.formatCountdown(r.left));
+      put(l.sub, [r.state === 'done' ? `${T(r.stateKey)} ${time.format(r.at)}` : [r.stateKey && T(r.stateKey), `${T(r.atKey)} ${time.format(r.at)}`], r.place].flat().filter(Boolean).join(' · '));
       if (l.box.dataset.state !== r.state) l.box.dataset.state = r.state;
     }
     clock = setTimeout(tick, 1000 - (Date.now() % 1000));

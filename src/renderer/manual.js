@@ -1,26 +1,15 @@
-/* global D4App, D4I18n, D4Manual, D4ManualSearch */
+/* global D4App, D4Dom, D4I18n, D4Manual, D4ManualSearch */
 // Help box of the top bar, and the user manual inside Settings. Both show the items of src/manual.js.
 (() => {
   'use strict';
   const { T, lang, openTab } = D4App;
+  const { el } = D4Dom;
   const M = D4Manual;
-  const Search = D4ManualSearch.make((l, key) => D4I18n.t(l, key));
+  let index = null; // made at the first question
+  const search = (...a) => (index = index || D4ManualSearch.make((l, key) => D4I18n.t(l, key))).search(...a);
   const $ = (sel, root = document) => root.querySelector(sel);
   const n = () => (lang() === 'fr' ? 1 : 0);
   const file = (name) => `manual/${n() ? 'fr' : 'en'}/${name}`;
-
-  function el(tag, props = {}, ...kids) {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (v == null || v === false) continue;
-      if (k === 'class') e.className = v;
-      else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
-      else if (k in e) e[k] = v;
-      else e.setAttribute(k, v);
-    }
-    e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
-    return e;
-  }
 
   // ---- an item of the manual, as page elements ----
   function rich(pair) { // the marks are explained at the top of src/manual.js
@@ -95,7 +84,7 @@
   }
   /** first: the item to show before the others */
   function ask(first) {
-    found = Search.search(field.value, lang()).map((r) => r.item);
+    found = search(field.value, lang()).map((r) => r.item);
     if (first) found = [first, ...found.filter((x) => x !== first)];
     at = 0;
     if (isOpen()) render(); else open();
@@ -145,7 +134,7 @@
     const showFound = () => {
       const text = find.value.trim();
       if (!text) { showChapter(); return; }
-      const res = Search.search(find.value, lang(), 10);
+      const res = search(find.value, lang(), 10);
       article.replaceChildren(el('h2', {}, T('mn.found', { text })), res.length ? el('div', { class: 'card-plain mn-found' }, res.map(({ item }) => row(item, () => go(item.chapter.id, item)))) : el('p', { class: 'hint' }, T('hb.none', { text })));
       tab.scrollTop = 0;
     };

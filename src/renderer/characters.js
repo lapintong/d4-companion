@@ -1,10 +1,11 @@
-/* global D4App, D4Reorder, D4Targets, D4Sheet, D4Build, D4ItemRead, D4ItemDb, D4Uniques */
+/* global D4App, D4Dom, D4Reorder, D4Targets, D4Sheet, D4Build, D4ItemRead, D4ItemDb, D4Uniques */
 // Characters import tab: guided capture of a character and its gear, character view, totals and export.
 (() => {
   'use strict';
   const R = D4ItemRead, Sheet = D4Sheet;
   const api = window.d4;
   const { T, toast, chime, statText, lang, openTab } = D4App;
+  const { el, tip } = D4Dom;
   const $ = (sel, root = document) => root.querySelector(sel);
   const main = $('#ch-main');
   const pop = $('#ch-pop');
@@ -35,18 +36,6 @@
   let overlayFor = null; // id of the character whose capture overlay is open
 
   // ---- small helpers ----
-  function el(tag, props = {}, ...kids) {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) {
-      if (v == null || v === false) continue;
-      if (k === 'class') e.className = v;
-      else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
-      else if (k in e && k !== 'list') e[k] = v;
-      else e.setAttribute(k, v);
-    }
-    e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
-    return e;
-  }
   const btn = (cls, text, click, props) => el('button', { class: `btn ${cls}`, type: 'button', on: { click }, ...props }, text);
   const slots = () => R.slotsFor(char && char.cls);
   const slotName = (s) => T(`ch.s.${s}`);
@@ -585,23 +574,8 @@
   }
 
   function hover(e, s) {
-    const at = (x, y) => {
-      const pad = 12;
-      pop.style.left = `${x + 20 + pop.offsetWidth > innerWidth - pad ? Math.max(pad, x - pop.offsetWidth - 20) : x + 20}px`;
-      pop.style.top = `${Math.max(pad, Math.min(y + 14, innerHeight - pop.offsetHeight - pad))}px`;
-    };
-    const open = (x, y) => {
-      const it = char.gear[s];
-      pop.className = `uq-pop ch-pop${it ? ` r-${it.rarity}` : ''}`;
-      pop.replaceChildren(el('div', { class: 'uq-pop-label' }, slotName(s)), ...(it ? itemBody(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))]));
-      pop.hidden = false;
-      at(x, y);
-    };
-    e.addEventListener('pointerenter', (ev) => open(ev.clientX, ev.clientY));
-    e.addEventListener('pointermove', (ev) => at(ev.clientX, ev.clientY));
-    e.addEventListener('focus', () => { const r = e.getBoundingClientRect(); if (e.matches(':focus-visible')) open(r.right, r.top); });
-    e.addEventListener('pointerleave', () => { pop.hidden = true; });
-    e.addEventListener('blur', () => { pop.hidden = true; });
+    tip(pop, e, () => { const it = char.gear[s]; return [el('div', { class: 'uq-pop-label' }, slotName(s)), ...(it ? itemBody(it) : [el('p', { class: 'uq-pop-msg' }, T('ch.view.empty'))])]; },
+      () => (char.gear[s] ? `r-${char.gear[s].rarity}` : ''));
   }
 
   function editPiece(s) { slot = s; result = { item: JSON.parse(JSON.stringify(char.gear[s])), image: pics.items[s] || null, point: char.gear[s].point }; show('edit'); }

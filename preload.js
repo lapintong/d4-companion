@@ -6,8 +6,11 @@ const on = (channel) => (cb) => {
   return () => ipcRenderer.removeListener(channel, handler);
 };
 
+const launched = (name) => (process.argv.find((a) => a.startsWith(`--d4-${name}=`)) || '').split('=')[1];
+
 contextBridge.exposeInMainWorld('d4', {
-  theme: process.argv.includes('--d4-theme=light') ? 'light' : 'dark', // at launch; later changes come with the settings
+  theme: launched('theme') === 'light' ? 'light' : 'dark', // at launch; later changes come with the settings
+  locale: launched('locale') || null, // the PC's language, see src/i18n.js
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   testNotification: () => ipcRenderer.invoke('notify:test'),
@@ -79,4 +82,5 @@ contextBridge.exposeInMainWorld('d4', {
   onChronoCommand: on('chrono:cmd'),
   onPitScore: on('pit:score'),
   onSettings: on('settings:changed'),
+  onSeen: on('win:seen'),
 });

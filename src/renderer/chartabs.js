@@ -1,4 +1,4 @@
-/* global D4App, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Sheet, D4Paragon, D4Tiers, D4Uniques */
+/* global D4App, D4Dom, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Sheet, D4Paragon, D4Tiers, D4Uniques */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -122,19 +122,7 @@
   }
 
   // ---- hover text ----
-  function tip(e, fill, cls = '') {
-    const at = (x, y) => {
-      const pad = 12;
-      pop.style.left = `${x + 20 + pop.offsetWidth > innerWidth - pad ? Math.max(pad, x - pop.offsetWidth - 20) : x + 20}px`;
-      pop.style.top = `${Math.max(pad, Math.min(y + 14, innerHeight - pop.offsetHeight - pad))}px`;
-    };
-    const open = (x, y) => { pop.className = `uq-pop ch-pop ${cls}`; pop.replaceChildren(...fill().filter(Boolean)); pop.hidden = false; at(x, y); };
-    e.addEventListener('pointerenter', (ev) => open(ev.clientX, ev.clientY));
-    e.addEventListener('pointermove', (ev) => at(ev.clientX, ev.clientY));
-    e.addEventListener('focus', () => { if (e.matches(':focus-visible')) { const r = e.getBoundingClientRect(); open(r.right, r.top); } });
-    e.addEventListener('pointerleave', () => { pop.hidden = true; });
-    e.addEventListener('blur', () => { pop.hidden = true; });
-  }
+  const tip = (e, fill, cls) => D4Dom.tip(pop, e, fill, cls);
   const lines = (text) => String(text || '').split('\n').map((x) => x.replace(/^[\s•]+/, '')).filter(Boolean).map((l) => statText('ch-stat', l));
 
   // ---- recaps ----

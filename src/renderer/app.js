@@ -1,7 +1,8 @@
-/* global D4Schedule, D4Season, D4I18n, D4Timers, D4Order, D4Reorder, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
+/* global D4Dom, D4Schedule, D4Season, D4I18n, D4Timers, D4TimerRows, D4Order, D4Reorder, D4VendorOcr, D4Uniques, D4PatchNotes, D4Tiers, D4LootFilter */
 (() => {
   'use strict';
-  const S = D4Schedule;
+  const S = D4Schedule, Rows = D4TimerRows;
+  const { mk, put } = D4Dom;
   const api = window.d4;
   const I18n = D4I18n;
   const T = (key, vars) => I18n.t(settings && settings.language, key, vars);
@@ -25,9 +26,8 @@
   // -------------------------------------------------------------------------------------
   // helpers
   // -------------------------------------------------------------------------------------
-  const timeFmt = () => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
-  const timeSecFmt = (utc) => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !!settings.hour12, timeZone: utc ? 'UTC' : undefined });
-  const fmtTime = (ts) => timeFmt().format(ts);
+  const fmt = (opts) => I18n.dateFormat(settings && settings.language, opts);
+  const fmtTime = (ts) => fmt({ hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 }).format(ts);
   const rel = (ms) => {
     const m = Math.max(0, Math.round(ms / S.MIN));
     return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
@@ -42,9 +42,8 @@
 
   async function save(patch) {
     const res = await api.setSettings(patch);
-    settings = res.settings;
+    settings = res.settings; // the page is brought up to date by settings:changed, which main.js sends for every change
     showHotkeyErrors(res.hotkeyErrors || {});
-    syncControls();
     return res;
   }
 
@@ -75,14 +74,11 @@
     applyI18n();
     for (const r of Object.values(cardRefs)) r.nextsKey = null; // re-render times in the new locale
     timersKey = null;
-    lastTimelineSecond = 0;
+    timelineHtml = null;
     showHotkeyErrors(lastHotkeyErrors);
     renderChrono();
-    renderUniques();
     renderUpdate();
-    renderPatchNotes();
-    renderTiers();
-    renderLoot();
+    redraw(...Object.keys(TAB_VIEWS));
     document.dispatchEvent(new Event('d4:language'));
   }
 
@@ -97,7 +93,21 @@
     $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
     $('#tools-btn').classList.toggle('active', !!btn.closest('#tools-menu'));
     showTools(false);
+    openedTab = btn.dataset.tab;
+    if (stale.has(openedTab)) redraw(openedTab);
+    if (openedTab === 'pit') renderChrono();
+    if (settings) frame();
   }));
+
+  // These tabs hold a lot: each is drawn when it is opened, and again only when something in it changed
+  const TAB_VIEWS = { uniques: () => renderUniques(), naner: () => renderPatchNotes(), tiers: () => renderTiers(), loot: () => renderLoot() };
+  const stale = new Set(Object.keys(TAB_VIEWS));
+  let openedTab = $('.tab.active').dataset.tab;
+  function redraw(...ids) {
+    for (const id of ids) {
+      if (id === openedTab && settings) { stale.delete(id); TAB_VIEWS[id](); } else stale.add(id);
+    }
+  }
 
   // Toolbox: its menu opens when the mouse is over it, or with a click, Enter or the arrow keys
   const toolbox = $('#toolbox');
@@ -128,13 +138,11 @@
   // -------------------------------------------------------------------------------------
   const cardRefs = {};
   // Usual places. Row 1: World Boss + Legion. Row 2: every Helltide, sharing the row equally (2 or 3 boxes, same space).
-  const EVENT_ROWS = [
-    S.ORDER.filter((id) => !id.startsWith('helltide')),
-    S.ORDER.filter((id) => id.startsWith('helltide')),
-  ];
+  const EVENTS = Rows.usual([]);
+  const EVENT_ROWS = [EVENTS.filter((id) => !id.startsWith('helltide')).length, EVENTS.filter((id) => id.startsWith('helltide')).length]; // boxes in each row
 
   function buildCards() {
-    for (const id of EVENT_ROWS.flat()) {
+    for (const id of EVENTS) {
       const el = document.createElement('article');
       el.className = 'ecard';
       el.dataset.id = id;
@@ -178,42 +186,31 @@
     }
   }
 
+  // The bars slide to each new width: a tenth of a percent is less than a pixel, so smaller steps would only keep the page busy
+  const setBar = (e, share) => { const w = `${Math.round(Math.max(0, Math.min(1, share)) * 1000) / 10}%`; if (e.style.width !== w) e.style.width = w; };
+
   function updateCards(now) {
     for (const id of S.ORDER) {
       const ev = S.EVENTS[id];
       const cfg = cfgOf(id);
       const r = cardRefs[id];
-      const st = S.status(ev, now, cfg.offsetMin);
-      const warnMs = (cfg.alert ? cfg.lead : 5) * S.MIN;
-      const soon = !st.active && st.nextStart - now <= warnMs;
+      const { st, state, stateKey, left } = Rows.eventRow(id, cfg, now);
 
       r.el.classList.toggle('active', st.active);
-      r.el.classList.toggle('soon', soon);
-      r.pill.textContent = T(st.active ? 'card.active' : soon ? 'card.soon' : 'card.upcoming');
-
-      let pct;
+      r.el.classList.toggle('soon', state === 'soon');
+      put(r.pill, T(stateKey || 'card.upcoming'));
+      put(r.big, S.formatCountdown(left));
       if (ev.kind === 'window') {
-        if (st.active) {
-          r.big.textContent = S.formatCountdown(st.lastEnd - now);
-          r.cap.textContent = T('card.untilEnds');
-          r.l1.textContent = T('card.started'); r.v1.textContent = fmtTime(st.lastStart);
-          r.l2.textContent = T('card.ends'); r.v2.textContent = fmtTime(st.lastEnd);
-          pct = (now - st.lastStart) / ev.duration;
-        } else {
-          r.big.textContent = S.formatCountdown(st.nextStart - now);
-          r.cap.textContent = T('card.untilStarts');
-          r.l1.textContent = T('card.starts'); r.v1.textContent = fmtTime(st.nextStart);
-          r.l2.textContent = T('card.ends'); r.v2.textContent = fmtTime(st.nextEnd);
-          pct = (now - st.lastEnd) / (st.nextStart - st.lastEnd);
-        }
+        put(r.cap, T(st.active ? 'card.untilEnds' : 'card.untilStarts'));
+        put(r.l1, T(st.active ? 'card.started' : 'card.starts')); put(r.v1, fmtTime(st.active ? st.lastStart : st.nextStart));
+        put(r.l2, T('card.ends')); put(r.v2, fmtTime(st.active ? st.lastEnd : st.nextEnd));
+        setBar(r.bar, st.active ? (now - st.lastStart) / ev.duration : (now - st.lastEnd) / (st.nextStart - st.lastEnd));
       } else {
-        r.big.textContent = S.formatCountdown(st.nextStart - now);
-        r.cap.textContent = T('card.untilSpawn');
-        r.l1.textContent = T('card.next'); r.v1.textContent = fmtTime(st.nextStart);
-        r.l2.textContent = T('card.last'); r.v2.textContent = `${fmtTime(st.lastStart)} · ${ago(now - st.lastStart)}`;
-        pct = (now - st.lastStart) / ev.period;
+        put(r.cap, T('card.untilSpawn'));
+        put(r.l1, T('card.next')); put(r.v1, fmtTime(st.nextStart));
+        put(r.l2, T('card.last')); put(r.v2, `${fmtTime(st.lastStart)} · ${ago(now - st.lastStart)}`);
+        setBar(r.bar, (now - st.lastStart) / ev.period);
       }
-      r.bar.style.width = `${Math.max(0, Math.min(1, pct)) * 100}%`;
 
       const upcomingStarts = S.upcoming(ev, now, st.active ? 3 : 4, cfg.offsetMin).slice(st.active ? 0 : 1, st.active ? 2 : 3);
       const key = upcomingStarts.join(',') + settings.hour12;
@@ -231,10 +228,10 @@
     const sn = D4Season.CURRENT;
     const st = D4Season.status(sn, now);
     const over = st.over && sn.confirmed; // an estimated date going by doesn't mean the season ended
-    const fmt = new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric' });
-    const fmtDate = (ts) => fmt.format(ts).replace(/^1 (?=\p{L})/u, settings.language === 'fr' ? '1er ' : '1 ');
+    const days = fmt({ day: 'numeric', month: 'long', year: 'numeric' });
+    const fmtDate = (ts) => days.format(ts).replace(/^1 (?=\p{L})/u, settings.language === 'fr' ? '1er ' : '1 ');
     const withTime = (ts) => `${fmtDate(ts)} · ${fmtTime(ts)}`;
-    const set = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+    const set = (id, text) => put($(id), text);
 
     set('#sn-title', T('sn.title', { n: sn.number }));
     set('#sn-sub', sn.name[settings.language] || sn.name.en);
@@ -249,7 +246,7 @@
     set('#sn-start', withTime(sn.start));
     set('#sn-end-label', T(sn.confirmed ? 'sn.ends' : 'sn.endsEst'));
     set('#sn-end', sn.confirmed ? withTime(sn.end) : fmtDate(sn.end));
-    $('#sn-bar').style.width = `${st.progress * 100}%`;
+    setBar($('#sn-bar'), st.progress);
     $('#sn-note').hidden = sn.confirmed;
   }
 
@@ -358,12 +355,12 @@
   // places of the boxes: the rows keep their shape, the player chooses which box goes where
   // -------------------------------------------------------------------------------------
   let shownOrder = []; // ids of the boxes, as they are on the page
-  const usualOrder = () => [...EVENT_ROWS.flat(), ...timers().map((t) => t.id)];
+  const usualOrder = () => Rows.usual(timers());
 
   function placeCards(order = D4Order.apply(usualOrder(), settings.eventOrder)) {
     const wrap = $('#cards');
     shownOrder = order;
-    const sizes = EVENT_ROWS.map((r) => r.length);
+    const sizes = [...EVENT_ROWS];
     const left = order.length - sizes[0] - sizes[1];
     if (left > 0) sizes.push(left); // the timers' row
     let at = 0;
@@ -416,17 +413,15 @@
       const r = timerRefs[t.id];
       if (!r) continue;
       const vendor = t.kind === 'vendor';
-      const st = TM.status(t, now);
-      const soon = !st.done && st.remaining <= Math.max(1, t.lead || 5) * S.MIN;
+      const { st, state, stateKey, left } = Rows.timerRow(t, now);
       r.el.classList.toggle('done', st.done);
       r.el.classList.toggle('active', st.done);
-      r.el.classList.toggle('soon', soon);
-      r.pill.textContent = T(st.done ? (vendor ? 'tc.restocked' : 'tc.done') : soon ? 'tc.soon' : 'tc.running');
-      r.big.textContent = S.formatCountdown(st.remaining);
-      r.cap.textContent = st.done ? '' : T(vendor ? 'tc.untilRestock' : 'tc.remaining');
-      r.bar.style.width = `${st.progress * 100}%`;
-      const end = fmtTime(st.end);
-      if (r.v1.textContent !== end) r.v1.textContent = end;
+      r.el.classList.toggle('soon', state === 'soon');
+      put(r.pill, T(stateKey || 'tc.running'));
+      put(r.big, S.formatCountdown(left));
+      put(r.cap, st.done ? '' : T(vendor ? 'tc.untilRestock' : 'tc.remaining'));
+      setBar(r.bar, st.progress);
+      put(r.v1, fmtTime(st.end));
       r.restart.hidden = !st.done;
     }
   }
@@ -615,15 +610,12 @@
       const f = chip.dataset.f;
       filters[f] = !filters[f];
       chip.classList.toggle('on', filters[f]);
-      lastTimelineSecond = 0;
+      updateTimeline(Date.now());
     });
   });
 
-  let lastTimelineSecond = 0;
+  let timelineHtml = null; // what is shown now
   function updateTimeline(now) {
-    const sec = Math.floor(now / 1000);
-    if (sec === lastTimelineSecond) return;
-    lastTimelineSecond = sec;
     const rows = [];
     for (const id of S.ORDER) {
       const group = id === 'helltide2' ? 'helltide' : id;
@@ -639,19 +631,21 @@
     }
     rows.sort((a, b) => a.t - b.t);
     const list = rows.slice(0, 14);
-    $('#timeline').innerHTML = list.length
+    const html = list.length
       ? list.map(({ id, t, name }) => `
         <li><span class="dot" style="background:${COLORS[id]}"></span>
           <span class="nm">${escapeHtml(name || evName(id))}</span><span class="tm">${fmtTime(t)}</span><span class="in">${rel(t - now)}</span></li>`).join('')
       : `<li class="tl-empty">${escapeHtml(T('tl.empty'))}</li>`;
+    if (html !== timelineHtml) { timelineHtml = html; $('#timeline').innerHTML = html; }
   }
 
   // -------------------------------------------------------------------------------------
   // clocks
   // -------------------------------------------------------------------------------------
   function updateClocks(now) {
-    $('#clock-local').textContent = timeSecFmt(false).format(now);
-    $('#clock-utc').textContent = timeSecFmt(true).format(now);
+    const clock = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !!settings.hour12 };
+    put($('#clock-local'), fmt(clock).format(now));
+    put($('#clock-utc'), fmt({ ...clock, timeZone: 'UTC' }).format(now));
   }
 
   // -------------------------------------------------------------------------------------
@@ -725,6 +719,12 @@
     chrono.state = 'idle'; chrono.acc = 0; chrono.startedAt = 0;
     renderChrono();
   }
+  // the running stopwatch, ten times a second, only while it can be seen
+  let watch = null;
+  function runWatch() {
+    clearInterval(watch);
+    watch = chrono.state === 'running' && openedTab === 'pit' && seen ? setInterval(() => { $('#chrono-time').textContent = S.formatStopwatch(elapsed()); }, 100) : null;
+  }
   function renderChrono() {
     const box = $('.chrono');
     box.dataset.state = chrono.state;
@@ -735,6 +735,7 @@
     $('#btn-pause').disabled = chrono.state !== 'running';
     $('#btn-stop').disabled = !(chrono.state === 'running' || chrono.state === 'paused');
     $('#btn-reset').disabled = chrono.state === 'idle';
+    runWatch();
   }
   $('#btn-start').addEventListener('click', chronoStart);
   $('#btn-pause').addEventListener('click', chronoPause);
@@ -863,17 +864,17 @@
     }
   }
 
-  const bind = (id, getter, setter) => $(id).addEventListener('change', (e) => setter(e.target));
+  const bind = (id, setter) => $(id).addEventListener('change', (e) => setter(e.target));
   $('#s-lang').addEventListener('change', (e) => save({ language: e.target.value }));
   $('#s-theme').addEventListener('change', (e) => save({ theme: e.target.value }));
-  bind('#s-top', null, (t) => save({ alwaysOnTop: t.checked }));
-  bind('#s-tray', null, (t) => save({ closeToTray: t.checked }));
-  bind('#s-12h', null, (t) => { lastTimelineSecond = 0; save({ hour12: t.checked }); });
-  bind('#s-sound', null, (t) => save({ sound: t.checked }));
-  bind('#s-hk-on', null, (t) => save({ pit: { hotkeysEnabled: t.checked } }));
+  bind('#s-top', (t) => save({ alwaysOnTop: t.checked }));
+  bind('#s-tray', (t) => save({ closeToTray: t.checked }));
+  bind('#s-12h', (t) => save({ hour12: t.checked }));
+  bind('#s-sound', (t) => save({ sound: t.checked }));
+  bind('#s-hk-on', (t) => save({ pit: { hotkeysEnabled: t.checked } }));
   $('#s-volume').addEventListener('change', (e) => save({ volume: +e.target.value / 100 }));
   $('#btn-test').addEventListener('click', () => api.testNotification());
-  bind('#s-upd-auto', null, (t) => save({ updates: { checkOnStart: t.checked } }));
+  bind('#s-upd-auto', (t) => save({ updates: { checkOnStart: t.checked } }));
 
   // -------------------------------------------------------------------------------------
   // updates
@@ -999,8 +1000,8 @@
     toggle.checked = calibrated && settings.pit.autoDetect;
     toggle.disabled = !calibrated;
     const prev = $('#calib-preview');
-    prev.innerHTML = settings.pit.preview ? '' : `<span>${escapeHtml(T('auto.notCalibrated'))}</span>`;
-    if (settings.pit.preview) { const img = new Image(); img.src = settings.pit.preview; prev.appendChild(img); }
+    if (!settings.pit.preview) prev.replaceChildren(mk('span', null, T('auto.notCalibrated')));
+    else if (!prev.firstElementChild || prev.firstElementChild.src !== settings.pit.preview) { const img = new Image(); img.src = settings.pit.preview; prev.replaceChildren(img); }
     $('#btn-calib-clear').disabled = !calibrated;
     const t = Math.round(settings.pit.threshold * 100);
     $('#thr').value = t; $('#thr-val').textContent = `${t}%`; $('#match-thr').style.left = `${t}%`;
@@ -1021,12 +1022,6 @@
   const uqName = (it) => (settings.language === 'fr' ? it.fr : it.en);
   const bossName = (b) => T(`uq.boss.${b}`);
   const bossReq = (b) => T(`uq.req.${U.BOSSES[b].kind}`);
-  const mk = (tag, cls, text) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  };
   const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'").toLowerCase();
 
   function bossChip(b, label, title) {
@@ -1468,7 +1463,7 @@
     if (!build) return { text: T('st.refSoon') };
     return { text: T(build.variants.length > 1 ? 'st.refReadyN' : 'st.refReady', { n: build.variants.length, cls: T(`uq.cls.${b.cls}`) }) };
   }
-  document.addEventListener('d4:refbuild', renderTiers);
+  document.addEventListener('d4:refbuild', () => redraw('tiers'));
 
   function buildCard(b, inFavs) {
     const card = mk('article', `st-card c-${b.cls}${stFavs[b.id] ? ' fav' : ''}${Ref.has(b.id) ? ' isref' : ''}`);
@@ -1566,7 +1561,6 @@
   lf.stats = lf.stats.filter((s) => s && LF_SLOTS.includes(s.slot) && Array.isArray(s.ids)).slice(0, LF_MAX_LINES);
   if (lf.cls !== 'any' && !U.CLASSES.includes(lf.cls)) lf.cls = 'any';
   const saveLf = () => localStorage.setItem(LF_KEY, JSON.stringify(lf));
-  const lfL = (key, vars) => T(key, vars); // rule names in the user's language
   const affixName = (id) => { const a = LF.AFFIX.get(id); return a ? (fr() ? a.fr : a.en) : String(id); };
   const lfOpen = new Set(); // filters whose rule list is shown
   let lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
@@ -1656,7 +1650,7 @@
       name: lf.name.trim() || T('lf.defaultName'), cls, uniques: lf.uniques, codex: lf.codex, ga: Number(lf.ga) || 0,
       seals: lf.seals, charms: lf.charms, hide: lf.hide, ancestralOnly: lf.anc, minPower: Number(lf.power) || 0, hideRest: lf.rest,
       stats: lf.stats.map((s) => ({ slot: s.slot, ids: s.ids, min: s.min })),
-    }, lfL);
+    }, T); // rule names in the user's language
   }
 
   function renderLootOut() {
@@ -1775,7 +1769,7 @@
       card.appendChild(facts);
       if (!v.slots.length) card.appendChild(mk('p', 'hint lf-nomargin', T('lf.noVariants')));
       const name = many ? `${base} ${i + 1}` : base;
-      const f = LF.forBuild(v, Object.assign({ name }, opts), lfL);
+      const f = LF.forBuild(v, Object.assign({ name }, opts), T);
       card.appendChild(filterBox(f, `${fileSafe(b.id)}-${i + 1}.txt`, `${b.id}:${i}`));
       cards.push(card);
     });
@@ -1839,36 +1833,40 @@
     lfBuilds = TL.BUILDS.filter((b) => LF.builds[b.id]);
     if (lf.build && !stById.has(lf.build)) lf.build = null;
     statsMemo.clear();
-    renderUniques();
-    renderPatchNotes();
-    renderTiers();
-    renderLoot();
+    redraw(...Object.keys(TAB_VIEWS));
   }
   window.D4App.dataRefreshed = dataRefreshed;
 
   // -------------------------------------------------------------------------------------
   // main loop
   // -------------------------------------------------------------------------------------
+  // The page is drawn when something in it changes: at each new second, and when a custom timer passes one of its own.
+  // Nothing is drawn while the window is hidden or minimised (main.js says so: the page can't tell).
   // While the capture overlay is open and this window isn't the active one, the player is in the game: this window is
   // then drawn once a second and its animations stop, to leave the graphics card to the game.
   let overlayOn = false;
-  let drawn = 0;
-  function calm() {
-    const on = overlayOn && !document.hasFocus();
-    document.documentElement.classList.toggle('calm', on);
-    return on;
-  }
+  let seen = true;
+  let nextFrame = null;
   function frame() {
+    if (!cardRefs.worldboss) return; // the settings are still on their way
+    clearTimeout(nextFrame);
+    const calm = overlayOn && !document.hasFocus();
+    document.documentElement.classList.toggle('calm', calm || !seen);
+    if (!seen) return;
     const now = Date.now();
-    if (chrono.state === 'running') $('#chrono-time').textContent = S.formatStopwatch(elapsed());
-    if (calm() && now - drawn < 1000) return;
-    drawn = now;
     updateClocks(now);
-    updateCards(now);
-    updateSeason(now);
-    updateTimerCards(now);
-    updateTimeline(now);
+    let wait = 1000 - (now % 1000);
+    if (openedTab === 'events') {
+      updateCards(now);
+      updateSeason(now);
+      updateTimerCards(now);
+      updateTimeline(now);
+      if (!calm) for (const t of timers()) { const left = TM.currentEnd(t, now) - now; if (left > 0) wait = Math.min(wait, left % 1000 || 1000); }
+    }
+    nextFrame = setTimeout(frame, Math.max(100, wait + 5)); // a little after, never just before
   }
+  window.addEventListener('focus', frame);
+  window.addEventListener('blur', frame);
 
   (async function init() {
     settings = await api.getSettings();
@@ -1881,10 +1879,10 @@
     buildOffsets();
     syncControls();
     renderChrono();
-    api.onOverlayState(({ id }) => { overlayOn = !!id; });
+    api.onOverlayState(({ id }) => { overlayOn = !!id; frame(); });
+    api.onSeen((on) => { if (on === seen) return; seen = on; frame(); if (on) renderChrono(); else runWatch(); });
     overlayOn = !!(await api.overlayState()).id;
     frame();
-    setInterval(frame, 100); // smooth stopwatch; countdowns are second-based so this is plenty
-    api.onSettings((s) => { settings = s; lastTimelineSecond = 0; syncControls(); });
+    api.onSettings((s) => { settings = s; syncControls(); frame(); });
   })();
 })();

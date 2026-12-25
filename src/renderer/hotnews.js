@@ -1,4 +1,4 @@
-/* global D4HotNews, D4Uniques, D4I18n, D4Order, D4Reorder */
+/* global D4Dom, D4HotNews, D4Uniques, D4I18n, D4Order, D4Reorder */
 /*
  * Hot News tab: recent Diablo IV videos and the Twitch Drops going on. What is read, and how it is sorted, is in src/hotnews.js;
  * main.js does the reading. Titles and summaries stay in the language of their author.
@@ -6,6 +6,7 @@
 (() => {
   const N = D4HotNews;
   const { T, lang } = window.D4App;
+  const { mk } = D4Dom;
   const $ = (s) => document.querySelector(s);
   const CLASSES = D4Uniques.CLASSES;
   const KEY = 'd4.hotNews';
@@ -18,7 +19,6 @@
   let data = null; // { at, videos, failed, drops, own, total }
   let loading = false;
 
-  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const link = (url, cls, text) => { const a = mk('a', cls, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
   const locale = () => D4I18n.locale(lang());
   const clsName = (c) => T(`uq.cls.${c}`);
@@ -26,7 +26,7 @@
 
   function ago(at) {
     const h = Math.max(0, Math.floor((Date.now() - at) / 3600000));
-    const f = new Intl.RelativeTimeFormat(locale() || 'en', { numeric: 'auto' });
+    const f = new Intl.RelativeTimeFormat(lang(), { numeric: 'auto' });
     return h < 24 ? f.format(-h, 'hour') : f.format(-Math.floor(h / 24), 'day');
   }
 

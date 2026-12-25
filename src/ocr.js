@@ -40,16 +40,7 @@ async function stop() {
 
 // image: PNG/JPEG Buffer. Returns [{ text, bbox: {x0,y0,x1,y1}, confidence, words }] for every text line.
 async function readLines(image, cacheDir, psm = '6') {
-  let timer;
-  const timeout = new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('OCR timed out')), TIMEOUT_MS); });
-  try {
-    return await Promise.race([recognize(image, cacheDir, psm), timeout]);
-  } catch (e) {
-    stop(); // start a fresh worker next time
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
+  return withTimeout(recognize(image, cacheDir, psm));
 }
 
 // psm: Tesseract page layout, '6' = one block of text, '11' = sparse text anywhere (game screens).
@@ -78,6 +69,7 @@ async function readValue(image, cacheDir, chars, psm = '6') {
   return { text: (data.text || '').trim(), confidence: data.confidence };
 }
 
+// A reading that fails or takes too long starts a fresh worker for the next one.
 async function withTimeout(promise) {
   let timer;
   const timeout = new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('OCR timed out')), TIMEOUT_MS); });

@@ -7,7 +7,7 @@ Technical notes for D4 Companion. For what the app does and how to install it, s
 1. Install [Node.js](https://nodejs.org) (LTS).
 2. Double-click `run.bat`, or run `npm install` then `npm start`.
 
-- `npm test` runs every test in `test/`.
+- `npm test` runs every `test/*.test.js`, several at a time (`test/run.js`). `node test/run.js i18n manual` runs only those.
 - `npm run dist` builds the Windows installer into `dist/`. `npm run dist:zip` builds the portable zip on any OS.
 - Publishing a GitHub release runs `.github/workflows/release.yml`, which builds the installer and the zip on Windows and
   attaches them to the release.
@@ -28,6 +28,22 @@ Every label goes through `src/i18n.js` and needs an English and a French entry, 
 - The capture overlay is always dark: it never gets `data-theme`.
 - Wide windows: see "wide windows" at the end of `styles.css`. From 2200 px, `--zoom` enlarges the page. Code that mixes mouse
   positions with sizes in pixels inside a page must undo it, as `.cx-port` does.
+
+## Staying light
+
+The app stays open all day, often beside the game, so doing nothing has to cost nothing.
+
+- `frame` in `src/renderer/app.js` draws once a second, at the change of second (and when a custom timer passes one of its own), and
+  only the open tab. It stops while the window is hidden or minimised: `main.js` says so with `win:seen`, because the page can't
+  tell. The stopwatch has its own faster timer, only while it runs and can be seen. No new `setInterval` for something to draw: add it to `frame`.
+- Write texts with `put` and bars with `setBar`: what didn't change is not drawn again. Date formats come from `D4I18n.dateFormat`, which keeps them.
+- An animation that never ends may only move `opacity` or `transform`.
+- `TAB_VIEWS` in `app.js`: the big tabs are drawn when they are opened. After a change in their data, call `redraw('<tab>')`.
+- `later` in `main.js`: the readers of game pictures and their data are loaded at the first capture.
+- The build leaves out what the app never uses (`files` and `electronLanguages` in `package.json`). Text recognition only needs the three
+  `*-lstm` engines, one per kind of processor. After updating tesseract.js, check that a packaged app still reads text. Chromium's
+  languages are English and French only, so the PC's language, used for dates in English, is passed on by `main.js` (`pageArgs`).
+- `src/renderer/dom.js` has the helpers that make elements (`el`, `mk`) and the hover box (`tip`), for every page.
 
 ## Where things live
 

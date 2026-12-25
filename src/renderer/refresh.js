@@ -1,4 +1,4 @@
-/* global D4RefData, D4RefParse, D4Tiers, D4LootData, D4PatchNotes, D4Uniques, D4ItemDb, D4TreeDb, D4I18n */
+/* global D4Dom, D4RefData, D4RefParse, D4Tiers, D4LootData, D4PatchNotes, D4Uniques, D4ItemDb, D4TreeDb, D4I18n */
 /*
  * Settings > "Website data": reads the reference websites again and puts the result in place of the shipped data.
  * Loaded before app.js, so that a copy refreshed earlier is in place before any tab is drawn.
@@ -22,7 +22,7 @@
   const T = (k, v) => window.D4App.T(k, v);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const today = () => new Date().toISOString().slice(0, 10);
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const el = D4Dom.mk;
   const state = {}; // part -> { key, vars, cls }
   let running = false;
   let finished = null; // key of the line shown under the button
