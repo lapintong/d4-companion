@@ -195,8 +195,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   capture est gardée, et chaque sous-onglet montre ce qui est fait, ce qui manque et ce qu'il faut capturer ensuite.
 - **Superposition de capture** : une petite fenêtre qui reste au-dessus de Diablo IV, à activer dans chaque personnage.
   Choisissez une nouvelle capture ou une mise à jour (une pièce d'équipement, un charme, l'arbre de compétences, un plateau de
-  Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Sa taille et sa transparence se règlent. Le jeu
-  doit être en mode fenêtré ou fenêtré sans bordure.
+  Parangon, un mercenaire...), ajustez le cadre à l'écran, puis Capturer ou Annuler. Un second onglet montre les minuteurs
+  du Calendrier des événements, les vôtres compris. Sa taille et sa transparence se règlent. Le jeu doit être en mode fenêtré ou fenêtré sans bordure.
 - **Notes de patch Nanérisation** : le dernier patch (3.3.1) en langage simple, par classe. Un easter egg s'y cache : les notes
   de version disent comment le débloquer. Le premier déblocage sur un PC ajoute un au compteur anonyme en haut de cette page.
 - **Mise à jour des données des sites** : **Paramètres > Données des sites** relit les derniers builds de tier S, les butins des boss et les
