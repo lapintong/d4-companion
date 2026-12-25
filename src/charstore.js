@@ -72,8 +72,23 @@ function cleanSheet(s) {
   }
   return { at: num(s && s.at) || Date.now(), rows };
 }
+// What a filmed fight gave (fight.js), without the readings themselves
+function cleanFight(f) {
+  const n = (v) => { const x = num(v); return x !== null && x >= 0 && x < 1e21 ? x : null; };
+  const hit = (h) => (h && n(h.t) !== null && n(h.v) ? { t: n(h.t), v: n(h.v) } : null);
+  const { bar, found, read } = f || {};
+  return {
+    at: num(f && f.at) || Date.now(), secs: n(f && f.secs) || 0,
+    bar: bar && ['from', 'to', 'start', 'end'].every((k) => n(bar[k]) !== null) ? { from: n(bar.from), to: n(bar.to), start: n(bar.start), end: n(bar.end) } : null,
+    life: n(f && f.life) || null, mine: !!(f && f.mine),
+    found: found && n(found.life) ? { life: n(found.life), low: n(found.low), high: n(found.high), from: (Array.isArray(found.from) ? found.from : []).slice(0, 12).map((h) => { const x = hit(h); return x && { ...x, d: n(h.d) }; }).filter(Boolean) } : null,
+    read: { n: whole(read && read.n, 1e6) || 0, sum: n(read && read.sum) || 0 },
+    top: (Array.isArray(f && f.top) ? f.top : []).slice(0, 10).map((h) => { const x = hit(h); return x && /^[\d.,]{1,6}[kMBT]$/.test(h.text) ? { ...x, text: h.text } : null; }).filter(Boolean),
+  };
+}
 const PARTS = {
   sheet: cleanSheet,
+  fight: cleanFight,
   skills: cleanTree,
   season: cleanTree,
   mercs(m) {

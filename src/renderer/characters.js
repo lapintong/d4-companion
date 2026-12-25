@@ -634,7 +634,7 @@
     char: () => char,
     pics: () => pics,
     classPicker,
-    setChar: (c) => { char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
+    setChar: (c) => { if (!char || char.id === c.id) char = c; list = list.map((x) => (x.id === c.id ? c : x)); },
     rearm: () => { if (mode === 'view') render(); else if (['char', 'item', 'stats'].includes(mode)) { armedFor = null; render(); } },
     captureStats: () => { lastStats = null; fixing = false; show('stats'); },
   };

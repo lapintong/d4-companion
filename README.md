@@ -70,6 +70,8 @@ installs it for you. With the portable version, it opens the download page.
   their trees into interactive ones, and Global Stats counts what both really give you.
 - **Damage simulation**: in Global Stats, the lowest, average and highest damage of your main skill, with what Vulnerable, Critical
   Strikes, damage over time and each kind of bonus add.
+- **Damage measured in the game**: record a fight on the training dummy and give the video to the app. It reads the damage numbers and the
+  boss's life bar, then shows your real damage per second, total damage and biggest hits.
 - **Character level**: 70 by default, editable under the character's name. Below 70, Global Stats and the damage simulation count only your
   gear and your skill tree.
 - **In-game stats**: capture the game's own list of stats (core, armor and resistances, offensive, defensive, utility) and read it as a
@@ -185,6 +187,8 @@ Ensuite, l'application vous prévient quand une nouvelle version est disponible.
   leurs arbres interactifs, et les Statistiques globales comptent ce que les deux vous apportent vraiment.
 - **Simulation de dégâts** : dans les Statistiques globales, les dégâts minimum, moyens et maximum de votre compétence principale, avec ce
   qu'ajoutent Vulnérable, les coups critiques, les dégâts sur la durée et chaque type de bonus.
+- **Dégâts mesurés dans le jeu** : enregistrez un combat sur le mannequin d'entraînement et donnez la vidéo à l'application. Elle lit les
+  nombres de dégâts et la barre de vie du boss, puis affiche vos vrais dégâts par seconde, le total et vos plus gros coups.
 - **Niveau du personnage** : 70 par défaut, modifiable sous le nom du personnage. Avant le niveau 70, les Statistiques globales et la
   simulation de dégâts ne comptent que votre équipement et votre arbre de compétences.
 - **Statistiques en jeu** : capturez la liste de statistiques du jeu (caractéristiques principales, armure et résistances, offensif,

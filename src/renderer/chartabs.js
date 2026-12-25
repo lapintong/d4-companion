@@ -1,4 +1,4 @@
-/* global D4App, D4Dom, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Sheet, D4Paragon, D4Tiers, D4Uniques */
+/* global D4App, D4Dom, D4Reference, D4RefCompare, D4RefBuild, D4Chars, D4Targets, D4Look, D4ItemRead, D4TreeDb, D4Charms, D4Mercs, D4Build, D4Sheet, D4Paragon, D4Tiers, D4Uniques, D4Fights */
 // Characters tab, subtabs 2 to 7: skills, Paragon, talisman, mercenaries, season and global stats.
 (() => {
   'use strict';
@@ -64,6 +64,14 @@
     char = c;
     D4Chars.setChar(c);
     if (shot) { const p = await api.charsPictures(c.id); if (p && !p.error) D4Chars.pics().shots = p.shots; }
+    return true;
+  }
+  // a video can take a while to read: another character may be open by then
+  async function saveFight(id, value) {
+    const c = await api.charsSavePart(id, 'fight', value);
+    if (!c || c.error) { toast(T('ch.err.save'), '', '#ff7b7b'); return false; }
+    if (char && char.id === id) char = c;
+    D4Chars.setChar(c);
     return true;
   }
   const shotsOf = (key) => (char.shots || {})[key] || [];
@@ -1085,6 +1093,7 @@
         weightedGo(st), sheet.length ? [el('h4', {}, T('ch.view.sheet')), el('p', { class: 'hint' }, T('cx.gl.sheetHint')), el('dl', { class: 'ch-dl cx-dl' }, sheet.map(([k, v]) => el('div', {}, el('dt', {}, T(`ch.st.${k}`)), el('dd', {}, num(v)))))] : null),
       weightedCard(st),
       damageCard(g, st),
+      D4Fights.card(char, g.sim, saveFight, () => { if (sub === 'global' && char) render(); }),
       // two columns side by side in a wide window, one card under the other otherwise
       el('div', { class: 'cx-cols' },
         el('div', {}, weightCard(g, st),

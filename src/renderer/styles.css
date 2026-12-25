@@ -776,6 +776,9 @@ html.egg-bw { filter: grayscale(1); }
 .cx-w.high b { color: var(--warn); }
 .cx-dt { overflow-x: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
 .cx-dt > div { display: grid; grid-template-columns: minmax(170px, 2fr) repeat(3, minmax(90px, 1fr)); gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cx-dt.three > div { grid-template-columns: minmax(130px, 2fr) repeat(2, minmax(90px, 1fr)); }
+.fi-how { margin: 12px 0; font-size: 13px; } .fi-how summary { cursor: pointer; } .fi-how ol { margin: 8px 0 0; padding-left: 20px; } .fi-how li { margin: 4px 0; }
+.fi-hit { font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line2); font-variant-numeric: tabular-nums; }
 .cx-dt > .head { color: var(--muted); font-size: 12px; }
 .cx-dt > div > :not(:first-child) { text-align: right; }
 .cx-dt small { display: block; color: var(--muted); }

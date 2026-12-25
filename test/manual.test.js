@@ -51,13 +51,13 @@ const ASK = {
     'how to capture my gloves': 'cap-gear', 'screenshot gear': 'cap-gear', 'helltide notification': 'events-alert', 'capture stats': 'cap-stats',
     paragon: 'cap-paragon', 'glyph level': 'cap-paragon', 'game lags': 'lag', 'which boss drops harlequin': 'uniques', 'loot filter': 'loot-make',
     'dark mode': 'set-look', 'F9 does not work': 'cap-fix', 'compare build': 'compare', vendor: 'timer-vendor', 'where are my files': 'data',
-    'change language': 'set-look', 'timer is wrong': 'events-off', 'captur overley': 'cap-overlay', 'my dps': 'gs-damage', 'black screen': 'gamemode',
+    'change language': 'set-look', 'timer is wrong': 'events-off', 'captur overley': 'cap-overlay', 'my dps': 'gs-damage', 'record a fight video': 'gs-fight', 'training dummy': 'gs-fight', 'black screen': 'gamemode',
     twitch: 'news-drops', update: 'set-update', 'pièces gants': 'cap-gear', pizza: null, '': null, '???': null,
   },
   fr: {
     'comment capturer mes gants': 'cap-gear', 'capture d’écran équipement': 'cap-gear', 'alerte marée infernale': 'events-alert', 'capturer statistiques': 'cap-stats',
     parangon: 'cap-paragon', 'le jeu lag': 'lag', 'quel boss donne cimier arlequin': 'uniques', 'filtre de butin': 'loot-make', 'mode clair': 'set-look',
-    'F9 ne marche pas': 'cap-fix', 'comparer build': 'compare', marchand: 'timer-vendor', 'ou sont mes fichiers': 'data', 'mes degats': 'gs-damage',
+    'F9 ne marche pas': 'cap-fix', 'comparer build': 'compare', marchand: 'timer-vendor', 'ou sont mes fichiers': 'data', 'mes degats': 'gs-damage', 'vidéo de combat': 'gs-fight', 'mannequin entrainement': 'gs-fight',
     'écran noir': 'gamemode', 'chrono fosse': 'pit-use', 'mise à jour': 'set-update', mercenaire: 'cap-mercs', pizza: null,
   },
 };

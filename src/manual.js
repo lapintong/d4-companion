@@ -505,6 +505,22 @@
           ],
         },
         {
+          id: 'gs-fight', go: 'chars:global', q: ['How do I measure my real damage from a video?', 'Comment mesurer mes vrais dégâts avec une vidéo ?'],
+          k: ['video record fight training dummy numbers boss life bar dps measured catcher meter', 'compteur vidéo enregistrer combat mannequin entraînement nombres barre vie boss mesurer'],
+          body: [
+            ['{{fi.title}}, in {{cx.tab.global}}, reads a video of a fight that you recorded:', '{{fi.title}}, dans {{cx.tab.global}}, lit une vidéo de combat que vous avez enregistrée :'],
+            { steps: [
+              ['{{fi.how1}}', '{{fi.how1}}'],
+              ['{{fi.how2}}', '{{fi.how2}}'],
+              ['{{fi.how3}}', '{{fi.how3}}'],
+              ['Click {{fi.pick}} and wait: reading takes about as long as the video lasts.', 'Cliquez sur {{fi.pick}} et patientez : la lecture prend à peu près la durée de la vidéo.'],
+            ] },
+            ['The game never writes the total. The app finds it with the boss’s life bar: if a hit of 10.0T takes 11% of the bar, the boss has about 90T, and the rest of the bar gives the damage of every hit, also the ones whose number is hidden.', 'Le jeu n’écrit jamais le total. L’application le trouve avec la barre de vie du boss : si un coup de 10.0T enlève 11 % de la barre, le boss a environ 90T de vie, et le reste de la barre donne les dégâts de tous les coups, même ceux dont le nombre est caché.'],
+            { tip: ['Compare two videos made with the same dummy and the same difficulty. If the bar empties too fast, raise the difficulty.', 'Comparez deux vidéos faites avec le même mannequin et la même difficulté. Si la barre se vide trop vite, augmentez la difficulté.'] },
+            { warn: ['The total is an estimate, often within 10%. Your mercenaries are counted in it. The video stays on your PC and is not copied.', 'Le total est une estimation, souvent à 10 % près. Vos mercenaires y sont comptés. La vidéo reste sur votre PC et n’est pas copiée.'] },
+          ],
+        },
+        {
           id: 'compare', go: 'chars:global', q: ['How do I compare my character with a guide?', 'Comment comparer mon personnage avec un guide ?'],
           k: ['reference build compare score rank difference mobalytics d4builds icy veins', 'build référence comparer score rang différence mobalytics d4builds icy veins'],
           body: [
