@@ -79,7 +79,7 @@ installs it for you. With the portable version, it opens the download page.
   subtab shows what is done, what is missing and what to capture next.
 - **Capture overlay**: a small window that stays above Diablo IV, switched on in each character. Pick a new capture or an
   update (a piece of gear, a charm, the skill tree, a Paragon board, a mercenary...), adjust the frame on the screen, then Capture
-  or Cancel. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
+  or Cancel. A second tab shows the timers of the Events calendar, yours included. Its size and transparency can be changed. The game must be in windowed or borderless windowed mode.
 - **Patch notes Nanerization**: the latest patch (3.3.1) in plain words, by class. An easter egg hides there: the release notes say how to
   unlock it. The first unlock on a PC adds one to the anonymous counter at the top of this page.
 - **Website data refresh**: **Settings > Website data** reads the latest S-tier builds, boss drops and official patch notes again, without

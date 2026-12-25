@@ -368,6 +368,18 @@ app.whenReady().then(async () => {
     await still({ pasted: put(s4) }, 2.6);
     await end();
   }
+  if (want('overlay-timers')) {
+    const at = Date.now();
+    await js(`d4.setSettings({ timers: ${q([
+      { id: 'tv', kind: 'vendor', name: TEXT.vendorName, location: '', durationMs: 36e5 * 4, endsAt: at + 5025e3, repeatMs: 0, alert: true, lead: 5 },
+      { id: 'tw', kind: 'custom', name: FR ? 'Réinitialisation hebdomadaire' : 'Weekly reset', location: '', durationMs: 6048e5, endsAt: at + 2e8, repeatMs: 6048e5, alert: true, lead: 5 },
+    ])} }).then(() => d4.overlayOpen(${q(me.id)})).then(() => 0)`);
+    await sleep(1500);
+    const ov = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().includes('overlay.html'));
+    await js("document.querySelector('#ov-tabs [data-tab=timers]').click(); 0", ov);
+    await sleep(500);
+    encode((await ov.webContents.capturePage()).toPNG(), path.join(OUT, 'overlay-timers.webp'));
+  }
   if (errors.length) console.log(lang, 'page errors:', errors);
   fs.rmSync(DATA, { recursive: true, force: true });
   app.exit(0);

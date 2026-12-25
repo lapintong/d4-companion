@@ -139,6 +139,21 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32' && !game.isFocused()) throw new Error('the game did not get the focus back');
     await click(ov, '#ov-clear');
     log('transparency', await js(ov, "document.querySelector('#ov-clear-v').textContent"));
+    // the Timers tab counts down, and stops when folded
+    const timers = () => js(ov, "document.querySelector('#ov-main').innerText");
+    await click(ov, '#ov-tabs button', 'Timers');
+    const t1 = await timers();
+    if (await js(ov, "document.querySelectorAll('.ov-timer').length") !== 4) throw new Error('the timers are not shown');
+    await sleep(1500);
+    if (await timers() === t1) throw new Error('the timers do not move');
+    await shot(ov, 'timers');
+    await click(ov, '#ov-fold');
+    await js(ov, "window.changes = 0; new MutationObserver((x) => { changes += x.length; }).observe(document.querySelector('#ov-main'), { subtree: true, childList: true, characterData: true }); 0");
+    await sleep(2500);
+    if (await js(ov, 'changes')) throw new Error('the timers still work while folded');
+    await click(ov, '#ov-fold');
+    if (process.platform === 'win32' && !game.isFocused()) throw new Error('the game did not get the focus back');
+    await click(ov, '#ov-tabs button', 'Capture');
     for (const [button, key] of [['New capture', false], ['Update capture', true]]) {
       await click(ov, '.ov-big .btn', button);
       await click(ov, '.chip', 'Helm');

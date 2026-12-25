@@ -1,5 +1,6 @@
-/* global D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Sheet, D4Targets */
+/* global D4I18n, D4ItemRead, D4TreeDb, D4Build, D4Sheet, D4Targets, D4Schedule, D4TimerRows */
 // Capture overlay: stays above the game, asks what to capture, shows what was read and saves it to its character.
+// A second tab shows the timers of the Events calendar.
 (() => {
   'use strict';
   const api = window.d4;
@@ -7,7 +8,9 @@
   const $ = (s) => document.querySelector(s);
   const main = $('#ov-main'), box = $('#ov');
 
+  let settings = null;
   let lang = 'en';
+  let tab = 'capture'; // capture | timers
   let char = null;
   let view = { name: 'home' }; // home | choose | reading | result
   let said = null; // { text, bad } about the last capture
@@ -50,11 +53,44 @@
   function render() {
     if (!char) return;
     $('#ov-name').textContent = char.name;
+    for (const b of document.querySelectorAll('#ov-tabs button')) { b.textContent = T(`ov.tab.${b.dataset.tab}`); b.setAttribute('aria-selected', String(b.dataset.tab === tab)); }
+    main.scrollTop = 0;
+    if (tab === 'timers') { drawTimers(); return; }
+    clearTimeout(clock);
     const views = { home, choose, reading, result };
     main.replaceChildren(...[views[view.name]()].flat(Infinity).filter(Boolean));
-    main.scrollTop = 0;
   }
-  const show = (v) => { view = v; render(); };
+  const show = (v) => { tab = 'capture'; view = v; render(); };
+
+  // ---- timers: once a second, only the texts that changed, and nothing while folded or on the other tab ----
+  let clock = null;
+  let lines = new Map(); // id -> the elements of its line
+  function drawTimers() {
+    const on = settings.pit.autoDetect && settings.pit.region;
+    lines = new Map(D4TimerRows.rows(settings, Date.now()).map((r) => {
+      const line = { sub: el('small'), left: el('b') };
+      const name = r.name || T(`ev.${r.id}.name`);
+      line.box = el('div', { class: 'ov-timer', style: `--c: var(--c-${r.kind})` }, el('span', { title: name }, name), line.left, line.sub);
+      return [r.id, line];
+    }));
+    main.replaceChildren(el('div', { class: 'ov-timers' }, [...lines.values()].map((l) => l.box)), ...(on ? [el('p', { class: 'hint' }, T('ov.pitPaused'))] : []));
+    tick();
+  }
+  function tick() {
+    clearTimeout(clock);
+    if (tab !== 'timers' || look.folded) return;
+    const now = Date.now();
+    const time = new Intl.DateTimeFormat(D4I18n.locale(lang), { hour: '2-digit', minute: '2-digit', hour12: !!settings.hour12 });
+    const set = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+    for (const r of D4TimerRows.rows(settings, now)) {
+      const l = lines.get(r.id);
+      set(l.left, D4Schedule.formatCountdown(r.left));
+      set(l.sub, [r.state === 'done' ? `${T(r.stateKey)} ${time.format(r.at)}` : [r.stateKey && T(r.stateKey), `${T(r.atKey)} ${time.format(r.at)}`], r.place].flat().filter(Boolean).join(' · '));
+      if (l.box.dataset.state !== r.state) l.box.dataset.state = r.state;
+    }
+    clock = setTimeout(tick, 1000 - (Date.now() % 1000));
+  }
+  $('#ov-tabs').addEventListener('click', (e) => { const to = e.target.dataset.tab; if (to && to !== tab) { tab = to; render(); } });
 
   function home() {
     const all = Targets.targets(char).flatMap((g) => g.items);
@@ -252,7 +288,7 @@
     $('#ov-size-l').textContent = T('ov.size');
     $('#ov-clear-l').textContent = T('ov.clear');
   }
-  const change = async (patch) => { look = await api.overlayLook(patch); dress(); };
+  const change = async (patch) => { look = await api.overlayLook(patch); dress(); if ('folded' in patch) tick(); };
   $('#ov-fold').addEventListener('click', () => change({ folded: !look.folded }));
   $('#ov-close').addEventListener('click', () => api.overlayClose());
   // the size changes when the slider is released: the slider itself would move under the mouse
@@ -266,10 +302,10 @@
     char = (Array.isArray(list) && list.find((c) => c.id === id)) || null;
     if (!char) api.overlayClose();
   }
-  const setLang = (s) => { lang = s.language; document.documentElement.lang = lang; };
-  api.onSettings((s) => { if (s.language !== lang) { setLang(s); dress(); render(); } });
+  const setLang = (s) => { settings = s; lang = s.language; document.documentElement.lang = lang; };
+  api.onSettings((s) => { const other = s.language !== lang; setLang(s); if (other) dress(); if (other || tab === 'timers') { const y = main.scrollTop; render(); main.scrollTop = y; } });
   api.onOverlayChar(async ({ id }) => { await load(id); said = null; next = null; held = null; show({ name: 'home' }); });
-  api.onCharsChanged(async ({ id }) => { if (!char || id !== char.id) return; await load(id); if (view.name !== 'reading') render(); });
+  api.onCharsChanged(async ({ id }) => { if (!char || id !== char.id) return; await load(id); if (tab === 'capture' && view.name !== 'reading') render(); });
   api.onOverlayReading((target) => show({ name: 'reading', target }));
   api.onOverlayResult(onResult);
   api.onOverlayCancelled(() => { if (held) { onResult({ target: { ...view.target, rest: false }, res: held }); } });

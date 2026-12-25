@@ -15,6 +15,10 @@
       <button id="ov-fold" class="ov-ico" type="button"></button>
       <button id="ov-close" class="ov-ico" type="button">✕</button>
     </header>
+    <nav id="ov-tabs" class="ov-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="capture"></button>
+      <button type="button" role="tab" data-tab="timers"></button>
+    </nav>
     <main id="ov-main" class="ov-main"></main>
     <footer class="ov-foot">
       <label><span id="ov-size-l"></span><input id="ov-size" type="range" min="70" max="160" step="5" /><output id="ov-size-v"></output></label>
@@ -32,6 +36,10 @@
   <script src="../buildstats.js"></script>
   <script src="../sheetstats.js"></script>
   <script src="../capturetargets.js"></script>
+  <script src="../schedule.js"></script>
+  <script src="../timers.js"></script>
+  <script src="../order.js"></script>
+  <script src="../timerrows.js"></script>
   <script src="overlay.js"></script>
 </body>
 </html>

@@ -9,6 +9,17 @@ html:has(> .ar-edit), .ar-edit { background: transparent !important; }
 .ov-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .ov-ico { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 .ov-ico:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.ov-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; background: #121018; border-bottom: 1px solid var(--line2); }
+.ov-tabs button { padding: 8px 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ov-tabs button:hover { color: var(--text); }
+.ov-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.ov-timers { display: grid; gap: 6px; }
+.ov-timer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 7px 10px; border-left: 3px solid var(--c); border-radius: 6px; background: var(--surface); }
+.ov-timer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ov-timer b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.ov-timer small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.ov-timer[data-state="active"] b, .ov-timer[data-state="done"] b { color: var(--ok); }
+.ov-timer[data-state="soon"] b { color: var(--warn); }
 .ov-main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ov-main p { margin: 0; line-height: 1.45; }
 .ov-main h4 { margin: 4px 0 6px; font-size: 11.5px; color: #e9c27a; font-weight: 600; }
@@ -42,7 +53,7 @@ html:has(> .ar-edit), .ar-edit { background: transparent !important; }
 .ov-foot input { width: 100%; margin: 0; accent-color: var(--accent); }
 .ov-foot output { text-align: right; font-variant-numeric: tabular-nums; }
 .ov-corner { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--muted) 50% 57%, transparent 57% 68%, var(--muted) 68% 75%, transparent 75%); }
-.ov.folded .ov-main, .ov.folded .ov-foot, .ov.folded .ov-corner { display: none; }
+.ov.folded .ov-tabs, .ov.folded .ov-main, .ov.folded .ov-foot, .ov.folded .ov-corner { display: none; }
 
 .ar-dim { position: fixed; background: rgba(0, 0, 0, 0.45); }
 .ar-frame { position: fixed; outline: 2px solid var(--accent); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.6); }

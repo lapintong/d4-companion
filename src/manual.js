@@ -150,6 +150,19 @@
             ['The timer joins the event boxes, with the same bell and alerts. Its buttons restart, change or delete it.', 'Le minuteur rejoint les cadres d’événements, avec la même cloche et les mêmes alertes. Ses boutons le relancent, le modifient ou le suppriment.'],
           ],
         },
+        {
+          id: 'timer-overlay', go: 'chars', q: ['How do I see the timers while I play?', 'Comment voir les minuteurs pendant que je joue ?'],
+          k: ['overlay timers above game always on top countdown world boss helltide legion vendor in game', 'superposition minuteurs au-dessus du jeu premier plan compte à rebours boss mondial marée infernale légion marchand en jeu'],
+          body: [
+            { steps: [
+              ['Open a character and turn on {{ov.switch}}: a small window stays above Diablo IV.', 'Ouvrez un personnage et activez {{ov.switch}} : une petite fenêtre reste au-dessus de Diablo IV.'],
+              ['At the top of this window, click {{ov.tab.timers}}.', 'En haut de cette fenêtre, cliquez sur {{ov.tab.timers}}.'],
+            ] },
+            { img: 'overlay-timers' },
+            ['It shows every event and your own timers, in the same order as in {{tab.events}}. Green: active or finished. Orange: soon. Timers are added and changed in {{tab.events}}.', 'Vous y voyez tous les événements et vos propres minuteurs, dans le même ordre que dans {{tab.events}}. Vert : en cours ou terminé. Orange : bientôt. Les minuteurs s’ajoutent et se modifient dans {{tab.events}}.'],
+            { tip: ['While this window is open, the Pit stopwatch does not start by itself. Fold the window with — to let it.', 'Tant que cette fenêtre est ouverte, le chrono de la Fosse ne démarre pas tout seul. Repliez-la avec — pour qu’il le fasse.'] },
+          ],
+        },
       ],
     },
     // ------------------------------------------------------------------------------------------------ news
@@ -324,7 +337,7 @@
               ['Red lines show the area that will be read. {{ar.edit}} moves or resizes it, {{ar.done}} gives the mouse back to the game.', 'Des lignes rouges montrent la zone qui sera lue. {{ar.edit}} la déplace ou la redimensionne, {{ar.done}} rend la souris au jeu.'],
               ['Click {{ar.go}}. For gear and charms you have 3 seconds to put the mouse on the piece, or press `F9` to take the picture at once.', 'Cliquez sur {{ar.go}}. Pour l’équipement et les charmes, vous avez 3 secondes pour placer la souris sur la pièce, ou appuyez sur `F9` pour prendre l’image aussitôt.'],
             ] },
-            { tip: ['Move the window by its title bar. Its size and transparency are at the bottom. Mistakes are corrected later, in {{tab.chars}}.', 'Déplacez la fenêtre par sa barre de titre. Sa taille et sa transparence se règlent en bas. Les erreurs se corrigent plus tard, dans {{tab.chars}}.'] },
+            { tip: ['Move the window by its title bar. Its size and transparency are at the bottom. Mistakes are corrected later, in {{tab.chars}}. The {{ov.tab.timers}} tab shows [[timer-overlay|your timers]].', 'Déplacez la fenêtre par sa barre de titre. Sa taille et sa transparence se règlent en bas. Les erreurs se corrigent plus tard, dans {{tab.chars}}. L’onglet {{ov.tab.timers}} montre [[timer-overlay|vos minuteurs]].'] },
           ],
         },
         {
