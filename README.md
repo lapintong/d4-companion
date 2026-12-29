@@ -19,6 +19,8 @@
 
 ## English
 
+Website: [mylinuxbox.eu](https://mylinuxbox.eu/d4-companion.html)
+
 ![Events calendar tab with the World Boss, Legion and Helltide countdowns](docs/images/en-events.png)
 
 ### Install
@@ -128,6 +130,8 @@ The app goes online to check for updates on GitHub, to download unique stats fro
 a refresh, to read YouTube's channel feeds and Blizzard's news when you open Hot News, and when you open a link or export a character.
 
 ## Français
+
+Site web : [mylinuxbox.eu](https://mylinuxbox.eu/d4-companion.html)
 
 ![Onglet Calendrier des événements avec les comptes à rebours du Boss mondial, de la Légion et des Marées infernales](docs/images/fr-events.png)
 
